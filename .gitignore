@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.zabbix/
 .vscode-test/
 coverage/
 *.vsix

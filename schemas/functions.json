@@ -1,0 +1,312 @@
+{
+    "closure@46751fb4": {
+        "id": "closure@46751fb4",
+        "version": "7.4",
+        "file": "ui/include/classes/import/validators/C74ImportValidator.php",
+        "lines": [
+            1473,
+            1473
+        ],
+        "source": "\t\t\t\t\t\t\t\t['if' => static fn(array $data): bool => array_key_exists('parent_discovery_rule', $data), 'type' => XML_ARRAY, 'rules' => [\n"
+    },
+    "closure@4a826d1b": {
+        "id": "closure@4a826d1b",
+        "version": "6.4",
+        "file": "ui/include/classes/import/validators/C64ImportValidator.php",
+        "lines": [
+            589,
+            589
+        ],
+        "source": "\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t['if' => static fn(array $data): bool => strncmp($data['key'], 'mqtt.get', 8) != 0, 'type' => XML_STRING, 'default' => '1m'],\n"
+    },
+    "closure@828256eb": {
+        "id": "closure@828256eb",
+        "version": "7.4",
+        "file": "ui/include/classes/import/validators/C74ImportValidator.php",
+        "lines": [
+            1479,
+            1479
+        ],
+        "source": "\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t['if' => static fn(array $data): bool => array_key_exists('parent_discovery_rule', $data), 'type' => XML_STRING, 'default' => CXmlConstantValue::ITEM_DISCOVER, 'in' => [CXmlConstantValue::ITEM_DISCOVER => CXmlConstantName::DISCOVER, CXmlConstantValue::ITEM_NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],\n"
+    },
+    "defaultPreprocErrHandler@d04df5ec": {
+        "id": "defaultPreprocErrHandler@d04df5ec",
+        "version": "5.2",
+        "file": "ui/include/classes/import/validators/C52ImportValidator.php",
+        "lines": [
+            2034,
+            2040
+        ],
+        "source": "\tpublic function defaultPreprocErrHandler(array $parent_data): int {\n\t\tif ($parent_data['type'] == CXmlConstantValue::CHECK_NOT_SUPPORTED) {\n\t\t\treturn CXmlConstantValue::DISCARD_VALUE;\n\t\t}\n\n\t\treturn CXmlConstantValue::ORIGINAL_ERROR;\n\t}\n"
+    },
+    "getAuthTypeExtendedRules@49430f01": {
+        "id": "getAuthTypeExtendedRules@49430f01",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2117,
+            2125
+        ],
+        "source": "\tpublic function getAuthTypeExtendedRules(array $data) {\n\t\tif (array_key_exists('type', $data)) {\n\t\t\tif ($data['type'] == CXmlConstantValue::ITEM_TYPE_SSH || $data['type'] == CXmlConstantName::SSH) {\n\t\t\t\treturn ['type' => XML_STRING, 'default' => CXmlConstantValue::PASSWORD, 'in' => [CXmlConstantValue::PASSWORD => CXmlConstantName::PASSWORD, CXmlConstantValue::PUBLIC_KEY => CXmlConstantName::PUBLIC_KEY]];\n\t\t\t}\n\t\t}\n\n\t\treturn ['type' => XML_STRING, 'default' => CXmlConstantValue::NONE, 'in' => [CXmlConstantValue::NONE => CXmlConstantName::NONE, CXmlConstantValue::BASIC => CXmlConstantName::BASIC, CXmlConstantValue::NTLM => CXmlConstantName::NTLM, CXmlConstantValue::KERBEROS => CXmlConstantName::KERBEROS]];\n\t}\n"
+    },
+    "getAuthTypeExtendedRules@93271566": {
+        "id": "getAuthTypeExtendedRules@93271566",
+        "version": "5.2",
+        "file": "ui/include/classes/import/validators/C52ImportValidator.php",
+        "lines": [
+            2245,
+            2253
+        ],
+        "source": "\tpublic function getAuthTypeExtendedRules(array $data) {\n\t\tif (array_key_exists('type', $data)) {\n\t\t\tif ($data['type'] == CXmlConstantValue::ITEM_TYPE_SSH || $data['type'] == CXmlConstantName::SSH) {\n\t\t\t\treturn ['type' => XML_STRING, 'default' => CXmlConstantValue::PASSWORD, 'in' => [CXmlConstantValue::PASSWORD => CXmlConstantName::PASSWORD, CXmlConstantValue::PUBLIC_KEY => CXmlConstantName::PUBLIC_KEY]];\n\t\t\t}\n\t\t}\n\n\t\treturn ['type' => XML_STRING, 'default' => CXmlConstantValue::NONE, 'in' => [CXmlConstantValue::NONE => CXmlConstantName::NONE, CXmlConstantValue::BASIC => CXmlConstantName::BASIC, CXmlConstantValue::NTLM => CXmlConstantName::NTLM, CXmlConstantValue::KERBEROS => CXmlConstantName::KERBEROS, CXmlConstantValue::DIGEST => CXmlConstantName::DIGEST]];\n\t}\n"
+    },
+    "getMapElementsExtendedRules@0d220f88": {
+        "id": "getMapElementsExtendedRules@0d220f88",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2132,
+            2169
+        ],
+        "source": "\tpublic function getMapElementsExtendedRules(array $data) {\n\t\tif (array_key_exists('elementtype', $data)) {\n\t\t\tswitch ($data['elementtype']) {\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_HOST:\n\t\t\t\t\treturn ['type' => XML_INDEXED_ARRAY, 'prefix' => 'element', 'rules' => [\n\t\t\t\t\t\t'element' => ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t\t\t'host' =>\t\t\t\t\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t\t\t]]\n\t\t\t\t\t]];\n\t\t\t\t\t// no break;\n\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_MAP:\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_HOST_GROUP:\n\t\t\t\t\treturn ['type' => XML_INDEXED_ARRAY, 'prefix' => 'element', 'rules' => [\n\t\t\t\t\t\t'element' => ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t\t\t'name' =>\t\t\t\t\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t\t\t]]\n\t\t\t\t\t]];\n\t\t\t\t\t// no break;\n\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_TRIGGER:\n\t\t\t\t\treturn ['type' => XML_INDEXED_ARRAY, 'prefix' => 'element', 'rules' => [\n\t\t\t\t\t\t'element' => ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t\t\t'description' =>\t\t\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t\t\t'expression' =>\t\t\t\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t\t\t'recovery_expression' =>\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t\t\t]]\n\t\t\t\t\t]];\n\t\t\t\t\t// no break;\n\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_IMAGE:\n\t\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => []];\n\t\t\t\t\t// no break;\n\t\t\t}\n\t\t}\n\n\t\treturn ['type' => XML_ARRAY, 'rules' => []];\n\t}\n"
+    },
+    "getMediaTypeParametersExtendedRules@28092d72": {
+        "id": "getMediaTypeParametersExtendedRules@28092d72",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2176,
+            2196
+        ],
+        "source": "\tpublic function getMediaTypeParametersExtendedRules(array $data) {\n\t\tswitch ($data['type']) {\n\t\t\tcase CXmlConstantName::SCRIPT:\n\t\t\tcase CXmlConstantValue::MEDIA_TYPE_SCRIPT:\n\t\t\t\treturn ['type' => XML_INDEXED_ARRAY, 'prefix' => 'parameter', 'rules' => [\n\t\t\t\t\t'parameter' => ['type' => XML_STRING]\n\t\t\t\t]];\n\n\t\t\tcase CXmlConstantName::WEBHOOK:\n\t\t\tcase CXmlConstantValue::MEDIA_TYPE_WEBHOOK:\n\t\t\t\treturn ['type' => XML_INDEXED_ARRAY, 'prefix' => 'parameter', 'rules' => [\n\t\t\t\t\t'parameter' => ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t\t'name' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t\t'value' => ['type' => XML_STRING, 'default' => '']\n\t\t\t\t\t]]\n\t\t\t\t]];\n\n\t\t\tdefault:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => []];\n\t\t}\n\t}\n"
+    },
+    "getMediaTypeParametersExtendedRules@94741f66": {
+        "id": "getMediaTypeParametersExtendedRules@94741f66",
+        "version": "6.4",
+        "file": "ui/include/classes/import/validators/C64ImportValidator.php",
+        "lines": [
+            3162,
+            3185
+        ],
+        "source": "\tpublic function getMediaTypeParametersExtendedRules(array $data) {\n\t\tswitch ($data['type']) {\n\t\t\tcase CXmlConstantName::SCRIPT:\n\t\t\tcase CXmlConstantValue::MEDIA_TYPE_SCRIPT:\n\t\t\t\treturn ['type' => XML_INDEXED_ARRAY, 'prefix' => 'parameter', 'rules' => [\n\t\t\t\t\t'parameter' => ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t\t'sortorder' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t\t'value' => ['type' => XML_STRING, 'default' => '']\n\t\t\t\t\t]]\n\t\t\t\t]];\n\n\t\t\tcase CXmlConstantName::WEBHOOK:\n\t\t\tcase CXmlConstantValue::MEDIA_TYPE_WEBHOOK:\n\t\t\t\treturn ['type' => XML_INDEXED_ARRAY, 'prefix' => 'parameter', 'rules' => [\n\t\t\t\t\t'parameter' => ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t\t'name' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t\t'value' => ['type' => XML_STRING, 'default' => '']\n\t\t\t\t\t]]\n\t\t\t\t]];\n\n\t\t\tdefault:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => []];\n\t\t}\n\t}\n"
+    },
+    "getWidgetFieldValueExtendedRules@242d0223": {
+        "id": "getWidgetFieldValueExtendedRules@242d0223",
+        "version": "8.0",
+        "file": "ui/include/classes/import/validators/C80ImportValidator.php",
+        "lines": [
+            3842,
+            3888
+        ],
+        "source": "\tpublic function getWidgetFieldValueExtendedRules(array $data): array {\n\t\tswitch ($data['type']) {\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_HOST:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_HOST:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_ITEM:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_ITEM_PROTOTYPE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_ITEM:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_ITEM_PROTOTYPE:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'key' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'name' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_GROUP:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_MAP:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_SERVICE:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_SLA:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_ACTION:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_MEDIA_TYPE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_GROUP:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_MAP:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_SERVICE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_SLA:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_ACTION:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_MEDIA_TYPE:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'name' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_USER:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_USER:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'username' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tdefault:\n\t\t\t\treturn ['type' => XML_STRING | XML_REQUIRED];\n\t\t}\n\t}\n"
+    },
+    "getWidgetFieldValueExtendedRules@bec0c34e": {
+        "id": "getWidgetFieldValueExtendedRules@bec0c34e",
+        "version": "7.0",
+        "file": "ui/include/classes/import/validators/C70ImportValidator.php",
+        "lines": [
+            3550,
+            3594
+        ],
+        "source": "\tpublic function getWidgetFieldValueExtendedRules(array $data): array {\n\t\tswitch ($data['type']) {\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_HOST:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_HOST:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_ITEM:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_ITEM_PROTOTYPE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_ITEM:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_ITEM_PROTOTYPE:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'key' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'name' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_MAP:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_SERVICE:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_SLA:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_ACTION:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_MEDIA_TYPE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_MAP:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_SERVICE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_SLA:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_ACTION:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_MEDIA_TYPE:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'name' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_USER:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_USER:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'username' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tdefault:\n\t\t\t\treturn ['type' => XML_STRING | XML_REQUIRED];\n\t\t}\n\t}\n"
+    },
+    "getWidgetFieldValueExtendedRules@fd74ab68": {
+        "id": "getWidgetFieldValueExtendedRules@fd74ab68",
+        "version": "5.2",
+        "file": "ui/include/classes/import/validators/C52ImportValidator.php",
+        "lines": [
+            2331,
+            2357
+        ],
+        "source": "\tpublic function getWidgetFieldValueExtendedRules(array $data): array {\n\t\tswitch ($data['type']) {\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_HOST:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_HOST:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_ITEM:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_ITEM_PROTOTYPE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_ITEM:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_ITEM_PROTOTYPE:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'key' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH:\n\t\t\tcase CXmlConstantName::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH:\n\t\t\tcase CXmlConstantValue::DASHBOARD_WIDGET_FIELD_TYPE_GRAPH_PROTOTYPE:\n\t\t\t\treturn ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' => ['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'name' => ['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\tdefault:\n\t\t\t\treturn ['type' => XML_STRING | XML_REQUIRED];\n\t\t}\n\t}\n"
+    },
+    "getYMaxItemExtendedRules@3a531454": {
+        "id": "getYMaxItemExtendedRules@3a531454",
+        "version": "6.2",
+        "file": "ui/include/classes/import/validators/C62ImportValidator.php",
+        "lines": [
+            2322,
+            2331
+        ],
+        "source": "\tpublic function getYMaxItemExtendedRules(array $data): array {\n\t\t$ymax_type_1 = array_key_exists('ymax_type_1', $data) ? $data['ymax_type_1'] : GRAPH_YAXIS_TYPE_CALCULATED;\n\n\t\treturn $ymax_type_1 == GRAPH_YAXIS_TYPE_ITEM_VALUE || $ymax_type_1 == CXmlConstantName::ITEM\n\t\t\t? ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t'host' =>\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t'key' =>\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t]]\n\t\t\t: ['type' => XML_ARRAY, 'rules' => []];\n\t}\n"
+    },
+    "getYMinItemExtendedRules@0573ecdc": {
+        "id": "getYMinItemExtendedRules@0573ecdc",
+        "version": "6.2",
+        "file": "ui/include/classes/import/validators/C62ImportValidator.php",
+        "lines": [
+            2304,
+            2313
+        ],
+        "source": "\tpublic function getYMinItemExtendedRules(array $data): array {\n\t\t$ymin_type_1 = array_key_exists('ymin_type_1', $data) ? $data['ymin_type_1'] : GRAPH_YAXIS_TYPE_CALCULATED;\n\n\t\treturn $ymin_type_1 == GRAPH_YAXIS_TYPE_ITEM_VALUE || $ymin_type_1 == CXmlConstantName::ITEM\n\t\t\t? ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t'host' =>\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t'key' =>\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t]]\n\t\t\t: ['type' => XML_ARRAY, 'rules' => []];\n\t}\n"
+    },
+    "itemFilterImport@7faef8bc": {
+        "id": "itemFilterImport@7faef8bc",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2206,
+            2216
+        ],
+        "source": "\tpublic function itemFilterImport(array $data) {\n\t\tif (!array_key_exists('filter', $data)) {\n\t\t\treturn [\n\t\t\t\t'conditions' => '',\n\t\t\t\t'evaltype' => CXmlConstantName::AND_OR,\n\t\t\t\t'formula' => ''\n\t\t\t];\n\t\t}\n\n\t\treturn $data['filter'];\n\t}\n"
+    },
+    "requiredMapElement@63718f63": {
+        "id": "requiredMapElement@63718f63",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            1876,
+            1888
+        ],
+        "source": "\tpublic function requiredMapElement(?array $parent_data = null) {\n\t\tif (zbx_is_int($parent_data['elementtype'])) {\n\t\t\tswitch ($parent_data['elementtype']) {\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_HOST:\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_MAP:\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_TRIGGER:\n\t\t\t\tcase SYSMAP_ELEMENT_TYPE_HOST_GROUP:\n\t\t\t\t\treturn true;\n\t\t\t}\n\t\t}\n\n\t\treturn false;\n\t}\n"
+    },
+    "transformZero2Array@1628f4d1": {
+        "id": "transformZero2Array@1628f4d1",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2028,
+            2030
+        ],
+        "source": "\tpublic function transformZero2Array($value) {\n\t\treturn ($value === '0') ? [] : $value;\n\t}\n"
+    },
+    "validateAuthType@3feefadf": {
+        "id": "validateAuthType@3feefadf",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2088,
+            2092
+        ],
+        "source": "\tpublic function validateAuthType($data, ?array $parent_data, $path) {\n\t\t$rules = $this->getAuthTypeExtendedRules($parent_data);\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateDateTime@30cd2fc6": {
+        "id": "validateDateTime@30cd2fc6",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            1861,
+            1867
+        ],
+        "source": "\tpublic function validateDateTime($data, ?array $parent_data, $path) {\n\t\tif (!preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[01])T(2[0-3]|[01][0-9]):[0-5][0-9]:[0-5][0-9]Z$/', $data)) {\n\t\t\tthrow new Exception(_s('Invalid tag \"%1$s\": %2$s.', $path, _s('\"%1$s\" is expected', _x('YYYY-MM-DDThh:mm:ssZ', 'XML date and time format'))));\n\t\t}\n\n\t\treturn $data;\n\t}\n"
+    },
+    "validateGraphItems@ab117a21": {
+        "id": "validateGraphItems@ab117a21",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2104,
+            2110
+        ],
+        "source": "\tpublic function validateGraphItems(array $data, ?array $parent_data, $path) {\n\t\tif (!$data) {\n\t\t\tthrow new Exception(_s('Invalid tag \"%1$s\": %2$s.', $path, _s('the tag \"%1$s\" is missing', 'graph_item')));\n\t\t}\n\n\t\treturn $data;\n\t}\n"
+    },
+    "validateHttpPosts@a3d1deb6": {
+        "id": "validateHttpPosts@a3d1deb6",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2041,
+            2057
+        ],
+        "source": "\tpublic function validateHttpPosts($data, ?array $parent_data, $path) {\n\t\tif (is_array($data)) {\n\t\t\t// Posts can be an HTTP pair array.\n\t\t\t$rules = ['type' => XML_INDEXED_ARRAY, 'prefix' => 'post_field', 'rules' => [\n\t\t\t\t'post_field' =>\t['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'name' =>\t\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'value' =>\t\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]]\n\t\t\t]];\n\t\t}\n\t\telse {\n\t\t\t// Posts can be string.\n\t\t\t$rules = ['type' => XML_STRING, 'default' => ''];\n\t\t}\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateMapElements@61e34327": {
+        "id": "validateMapElements@61e34327",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            1899,
+            1903
+        ],
+        "source": "\tpublic function validateMapElements($data, ?array $parent_data, $path) {\n\t\t$rules = $this->getMapElementsExtendedRules($parent_data);\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateMasterItem@f48ae765": {
+        "id": "validateMasterItem@f48ae765",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2068,
+            2077
+        ],
+        "source": "\tpublic function validateMasterItem($data, ?array $parent_data, $path) {\n\t\t$prefix = substr(strrchr($path, '/'), 1);\n\t\t$rules = ['type' => XML_ARRAY | XML_REQUIRED, 'prefix' => $prefix, 'rules' => ['key' => ['type' => XML_STRING]]];\n\n\t\tif ($parent_data['type'] == ITEM_TYPE_DEPENDENT) {\n\t\t\t$rules['rules']['key']['type'] |= XML_REQUIRED;\n\t\t}\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateMediaTypeParameters@6a900ba3": {
+        "id": "validateMediaTypeParameters@6a900ba3",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            2015,
+            2019
+        ],
+        "source": "\tpublic function validateMediaTypeParameters($data, ?array $parent_data, $path) {\n\t\t$rules = $this->getMediaTypeParametersExtendedRules($parent_data);\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validatePreprocErrHandler@02499152": {
+        "id": "validatePreprocErrHandler@02499152",
+        "version": "5.2",
+        "file": "ui/include/classes/import/validators/C52ImportValidator.php",
+        "lines": [
+            2213,
+            2223
+        ],
+        "source": "\tpublic function validatePreprocErrHandler($data, ?array $parent_data, $path) {\n\t\t$in = $this->ITEM_PREPROCESSING_ERROR_HANDLER;\n\n\t\tif ($parent_data['type'] == CXmlConstantName::CHECK_NOT_SUPPORTED) {\n\t\t\tunset($in[CXmlConstantValue::ORIGINAL_ERROR]);\n\t\t}\n\n\t\t$rules = ['type' => XML_STRING, 'in' => $in];\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateScreenItemResource@ad714ed7": {
+        "id": "validateScreenItemResource@ad714ed7",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            1914,
+            1948
+        ],
+        "source": "\tpublic function validateScreenItemResource($data, ?array $parent_data, $path) {\n\t\tif (zbx_is_int($parent_data['resourcetype'])) {\n\t\t\tswitch ($parent_data['resourcetype']) {\n\t\t\t\tcase self::SCREEN_RESOURCE_TYPE_GRAPH:\n\t\t\t\tcase self::SCREEN_RESOURCE_TYPE_LLD_GRAPH:\n\t\t\t\t\t$rules = ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t\t'name' =>\t\t\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t\t'host' =>\t\t\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t\t]];\n\t\t\t\t\tbreak;\n\n\t\t\t\tcase self::SCREEN_RESOURCE_TYPE_CLOCK:\n\t\t\t\t\tif ($parent_data['style'] != TIME_TYPE_HOST) {\n\t\t\t\t\t\treturn $data;\n\t\t\t\t\t}\n\t\t\t\t\t// break; is not missing here\n\n\t\t\t\tcase self::SCREEN_RESOURCE_TYPE_SIMPLE_GRAPH:\n\t\t\t\tcase self::SCREEN_RESOURCE_TYPE_LLD_SIMPLE_GRAPH:\n\t\t\t\tcase self::SCREEN_RESOURCE_TYPE_PLAIN_TEXT:\n\t\t\t\t\t$rules = ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t\t'key' =>\t\t\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t\t'host' =>\t\t\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t\t]];\n\t\t\t\t\tbreak;\n\n\t\t\t\tdefault:\n\t\t\t\t\treturn $data;\n\t\t\t}\n\n\t\t\t$data = $this->doValidate($rules, $data, $path);\n\t\t}\n\n\t\treturn $data;\n\t}\n"
+    },
+    "validateWidgetFieldValue@53163e02": {
+        "id": "validateWidgetFieldValue@53163e02",
+        "version": "5.2",
+        "file": "ui/include/classes/import/validators/C52ImportValidator.php",
+        "lines": [
+            2234,
+            2238
+        ],
+        "source": "\tpublic function validateWidgetFieldValue($data, ?array $parent_data, string $path) {\n\t\t$rules = $this->getWidgetFieldValueExtendedRules($parent_data);\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateYMaxItem@3c417e28": {
+        "id": "validateYMaxItem@3c417e28",
+        "version": "6.2",
+        "file": "ui/include/classes/import/validators/C62ImportValidator.php",
+        "lines": [
+            2131,
+            2135
+        ],
+        "source": "\tpublic function validateYMaxItem($data, ?array $parent_data, $path) {\n\t\t$rules = $this->getYMaxItemExtendedRules($parent_data);\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateYMaxItem@c2a0013f": {
+        "id": "validateYMaxItem@c2a0013f",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            1987,
+            2004
+        ],
+        "source": "\tpublic function validateYMaxItem($data, ?array $parent_data, $path) {\n\t\tif (array_key_exists('ymax_type_1', $parent_data)) {\n\t\t\tif (($parent_data['ymax_type_1'] == GRAPH_YAXIS_TYPE_ITEM_VALUE || $parent_data['ymax_type_1'] == CXmlConstantName::ITEM)) {\n\t\t\t\t$rules = ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' =>\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'key' =>\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\t}\n\t\t\telse {\n\t\t\t\t$rules = ['type' => XML_ARRAY, 'rules' => []];\n\t\t\t}\n\t\t}\n\t\telse {\n\t\t\t$rules = ['type' => XML_ARRAY, 'rules' => []];\n\t\t}\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateYMinItem@a79c83f9": {
+        "id": "validateYMinItem@a79c83f9",
+        "version": "6.2",
+        "file": "ui/include/classes/import/validators/C62ImportValidator.php",
+        "lines": [
+            2116,
+            2120
+        ],
+        "source": "\tpublic function validateYMinItem($data, ?array $parent_data, $path) {\n\t\t$rules = $this->getYMinItemExtendedRules($parent_data);\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    },
+    "validateYMinItem@b28cfd46": {
+        "id": "validateYMinItem@b28cfd46",
+        "version": "5.0",
+        "file": "ui/include/classes/import/validators/C50ImportValidator.php",
+        "lines": [
+            1959,
+            1976
+        ],
+        "source": "\tpublic function validateYMinItem($data, ?array $parent_data, $path) {\n\t\tif (array_key_exists('ymin_type_1', $parent_data)) {\n\t\t\tif (($parent_data['ymin_type_1'] == GRAPH_YAXIS_TYPE_ITEM_VALUE || $parent_data['ymin_type_1'] == CXmlConstantName::ITEM)) {\n\t\t\t\t$rules = ['type' => XML_ARRAY, 'rules' => [\n\t\t\t\t\t'host' =>\t['type' => XML_STRING | XML_REQUIRED],\n\t\t\t\t\t'key' =>\t['type' => XML_STRING | XML_REQUIRED]\n\t\t\t\t]];\n\t\t\t}\n\t\t\telse {\n\t\t\t\t$rules = ['type' => XML_ARRAY, 'rules' => []];\n\t\t\t}\n\t\t}\n\t\telse {\n\t\t\t$rules = ['type' => XML_ARRAY, 'rules' => []];\n\t\t}\n\n\t\treturn $this->doValidate($rules, $data, $path);\n\t}\n"
+    }
+}
