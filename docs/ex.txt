@@ -1,0 +1,3 @@
+Выполни подзадачу A1. Читай только docs/AGENTS.md и docs/tasks/A1.md
+(+ файлы из их раздела «Читать»). В конце запиши docs/handoff/A1.md
+и обнови docs/DECISIONS.md при расхождениях. Пройти npm run format:check.

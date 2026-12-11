@@ -1,0 +1,45 @@
+{
+  "name": "zabbix-template-workbench",
+  "displayName": "Zabbix Template Workbench",
+  "description": "Validation, completion, object tree and property form for Zabbix templates 5.0-8.2 in YAML, XML and JSON.",
+  "version": "0.0.1",
+  "publisher": "holse",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "zabbix-template-workbench.hello",
+        "title": "Zabbix Template Workbench: Hello"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "watch": "node scripts/build.js --watch",
+    "typecheck": "tsc",
+    "test:unit": "vitest run",
+    "test:integration": "npm run build && node dist/test/runTest.js",
+    "test": "npm run test:unit && npm run test:integration",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.6",
+    "@types/node": "^18.19.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/test-electron": "^2.3.9",
+    "esbuild": "^0.24.0",
+    "mocha": "^10.7.3",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

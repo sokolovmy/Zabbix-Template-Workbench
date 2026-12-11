@@ -1,0 +1,9 @@
+node_modules
+dist
+.vscode-test
+coverage
+schemas
+test/fixtures
+.kilo
+package-lock.json
+docs/Инструкция агенту расширение VS Code для шаблонов Zabbix.md
