@@ -29,6 +29,8 @@
     "test:integration": "npm run build && node dist/test/runTest.js",
     "test": "npm run test:unit && npm run test:integration",
     "schemas": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/dump.php",
+    "fixtures": "node scripts/fixtures.js",
+    "oracle": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/oracle.php --corpus test/fixtures/corpus",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
