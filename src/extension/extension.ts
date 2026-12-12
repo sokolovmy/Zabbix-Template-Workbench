@@ -1,5 +1,8 @@
 import * as vscode from 'vscode';
 import { createDiagnosticsProvider } from './diagnostics';
+import { createCompletionProvider } from './completion';
+import { createHoverProvider } from './hover';
+import { createQuickFixProvider } from './quickfix';
 
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
@@ -8,7 +11,9 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  const provider = createDiagnosticsProvider(vscode, context.extensionUri.fsPath);
+  const extensionPath = context.extensionUri.fsPath;
+
+  const provider = createDiagnosticsProvider(vscode, extensionPath);
   context.subscriptions.push(
     { dispose: () => provider.dispose() },
     vscode.workspace.onDidOpenTextDocument((doc) => provider.handleOpen(doc)),
@@ -18,6 +23,12 @@ export function activate(context: vscode.ExtensionContext): void {
   for (const doc of vscode.workspace.textDocuments) {
     provider.handleOpen(doc);
   }
+
+  context.subscriptions.push(
+    createCompletionProvider(vscode, extensionPath),
+    createHoverProvider(vscode, extensionPath),
+    createQuickFixProvider(vscode, extensionPath),
+  );
 }
 
 export function deactivate(): void {

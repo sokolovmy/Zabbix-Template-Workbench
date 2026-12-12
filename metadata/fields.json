@@ -1,0 +1,215 @@
+{
+  "uuid": {
+    "description": "Unique identifier for the object. Generated automatically when creating a new object.",
+    "valueType": "string (UUIDv4)",
+    "required": true,
+    "docUrl": "https://www.zabbix.com/documentation/current/en/manual/api/items"
+  },
+  "name": {
+    "description": "Name of the object.",
+    "valueType": "string",
+    "required": true
+  },
+  "template": {
+    "description": "Template name.",
+    "valueType": "string",
+    "required": true
+  },
+  "version": {
+    "description": "Zabbix version the template is compatible with.",
+    "valueType": "string",
+    "required": true,
+    "constants": ["5.0", "5.2", "5.4", "6.0", "6.2", "6.4", "7.0", "7.2", "7.4", "8.0", "8.2"]
+  },
+  "type": {
+    "description": "Item type. Determines how the item collects data.",
+    "valueType": "constant",
+    "required": true,
+    "constants": [
+      "ZABBIX_PASSIVE",
+      "TRAP",
+      "SIMPLE",
+      "INTERNAL",
+      "ZABBIX_ACTIVE",
+      "EXTERNAL",
+      "ODBC",
+      "IPMI",
+      "SSH",
+      "TELNET",
+      "CALCULATED",
+      "JMX",
+      "SNMP_TRAP",
+      "DEPENDENT",
+      "HTTP_AGENT",
+      "SNMP_AGENT",
+      "SCRIPT",
+      "BROWSER",
+      "TELEMETRY_QUERY"
+    ]
+  },
+  "value_type": {
+    "description": "Value type of the item.",
+    "valueType": "constant",
+    "required": true,
+    "constants": ["FLOAT", "CHAR", "LOG", "UNSIGNED", "TEXT", "BINARY", "JSON"]
+  },
+  "key": {
+    "description": "Item key. Must be unique within the host/template.",
+    "valueType": "string",
+    "required": true
+  },
+  "delay": {
+    "description": "Item update interval. Format: <n>s, <n>m, <n>h, <n>d, or simple check.",
+    "valueType": "string",
+    "required": true
+  },
+  "status": {
+    "description": "Item status: enabled or disabled.",
+    "valueType": "constant",
+    "required": false,
+    "constants": ["ENABLED", "DISABLED"]
+  },
+  "description": {
+    "description": "Optional description of the object.",
+    "valueType": "string",
+    "required": false
+  },
+  "master_item": {
+    "description": "Master item for dependent items.",
+    "valueType": "object",
+    "required": false
+  },
+  "timeout": {
+    "description": "Item timeout. Format: <n>s.",
+    "valueType": "string",
+    "required": false
+  },
+  "url": {
+    "description": "URL for HTTP agent items.",
+    "valueType": "string",
+    "required": false
+  },
+  "authtype": {
+    "description": "Authentication type for HTTP agent items.",
+    "valueType": "constant",
+    "required": false,
+    "constants": ["BASIC", "NTLM", "KERBEROS", "DIGEST", "PUBLIC_KEY"]
+  },
+  "username": {
+    "description": "Username for authentication.",
+    "valueType": "string",
+    "required": false
+  },
+  "password": {
+    "description": "Password for authentication.",
+    "valueType": "string",
+    "required": false
+  },
+  "publickey": {
+    "description": "Public key for SSH authentication.",
+    "valueType": "string",
+    "required": false
+  },
+  "privatekey": {
+    "description": "Private key for SSH authentication.",
+    "valueType": "string",
+    "required": false
+  },
+  "jmx_endpoint": {
+    "description": "JMX endpoint for JMX items.",
+    "valueType": "string",
+    "required": false
+  },
+  "snmp_oid": {
+    "description": "SNMP OID for SNMP items.",
+    "valueType": "string",
+    "required": false
+  },
+  "preprocessing": {
+    "description": "Preprocessing steps for the item.",
+    "valueType": "array",
+    "required": false
+  },
+  "valuemap": {
+    "description": "Value map for the item.",
+    "valueType": "object",
+    "required": false
+  },
+  "tags": {
+    "description": "Tags for the object.",
+    "valueType": "array",
+    "required": false
+  },
+  "groups": {
+    "description": "Groups the object belongs to.",
+    "valueType": "array",
+    "required": false
+  },
+  "items": {
+    "description": "Items in the template.",
+    "valueType": "array",
+    "required": false
+  },
+  "triggers": {
+    "description": "Triggers in the template.",
+    "valueType": "array",
+    "required": false
+  },
+  "graphs": {
+    "description": "Graphs in the template.",
+    "valueType": "array",
+    "required": false
+  },
+  "discovery_rules": {
+    "description": "Discovery rules (LLD) in the template.",
+    "valueType": "array",
+    "required": false
+  },
+  "httptests": {
+    "description": "Web scenario steps in the template.",
+    "valueType": "array",
+    "required": false
+  },
+  "macros": {
+    "description": "User macros in the template.",
+    "valueType": "array",
+    "required": false
+  },
+  "dashboards": {
+    "description": "Dashboards in the template.",
+    "valueType": "array",
+    "required": false
+  },
+  "valuemaps": {
+    "description": "Value maps in the template.",
+    "valueType": "array",
+    "required": false
+  },
+  "severity": {
+    "description": "Trigger severity.",
+    "valueType": "constant",
+    "required": false,
+    "constants": ["NOT_CLASSIFIED", "INFO", "WARNING", "AVERAGE", "HIGH", "DISASTER"]
+  },
+  "expression": {
+    "description": "Trigger expression.",
+    "valueType": "string",
+    "required": true
+  },
+  "evaltype": {
+    "description": "Trigger expression type.",
+    "valueType": "constant",
+    "required": true,
+    "constants": ["SINGLE", "MIN", "MAX", "AVG", "DIFF", "STDEV", "FORMULA"]
+  },
+  "operations": {
+    "description": "Operations for the trigger action.",
+    "valueType": "array",
+    "required": false
+  },
+  "recovery_operations": {
+    "description": "Recovery operations for the trigger action.",
+    "valueType": "array",
+    "required": false
+  }
+}

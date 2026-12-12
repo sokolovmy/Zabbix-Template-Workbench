@@ -1,3 +1,3 @@
-Выполни подзадачу E2. Читай только docs/AGENTS.md и docs/tasks/E2.md
-(+ файлы из их раздела «Читать»). В конце запиши docs/handoff/E2.md
+Выполни подзадачу T1. Читай только docs/AGENTS.md и docs/tasks/T1.md
+(+ файлы из их раздела «Читать»). В конце запиши docs/handoff/T1.md
 и обнови docs/DECISIONS.md при расхождениях. Пройти npm run format:check.
