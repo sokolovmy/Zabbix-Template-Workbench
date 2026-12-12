@@ -10,6 +10,7 @@ export function run(): Promise<void> {
     // would not fire that event, so files are added by path and must be
     // separate esbuild entrypoints. New tests: add another addFile line.
     mocha.addFile(path.join(__dirname, 'extension.test.js'));
+    mocha.addFile(path.join(__dirname, 'diagnostics.test.js'));
     mocha.run((failures) => {
       if (failures > 0) {
         reject(new Error(`${failures} integration test(s) failed.`));
