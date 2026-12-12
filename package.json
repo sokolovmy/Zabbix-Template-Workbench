@@ -18,8 +18,32 @@
       {
         "command": "zabbix-template-workbench.hello",
         "title": "Zabbix Template Workbench: Hello"
+      },
+      {
+        "command": "zabbix-template-workbench.tree.refresh",
+        "title": "Zabbix Template Workbench: Обновить дерево",
+        "icon": "$(refresh)"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "zabbix-template-workbench",
+          "title": "Zabbix Template Workbench",
+          "icon": "media/zabbix.svg"
+        }
+      ]
+    },
+    "views": {
+      "zabbix-template-workbench": [
+        {
+          "type": "tree",
+          "id": "zabbixTemplateTree",
+          "name": "Шаблоны",
+          "icon": "media/zabbix.svg"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "node scripts/build.js",

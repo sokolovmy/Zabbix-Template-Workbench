@@ -9,8 +9,10 @@ import { XML } from '../../docs/contracts/diagnostics';
 import { validateRules } from '../core/rules/engine';
 import { valueFromAst } from '../core/rules/ast';
 import { parseYaml } from '../core/parse/yaml';
-import { isSupportedVersion } from '../core/versions';
+import { isSupportedVersion, detectVersion, isZabbixExport } from '../core/versions';
 import { schemaHooks } from '../core/schema/hooks';
+
+export { detectVersion, isZabbixExport };
 
 const DEBOUNCE_MS = 250;
 const SOURCE = 'zabbix';
@@ -32,27 +34,6 @@ function rootRule(version: string, schemasDir: string): Rule {
     type: XML.ARRAY,
     rules: { zabbix_export: { ...schema, type: schema.type | XML.REQUIRED } },
   };
-}
-
-export function detectVersion(text: string): string | null {
-  const lines = text.split('\n');
-  let inZabbixExport = false;
-  for (const line of lines) {
-    if (!inZabbixExport) {
-      if (line.startsWith('zabbix_export:')) {
-        inZabbixExport = true;
-      }
-      continue;
-    }
-    if (/^\S/.test(line)) break;
-    const m = line.match(/^\s+version:\s*'?(\d+\.\d+)'?\s*$/);
-    if (m) return m[1];
-  }
-  return null;
-}
-
-export function isZabbixExport(text: string): boolean {
-  return detectVersion(text) !== null;
 }
 
 export interface ContractDiagnosticsResult {

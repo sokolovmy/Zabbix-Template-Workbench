@@ -17,3 +17,29 @@ export type ZabbixVersion = (typeof SUPPORTED_VERSIONS)[number];
 export function isSupportedVersion(version: string): version is ZabbixVersion {
   return (SUPPORTED_VERSIONS as readonly string[]).includes(version);
 }
+
+/**
+ * Версия Zabbix из текста: `zabbix_export:` → `version:` (первая строка с
+ * версией внутри блока). Не zabbix_export или нет версии – null.
+ */
+export function detectVersion(text: string): string | null {
+  const lines = text.split('\n');
+  let inZabbixExport = false;
+  for (const line of lines) {
+    if (!inZabbixExport) {
+      if (line.startsWith('zabbix_export:')) {
+        inZabbixExport = true;
+      }
+      continue;
+    }
+    if (/^\S/.test(line)) break;
+    const m = line.match(/^\s+version:\s*'?(\d+\.\d+)'?\s*$/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+/** true ⇔ текст – zabbix_export с версией. */
+export function isZabbixExport(text: string): boolean {
+  return detectVersion(text) !== null;
+}
