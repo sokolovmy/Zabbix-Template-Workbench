@@ -1,6 +1,7 @@
 import type {
   Diagnostic,
   DiagnosticCode,
+  HookApi,
   MultipleCondition,
   Rule,
   RuleFn,
@@ -102,6 +103,16 @@ class Engine {
   private readonly diagnostics: Diagnostic[] = [];
   private complete = true;
 
+  /** Сервис для хуков (контракт `HookApi`): doValidate из хука и throw-ошибки. */
+  private readonly api: HookApi = {
+    validate: (rule, data, path) => {
+      this.validate(rule, data, null, path, 0);
+    },
+    error: (path, inner, code, tag) => {
+      this.fail(code, path, inner, tag ?? null);
+    },
+  };
+
   constructor(ctx: ValidateContext) {
     this.ctx = ctx;
   }
@@ -151,17 +162,21 @@ class Engine {
     this.report('internal-error', MSG.internalError, path, null);
   }
 
-  /** Порт `doValidateRecursive`. */
+  /**
+   * Порт `doValidateRecursive`. Возвращает итоговый узел: в PHP `preprocessor`
+   * и `ex_validate` присваивают результат в &$data, т.е. изменение видно
+   * родителю; здесь движок делает то же самое в рабочем копированном узле.
+   */
   private validate(
     rules: Rule,
     data: ValueNode,
     parentData: WorkingMap | null,
     path: string,
     depth: number,
-  ): void {
+  ): ValueNode {
     if (depth > MAX_DEPTH) {
       this.internal(path);
-      return;
+      return data;
     }
     let node = data;
     if (rules.preprocessor) {
@@ -182,8 +197,9 @@ class Engine {
     }
 
     if (rules.ex_validate) {
-      this.callNodeHook(rules.ex_validate, node, parentData, path);
+      node = this.callNodeHook(rules.ex_validate, node, parentData, path) ?? node;
     }
+    return node;
   }
 
   /** Порт `validateConstant`: значение файла сверяется с именами (`array_values`). */
@@ -235,7 +251,8 @@ class Engine {
 
     const child = data.get(tag);
     if (child !== undefined) {
-      this.validate(tagRules, child, data, joinPath(path, tag), depth + 1);
+      const out = this.validate(tagRules, child, data, joinPath(path, tag), depth + 1);
+      if (out !== child) data.set(tag, out);
       return;
     }
 
@@ -276,7 +293,8 @@ class Engine {
       if (!value) continue;
 
       if (rules.extra !== undefined && tag === rules.extra) {
-        this.validate(set[tag]!, value, map, joinPath(path, tag), depth + 1);
+        const out = this.validate(set[tag]!, value, map, joinPath(path, tag), depth + 1);
+        if (out !== value) map.set(tag, out);
         continue;
       }
 
@@ -286,7 +304,14 @@ class Engine {
       }
 
       index++;
-      this.validate(itemRule, value, map, `${joinPath(path, prefix)}(${index})`, depth + 1);
+      const out = this.validate(
+        itemRule,
+        value,
+        map,
+        `${joinPath(path, prefix)}(${index})`,
+        depth + 1,
+      );
+      if (out !== value) map.set(tag, out);
     }
   }
 
@@ -404,12 +429,18 @@ class Engine {
     path: string,
   ): ValueNode | null {
     if (!this.hookKnown(fn, path)) return null;
-    return this.ctx.hooks!.call(fn.$fn, value, parent ? this.snapshot(parent) : null, path);
+    return this.ctx.hooks!.call(
+      fn.$fn,
+      value,
+      parent ? this.snapshot(parent) : null,
+      path,
+      this.api,
+    );
   }
 
   private callPredicate(fn: RuleFn, data: WorkingMap, path: string): boolean | null {
     if (!this.hookKnown(fn, path)) return null;
-    return this.ctx.hooks!.predicate(fn.$fn, this.snapshot(data), null, path);
+    return this.ctx.hooks!.predicate(fn.$fn, this.snapshot(data), null, path, this.api);
   }
 
   private snapshot(map: WorkingMap): ValueMapNode {

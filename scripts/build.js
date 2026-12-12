@@ -27,6 +27,13 @@ const testsConfig = {
   external: ['vscode', 'mocha', '@vscode/test-electron'],
 };
 
+// Карточка V2: неизвестный $fn в схемах 7.0+ роняет сборку.
+const hookCheckConfig = {
+  ...shared,
+  entryPoints: ['scripts/check-schema-hooks.ts'],
+  outfile: 'dist/check-schema-hooks.js',
+};
+
 async function main() {
   if (process.argv.includes('--watch')) {
     const contexts = await Promise.all([
@@ -35,7 +42,15 @@ async function main() {
     ]);
     await Promise.all(contexts.map((context) => context.watch()));
   } else {
-    await Promise.all([esbuild.build(extensionConfig), esbuild.build(testsConfig)]);
+    await Promise.all([
+      esbuild.build(extensionConfig),
+      esbuild.build(testsConfig),
+      esbuild.build(hookCheckConfig),
+    ]);
+    // Ошибка чекера (код != 0) бросает исключение и валит сборку.
+    require('node:child_process').execFileSync(process.execPath, ['dist/check-schema-hooks.js'], {
+      stdio: 'inherit',
+    });
   }
 }
 

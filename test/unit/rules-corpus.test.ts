@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Rule, ValueNode } from '../../docs/contracts/diagnostics';
 import { XML } from '../../docs/contracts/diagnostics';
 import { validateRules } from '../../src/core/rules/engine';
+import { schemaHooks } from '../../src/core/schema/hooks';
 
 const CORPUS = join(process.cwd(), 'test', 'fixtures', 'corpus');
 const VERSIONS = ['6.0', '7.0', '7.4', '8.0', '8.2'];
@@ -72,6 +73,8 @@ function run(version: string, file: string) {
     format: 'yaml',
     strict: true,
     preview: true,
+    // V2: партии 7.0+ известны реестру; id 5.x–6.x – unknown-hook (info, партия V3).
+    hooks: schemaHooks(version),
   });
 }
 
@@ -105,6 +108,22 @@ describe('движок правил на корпусе (эталон oracle.php
           expect(errs[0].message, file).toBe(expected.error);
         }
       });
+
+      if (version !== '6.0') {
+        it('7.0+: партия V2 покрыта – unknown-hook отсутствует', () => {
+          for (const dir of [srcDir, mutDir]) {
+            for (const file of yamlFiles(dir)) {
+              const unknown = run(version, join(dir, file)).diagnostics.filter(
+                (d) => d.code === 'unknown-hook',
+              );
+              expect(
+                unknown.map((d) => d.fn),
+                file,
+              ).toEqual([]);
+            }
+          }
+        });
+      }
     });
   }
 });

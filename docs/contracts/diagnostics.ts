@@ -114,17 +114,39 @@ export interface ValidateContext {
   hooks?: HookRegistry;
 }
 
+/**
+ * Сервис движка, передаваемый хукам (порт `$this->doValidate` и `throw`
+ * внутри хука). Реализует его `src/core/rules/engine.ts`.
+ */
+export interface HookApi {
+  /** `doValidate($rules, $data, $path)`: диагностики идут в общий накопитель прохода. */
+  validate(rule: Rule, data: ValueNode, path: string): void;
+  /** `throw new Exception(_s('Invalid tag "%1$s": %2$s.', $path, $inner))` из хука. */
+  error(path: string, inner: string, code: DiagnosticCode, tag?: string | null): void;
+}
+
 export interface HookRegistry {
   /** Есть ли хук с таким id (иначе движок сообщит `unknown-hook`). */
   has(id: string): boolean;
-  /** Вызов хука (`preprocessor`, `import`, `ex_validate`, `ex_rules`); null – пропуск. */
-  call(id: string, value: ValueNode, parent: ValueMapNode | null, path: string): ValueNode | null;
+  /**
+   * Вызов хука (`preprocessor`, `import`, `ex_validate`); null – пропуск
+   * (`call`-хук `ex_rules` валидатор не зовёт – он у конвертера, см. DECISIONS V1).
+   * Возвращённый узел заменяет проверяемый (как `$data = call_user_func(...)` в PHP).
+   */
+  call(
+    id: string,
+    value: ValueNode,
+    parent: ValueMapNode | null,
+    path: string,
+    api: HookApi,
+  ): ValueNode | null;
   /** `ex_required` и предикат `if`; null – пропуск. */
   predicate(
     id: string,
     data: ValueMapNode,
     parent: ValueMapNode | null,
     path: string,
+    api: HookApi,
   ): boolean | null;
 }
 
