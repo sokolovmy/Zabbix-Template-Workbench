@@ -72,3 +72,23 @@ as &$value` в PHP). Повторного парсинга скаляров по
   140 probe-кейсами, `npm run oracle:yaml`, `npm run oracle:probe`).
 - **Не реализованы (пишутся в `errors`):** merge-ключ `<<`, алиасы на коллекции,
   произвольные `!теги` – в экспорте Zabbix отсутствуют.
+
+## V1 (2026-12-12)
+
+- **Карточка «собирать все ошибки, не мутировать данные» расходится с PHP:**
+  `doValidateRecursive` бросает первое исключение и правит `$data` по ссылке
+  (`preprocessor`/`import`/`ex_validate`, `''`→`[]`, подстановка дефолта,
+  перестановка `extra` в конец). Прав код-эталон по поведению, но перенос
+  карточки сознательный: движок копит `Diagnostic` (первый по обходу совпадает
+  с PHP-исключением – корпус 100/100), изменения живут во внутренних копиях.
+- **`in` = «число → имя» – не расхождение, карточка верна:** `validateConstant`
+  и `if.in` сравнивают с `array_values` (имена), числовой ключ нужен только для
+  `array_key_exists($default, $if['in'])` и подстановки `$in[$default]`.
+- **`ex_rules`, `flags`, `export_default`, `export_always` в движок не входят:**
+  их читает `CConstantImportConverter`/`CImportDataNormalizer`, не
+  `CImportValidatorGeneral` (проверено на b5fc315).
+- **Списки YAML/JSON (`ValueListNode`) – это map с ключами 0…n-1:** `ctype_digit`
+  в strict проходит по построению, отдельной ветки формата в движке нет.
+- **Неизвестный хук не делает данные ошибочными:** `unknown-hook` и
+  `incorrect-multiple-rule` – severity `info`, `error` – только формулировки
+  валидатора Zabbix.
