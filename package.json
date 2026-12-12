@@ -31,6 +31,8 @@
     "schemas": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/dump.php",
     "fixtures": "node scripts/fixtures.js",
     "oracle": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/oracle.php --corpus test/fixtures/corpus",
+    "oracle:yaml": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/yaml-dump.php --corpus test/fixtures/corpus",
+    "oracle:probe": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/yaml-probe.php",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
