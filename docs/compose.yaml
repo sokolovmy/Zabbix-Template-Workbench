@@ -1,0 +1,62 @@
+# Тестовый Zabbix для эталона интерфейса (подзадача R0).
+# Запуск:   docker compose up -d
+# Остановка: docker compose down        (с удалением данных: docker compose down -v)
+# Веб-интерфейс: http://localhost:8080   Admin / zabbix
+#
+# Не используйте для рабочих данных: скрипт R0b создаёт и меняет объекты.
+#
+# Версия задаётся переменной ZBX_TAG (файл .env или окружение):
+#   alpine-trunk       - ночная сборка 8.2 (по умолчанию, совпадает с закреплённым коммитом)
+#   alpine-8.0-latest  - стабильная 8.0, если ночная сборка не стартует
+
+name: zabbix-reference
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: zabbix
+      POSTGRES_DB: zabbix
+    volumes:
+      - zabbix-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zabbix -d zabbix"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:${ZBX_TAG:-alpine-trunk}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: postgres
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: zabbix
+      POSTGRES_DB: zabbix
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:${ZBX_TAG:-alpine-trunk}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    ports:
+      - "${ZBX_WEB_PORT:-8080}:8080"
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: postgres
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: zabbix
+      POSTGRES_DB: zabbix
+      PHP_TZ: UTC
+      ZBX_SERVER_NAME: Reference
+
+volumes:
+  zabbix-db:
