@@ -1,0 +1,1048 @@
+<!DOCTYPE html><html lang="en" theme="blue-theme" color-scheme="light"><head>
+		<meta http-equiv="X-UA-Compatible" content="IE=Edge">
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="Author" content="Zabbix SIA"><title>Reference: Trigger edit</title>		<link rel="icon" href="favicon.ico">
+		<link rel="apple-touch-icon-precomposed" sizes="76x76" href="assets/img/apple-touch-icon-76x76-precomposed.png">
+		<link rel="apple-touch-icon-precomposed" sizes="120x120" href="assets/img/apple-touch-icon-120x120-precomposed.png">
+		<link rel="apple-touch-icon-precomposed" sizes="152x152" href="assets/img/apple-touch-icon-152x152-precomposed.png">
+		<link rel="apple-touch-icon-precomposed" sizes="180x180" href="assets/img/apple-touch-icon-180x180-precomposed.png">
+		<link rel="icon" sizes="192x192" href="assets/img/touch-icon-192x192.png">
+		<meta name="msapplication-TileImage" content="assets/img/ms-tile-144x144.png">
+		<meta name="msapplication-TileColor" content="#d40000">
+		<meta name="msapplication-config" content="none"><link rel="stylesheet" type="text/css" href="assets/styles/blue-theme.css?1797096898"><style>:root {
+--severity-color-na-bg: #97AAB3;
+--severity-color-info-bg: #7499FF;
+--severity-color-warning-bg: #FFC859;
+--severity-color-average-bg: #FFA059;
+--severity-color-high-bg: #E97659;
+--severity-color-disaster-bg: #E45959;
+}
+.na-bg, .na-bg input[type="radio"]:checked + label, .na-bg:before, .flh-na-bg, .status-na-bg, .status-na-bg:before { background-color: #97AAB3 }
+.info-bg, .info-bg input[type="radio"]:checked + label, .info-bg:before, .flh-info-bg, .status-info-bg, .status-info-bg:before { background-color: #7499FF }
+.warning-bg, .warning-bg input[type="radio"]:checked + label, .warning-bg:before, .flh-warning-bg, .status-warning-bg, .status-warning-bg:before { background-color: #FFC859 }
+.average-bg, .average-bg input[type="radio"]:checked + label, .average-bg:before, .flh-average-bg, .status-average-bg, .status-average-bg:before { background-color: #FFA059 }
+.high-bg, .high-bg input[type="radio"]:checked + label, .high-bg:before, .flh-high-bg, .status-high-bg, .status-high-bg:before { background-color: #E97659 }
+.disaster-bg, .disaster-bg input[type="radio"]:checked + label, .disaster-bg:before, .flh-disaster-bg, .status-disaster-bg, .status-disaster-bg:before { background-color: #E45959 }
+
+</style><script>
+		const PHP_TZ_OFFSETS = [0];
+		const PHP_ZBX_FULL_DATE_TIME = "Y-m-d h:i:s A";
+	
+if (locale === undefined) { var locale = {}; }</script><script src="js/browsers.js?1797096899"></script><script src="jsLoader.php?ver=8.2.0alpha1&amp;lang=en_US&amp;showGuiMessaging=1"></script><script src="jsLoader.php?ver=8.2.0alpha1&amp;lang=en_US&amp;files%5B0%5D=servercheck.js&amp;files%5B1%5D=class.software-version-check.js&amp;files%5B2%5D=class.banner.js"></script></head>
+<body><a class="btn skip-link" href="#page-title-general">Skip to main content</a><aside class="sidebar" id="sidebar" style="max-width: 179px;"><div class="sidebar-header" style="position: relative;"><a class="logo" href="zabbix.php?action=dashboard.view"><div class="zabbix-logo-sidebar"></div><div class="zabbix-logo-sidebar-compact"></div></a><div class="sidebar-header-buttons"><button type="button" class="btn-icon zi-chevron-double-left js-sidebar-mode button-compact" title="Collapse sidebar" aria-label="Collapse sidebar" aria-controls="sidebar" aria-expanded="true"></button><button type="button" class="btn-icon zi-chevron-double-right js-sidebar-mode button-expand" title="Expand sidebar" aria-label="Expand sidebar" aria-controls="sidebar" aria-expanded="false"></button><button type="button" class="btn-icon zi-collapse js-sidebar-mode button-hide" title="Hide sidebar" aria-label="Hide sidebar" aria-controls="sidebar" aria-expanded="true"></button><button type="button" class="btn-icon zi-expand js-sidebar-mode button-show" title="Show sidebar" aria-label="Show sidebar" aria-controls="sidebar" aria-expanded="false"></button></div></div><div class="server-name" style="width: auto; max-width: 179px;">Reference</div><form method="get" action="zabbix.php" accept-charset="utf-8" class="form-search" role="search"><input type="hidden" name="action" value="search" data-field-type="hidden" style=""><input type="text" id="search" name="search" value="" maxlength="255" data-field-type="text-box" class="search" aria-label="type here to search" autocomplete="off" style=""><button type="submit" class="btn-icon zi-search js-search" title="Search" disabled=""></button></form><div class="sidebar-nav scrollable" tabindex="-1"><nav class="nav-main" role="navigation" aria-label="Main navigation"><ul class="menu-main" style="position: static;"><li id="dashboard"><a class="zi-dashboards" href="zabbix.php?action=dashboard.view" aria-role="button">Dashboards</a></li><li id="view" class="has-submenu"><a class="zi-monitoring" href="#" aria-controls="view-submenu" aria-expanded="false" aria-role="button">Monitoring</a><ul class="submenu" id="view-submenu" style="max-height: 154px;"><li><a href="zabbix.php?action=problem.view" aria-role="button">Problems</a></li><li><a href="zabbix.php?action=host.view" aria-role="button">Hosts</a></li><li><a href="zabbix.php?action=latest.view" aria-role="button">Latest data</a></li><li><a href="zabbix.php?action=map.view" aria-role="button">Maps</a></li><li><a href="zabbix.php?action=discovery.view" aria-role="button">Discovery</a></li></ul></li><li id="apm" class="has-submenu"><a class="zi-apm" href="#" aria-controls="apm-submenu" aria-expanded="false" aria-role="button">APM</a><ul class="submenu" id="apm-submenu" style="max-height: 92px;"><li><a href="zabbix.php?action=apm.trace.list" aria-role="button">Traces</a></li><li><a href="zabbix.php?action=apm.metric.list" aria-role="button">Metrics</a></li><li><a href="zabbix.php?action=apm.log.list" aria-role="button">Logs</a></li></ul></li><li id="services" class="has-submenu"><a class="zi-services" href="#" aria-controls="services-submenu" aria-expanded="false" aria-role="button">Services</a><ul class="submenu" id="services-submenu" style="max-height: 92px;"><li><a href="zabbix.php?action=service.list" aria-role="button">Services</a></li><li><a href="zabbix.php?action=sla.list" aria-role="button">SLA</a></li><li><a href="zabbix.php?action=slareport.list" aria-role="button">SLA report</a></li></ul></li><li id="cm" class="has-submenu"><a class="zi-inventory" href="#" aria-controls="cm-submenu" aria-expanded="false" aria-role="button">Inventory</a><ul class="submenu" id="cm-submenu" style="max-height: 61px;"><li><a href="hostinventoriesoverview.php" aria-role="button">Overview</a></li><li><a href="hostinventories.php" aria-role="button">Hosts</a></li></ul></li><li id="reports" class="has-submenu"><a class="zi-reports" href="#" aria-controls="reports-submenu" aria-expanded="false" aria-role="button">Reports</a><ul class="submenu" id="reports-submenu" style="max-height: 216px;"><li><a href="zabbix.php?action=report.status" aria-role="button">System information</a></li><li><a href="zabbix.php?action=scheduledreport.list" aria-role="button">Scheduled reports</a></li><li><a href="zabbix.php?action=availabilityreport.list" aria-role="button">Availability report</a></li><li><a href="zabbix.php?action=toptriggers.list" aria-role="button">Top 100 triggers</a></li><li><a href="zabbix.php?action=auditlog.list" aria-role="button">Audit log</a></li><li><a href="zabbix.php?action=actionlog.list" aria-role="button">Action log</a></li><li><a href="report4.php" aria-role="button">Notifications</a></li></ul></li><li id="config" class="has-submenu"><a class="zi-data-collection" href="#" aria-controls="config-submenu" aria-expanded="false" aria-role="button">Data collection</a><ul class="submenu" id="config-submenu" style="max-height: 216px;"><li><a href="zabbix.php?action=templategroup.list" aria-role="button">Template groups</a></li><li><a href="zabbix.php?action=hostgroup.list" aria-role="button">Host groups</a></li><li><a href="zabbix.php?action=template.list" aria-role="button">Templates</a></li><li><a href="zabbix.php?action=host.list" aria-role="button">Hosts</a></li><li><a href="zabbix.php?action=maintenance.list" aria-role="button">Maintenance</a></li><li><a href="zabbix.php?action=ceprule.list" aria-role="button">Event processing</a></li><li><a href="zabbix.php?action=discovery.list" aria-role="button">Discovery</a></li></ul></li><li id="alerts" class="has-submenu"><a class="zi-alerts" href="#" aria-controls="alerts-submenu" aria-expanded="false" aria-role="button">Alerts</a><ul class="submenu" id="alerts-submenu" style="max-height: 92px;"><li id="main-menu-actions" class="has-submenu"><a href="#" aria-controls="main-menu-actions-submenu" aria-expanded="false" aria-role="button">Actions</a><ul class="submenu" id="main-menu-actions-submenu" style="max-height: 132px;"><li><a href="zabbix.php?action=action.list&amp;eventsource=0" aria-role="button">Trigger actions</a></li><li><a href="zabbix.php?action=action.list&amp;eventsource=4" aria-role="button">Service actions</a></li><li><a href="zabbix.php?action=action.list&amp;eventsource=1" aria-role="button">Discovery actions</a></li><li><a href="zabbix.php?action=action.list&amp;eventsource=2" aria-role="button">Autoregistration actions</a></li><li><a href="zabbix.php?action=action.list&amp;eventsource=3" aria-role="button">Internal actions</a></li></ul></li><li><a href="zabbix.php?action=mediatype.list" aria-role="button">Media types</a></li><li><a href="zabbix.php?action=script.list" aria-role="button">Scripts</a></li></ul></li><li id="users-menu" class="has-submenu"><a class="zi-users" href="#" aria-controls="users-menu-submenu" aria-expanded="false" aria-role="button">Users</a><ul class="submenu" id="users-menu-submenu" style="max-height: 185px;"><li><a href="zabbix.php?action=usergroup.list" aria-role="button">User groups</a></li><li><a href="zabbix.php?action=userrole.list" aria-role="button">User roles</a></li><li><a href="zabbix.php?action=user.list" aria-role="button">Users</a></li><li><a href="zabbix.php?action=token.list" aria-role="button">API tokens</a></li><li><a href="zabbix.php?action=authentication.edit" aria-role="button">Authentication</a></li><li><a href="zabbix.php?action=user.device.list" aria-role="button">Devices</a></li></ul></li><li id="admin" class="has-submenu"><a class="zi-administration" href="#" aria-controls="admin-submenu" aria-expanded="false" aria-role="button">Administration</a><ul class="submenu" id="admin-submenu" style="max-height: 216px;"><li id="main-menu-general" class="has-submenu"><a href="#" aria-controls="main-menu-general-submenu" aria-expanded="false" aria-role="button">General</a><ul class="submenu" id="main-menu-general-submenu" style="max-height: 314px;"><li><a href="zabbix.php?action=gui.edit" aria-role="button">GUI</a></li><li><a href="zabbix.php?action=autoreg.edit" aria-role="button">Autoregistration</a></li><li><a href="zabbix.php?action=timeouts.edit" aria-role="button">Timeouts</a></li><li><a href="zabbix.php?action=image.list" aria-role="button">Images</a></li><li><a href="zabbix.php?action=iconmap.list" aria-role="button">Icon mapping</a></li><li><a href="zabbix.php?action=regex.list" aria-role="button">Regular expressions</a></li><li><a href="zabbix.php?action=trigdisplay.edit" aria-role="button">Trigger displaying options</a></li><li><a href="zabbix.php?action=geomaps.edit" aria-role="button">Geographical maps</a></li><li><a href="zabbix.php?action=module.list" aria-role="button">Modules</a></li><li><a href="zabbix.php?action=connector.list" aria-role="button">Connectors</a></li><li><a href="zabbix.php?action=apm.db.edit" aria-role="button">APM</a></li><li><a href="zabbix.php?action=miscconfig.edit" aria-role="button">Other</a></li></ul></li><li><a href="zabbix.php?action=audit.settings.edit" aria-role="button">Audit log</a></li><li><a href="zabbix.php?action=housekeeping.edit" aria-role="button">Housekeeping</a></li><li><a href="zabbix.php?action=proxygroup.list" aria-role="button">Proxy groups</a></li><li><a href="zabbix.php?action=proxy.list" aria-role="button">Proxies</a></li><li><a href="zabbix.php?action=macros.edit" aria-role="button">Macros</a></li><li id="main-menu-queue" class="has-submenu"><a href="#" aria-controls="main-menu-queue-submenu" aria-expanded="false" aria-role="button">Queue</a><ul class="submenu" id="main-menu-queue-submenu" style="max-height: 80px;"><li><a href="zabbix.php?action=queue.overview" aria-role="button">Queue overview</a></li><li><a href="zabbix.php?action=queue.overview.proxy" aria-role="button">Queue overview by proxy</a></li><li><a href="zabbix.php?action=queue.details" aria-role="button">Queue details</a></li></ul></li></ul></li></ul></nav><nav class="nav-user" role="navigation" aria-label="User menu"><ul class="menu-user" style="position: static;"><li><a class="zi-subscriptions" title="Zabbix Subscriptions" target="_blank" rel="noopener noreferrer" href="https://www.zabbix.com/subscriptions" aria-role="button">Subscriptions</a></li><li><a class="zi-integrations" title="Zabbix Integrations" target="_blank" rel="noopener noreferrer" href="https://www.zabbix.com/integrations" aria-role="button">Integrations</a></li><li><a class="zi-help-circled" title="Help" target="_blank" rel="noopener noreferrer" href="https://www.zabbix.com/documentation/8.2/en/manual" aria-role="button">Help</a></li><li id="user-menu-user-settings" class="has-submenu"><a class="zi-user-settings" title="Admin (Zabbix Administrator)" href="#" aria-controls="user-menu-user-settings-submenu" aria-expanded="false" aria-role="button">User settings</a><ul class="submenu" id="user-menu-user-settings-submenu" style="max-height: 123px;"><li><a href="zabbix.php?action=userprofile.edit" aria-role="button">Profile</a></li><li><a href="zabbix.php?action=userprofile.notification.edit" aria-role="button">Notifications</a></li><li><a href="zabbix.php?action=user.token.list" aria-role="button">API tokens</a></li><li><a href="zabbix.php?action=userprofile.device.list" aria-role="button">Devices</a></li></ul></li><li onclick="event.preventDefault(); ZABBIX.logout(this.dataset.csrf_token)" data-csrf_token="74b98a541c07d98395c13fceca746f93b4c0010def32a6e4d32b7f82ff6b7e32"><a class="zi-sign-out" title="Sign out" href="#signout" aria-role="button">Sign out</a></li></ul></nav></div></aside>
+<script>
+	const view = new class {
+
+		init({action, action_parameters}) {
+			ZABBIX.PopupManager.open(action, action_parameters, {supports_standalone: true});
+		}
+	};
+</script>
+<div class="wrapper" style="overflow: hidden;"><main><div hidden="" class="overlay-dialogue notif ui-draggable" style="display: none; right: 10px; top: 10px;"><div class="overlay-dialogue-header cursor-move ui-draggable-handle"><ul><li><button title="Snooze for Admin" class="btn-icon zi-bell"></button></li><li><button title="Mute for Admin" class="btn-icon zi-speaker"></button></li></ul><button title="Close" type="button" class="btn-overlay-close"></button></div><ul class="notif-body"></ul></div></main><footer role="contentinfo">Zabbix 8.2.0alpha1. © 2001–2026, <a class="grey link-alt" target="_blank" rel="noopener noreferrer" href="https://www.zabbix.com/">Zabbix SIA</a></footer><div class="overlay-bg" data-dialogueid="trigger.edit"></div><div class="overlay-dialogue modal modal-popup modal-popup-large" data-dialogueid="trigger.edit" role="dialog" aria-modal="true" aria-labelledby="overlay-dialogue-header-title-trigger.edit" data-prevent-navigation="true" style="left: 167px; width: 1024px; height: 752.812px;"><div class="overlay-dialogue-header"><h4 id="overlay-dialogue-header-title-trigger.edit">Trigger</h4>
+					<a class="btn-icon zi-help-small" target="_blank" aria-label="Open Zabbix documentation in a new tab" href="https://www.zabbix.com/documentation/8.2/en/manual/config/triggers/trigger#configuration"></a>
+				<button class="btn-overlay-close" aria-label="Close modal window" style=""></button></div><div class="overlay-dialogue-body"><form method="post" action="zabbix.php" accept-charset="utf-8" id="trigger-form" name="trigger_edit_form" aria-labelledby="page-title-general" style=""><input type="hidden" name="_csrf_token" value="65e5b52c49056fd547e55987bf437a951d4830c55eb25320ceab69f872267ce0" data-field-type="hidden" style=""><input type="hidden" id="hostid" name="hostid" value="10084" data-field-type="hidden" style=""><input type="hidden" id="context" name="context" value="host" data-field-type="hidden" style=""><input type="hidden" id="triggerid" name="triggerid" value="22389" data-field-type="hidden" style=""><button type="submit" class="form-submit-hidden"></button><input type="hidden" name="opdata" value="" data-field-type="hidden" style=""><input type="hidden" name="recovery_mode" value="0" data-field-type="hidden" style=""><input type="hidden" name="type" value="0" data-field-type="hidden" style=""><input type="hidden" name="correlation_mode" value="0" data-field-type="hidden" style=""><input type="hidden" name="manual_close" value="1" data-field-type="hidden" style=""><div id="tabs" class="table-forms-container ui-tabs ui-corner-all ui-widget ui-widget-content"><ul class="ui-tabs-nav tabs-nav ui-corner-all ui-helper-reset ui-helper-clearfix ui-widget-header" role="tablist"><li role="tab" tabindex="0" class="ui-tabs-tab ui-corner-top ui-state-default ui-tab ui-tabs-active ui-state-active ui-state-hover ui-state-focus" aria-controls="triggersTab" aria-labelledby="tab_triggersTab" aria-selected="true" aria-expanded="true"><a id="tab_triggersTab" href="#triggersTab" tabindex="-1" class="ui-tabs-anchor">Trigger</a></li><li role="tab" tabindex="-1" class="ui-tabs-tab ui-corner-top ui-state-default ui-tab" aria-controls="tags-tab" aria-labelledby="tab_tags-tab" aria-selected="false" aria-expanded="false"><a id="tab_tags-tab" js-indicator="tags" href="#tags-tab" tabindex="-1" class="ui-tabs-anchor" data-indicator="count" data-indicator-value="1">Tags</a></li><li role="tab" tabindex="-1" class="ui-tabs-tab ui-corner-top ui-state-default ui-tab" aria-controls="dependenciesTab" aria-labelledby="tab_dependenciesTab" aria-selected="false" aria-expanded="false"><a id="tab_dependenciesTab" js-indicator="dependency" href="#dependenciesTab" tabindex="-1" class="ui-tabs-anchor" data-indicator="count" data-indicator-value="2">Dependencies</a></li></ul><div id="triggersTab" aria-hidden="false" aria-labelledby="tab_triggersTab" role="tabpanel" class="ui-tabs-panel ui-corner-bottom ui-widget-content"><div class="form-grid" style="--label-width: 192px;"><label>Parent triggers</label><div class="form-field"><a class="js-related-trigger-edit" data-triggerid="22375" data-context="template" data-hostid="10001" href="zabbix.php?action=popup&amp;popup=trigger.edit&amp;triggerid=22375&amp;context=template&amp;data-hostid=10001">Linux by Zabbix agent</a></div><label for="name" class="form-label-asterisk">Name</label><div class="form-field"><z-textarea-flexible id="name" name="name" value="Linux: /etc/passwd has been changed" data-field-type="z-textarea-flexible" singleline="singleline" maxlength="255" style="width: 453px;" readonly="readonly" aria-required="true" autofocus="autofocus"><textarea maxlength="255" readonly="" autofocus="autofocus" placeholder="" spellcheck="false" aria-required="true" style="height: 24px;"></textarea></z-textarea-flexible></div><label for="event_name">Event name</label><div class="form-field"><z-textarea-flexible id="event_name" name="event_name" value="" data-field-type="z-textarea-flexible" singleline="singleline" maxlength="2048" readonly="readonly" style="width: 453px;" spellcheck="false" placeholder="Linux: /etc/passwd has been changed"><textarea maxlength="2048" readonly="" spellcheck="false" placeholder="Linux: /etc/passwd has been changed" style="height: 24px;"></textarea></z-textarea-flexible></div><label for="opdata">Operational data</label><div class="form-field"><z-textarea-flexible id="opdata" name="opdata" value="" data-field-type="z-textarea-flexible" singleline="singleline" maxlength="2048" style="width: 453px;" readonly="readonly"><textarea maxlength="2048" readonly="" placeholder="" spellcheck="true" style="height: 24px;"></textarea></z-textarea-flexible></div><label for="priority">Severity</label><div class="form-field"><ul id="priority" data-field-type="radio-list" class="severity radio-list-control"><li class="na-bg"><input type="radio" id="priority_0" name="priority" value="0" style=""><label for="priority_0">Not classified</label></li><li class="info-bg"><input type="radio" id="priority_1" name="priority" value="1" checked="checked" style=""><label for="priority_1">Information</label></li><li class="warning-bg"><input type="radio" id="priority_2" name="priority" value="2" style=""><label for="priority_2">Warning</label></li><li class="average-bg"><input type="radio" id="priority_3" name="priority" value="3" style=""><label for="priority_3">Average</label></li><li class="high-bg"><input type="radio" id="priority_4" name="priority" value="4" style=""><label for="priority_4">High</label></li><li class="disaster-bg"><input type="radio" id="priority_5" name="priority" value="5" style=""><label for="priority_5">Disaster</label></li></ul></div><label for="expression" class="form-label-asterisk">Expression</label><div class="form-field" id="expression-row"><input type="hidden" id="expr_temp" name="expr_temp" value="last(/Zabbix server/vfs.file.cksum[/etc/passwd,sha256],#1)&lt;&gt;last(/Zabbix server/vfs.file.cksum[/etc/passwd,sha256],#2)" data-field-type="hidden" data-error-container="expression-constructor-error-container" style=""><textarea id="expression" name="expression" data-field-type="textarea" rows="7" class="monospace-font" style="width: 453px;" readonly="readonly" spellcheck="false" data-error-container="expression-error-container" aria-required="true">last(/Zabbix server/vfs.file.cksum[/etc/passwd,sha256],#1)&lt;&gt;last(/Zabbix server/vfs.file.cksum[/etc/passwd,sha256],#2)</textarea><div class="form-input-margin"></div><button type="button" id="insert-expression" name="insert" class="btn-grey" disabled="disabled">Add</button><div class="form-input-margin"></div><button type="button" id="insert-macro" name="insert_macro" style="display: none" class="btn-grey" data-menu-popup="{&quot;type&quot;:&quot;trigger_macro&quot;}" aria-expanded="false" aria-haspopup="true" disabled="disabled">Insert expression</button><div id="expression-error-container" class="error-container"></div><div id="expression-constructor-buttons" class="form-subfield" style="display: none"><button type="button" id="add_expression" name="add_expression" style="display: none" class="btn-grey" disabled="disabled">Add</button><button type="button" id="and_expression" name="and_expression" style="display: none" class="btn-grey" disabled="disabled">And</button><div class="form-input-margin"></div><button type="button" id="or_expression" name="or_expression" style="display: none" class="btn-grey" disabled="disabled">Or</button><div class="form-input-margin"></div><button type="button" id="replace_expression" name="replace_expression" style="display: none" class="btn-grey" disabled="disabled">Replace</button></div><div><button type="button" class="btn-link" id="expression-constructor">Expression constructor</button></div></div><div class="form-field" id="expression-table" style="display: none"><div id="expression-constructor-error-container" class="error-container"></div></div><div class="form-field" style="display: none" id="close-expression-constructor-field"><div><button type="button" class="btn-link" id="close-expression-constructor">Close expression constructor</button></div></div><label for="recovery_mode">OK event generation</label><div class="form-field"><ul id="recovery_mode" data-field-type="radio-list" class="radio-list-control"><li><input type="radio" id="recovery_mode_0" name="recovery_mode" value="0" checked="checked" readonly="readonly" style=""><label for="recovery_mode_0">Expression</label></li><li><input type="radio" id="recovery_mode_1" name="recovery_mode" value="1" readonly="readonly" style=""><label for="recovery_mode_1">Recovery expression</label></li><li><input type="radio" id="recovery_mode_2" name="recovery_mode" value="2" readonly="readonly" style=""><label for="recovery_mode_2">None</label></li></ul></div><label for="recovery_expression" class="form-label-asterisk" style="display: none;">Recovery expression</label><div class="form-field" id="recovery-expression-row" style="display: none;"><input type="hidden" id="recovery_expr_temp" name="recovery_expr_temp" value="" data-field-type="hidden" data-error-container="recovery-expression-constructor-error-container" style=""><textarea id="recovery_expression" name="recovery_expression" data-field-type="textarea" rows="7" class="monospace-font" style="width: 453px;" readonly="readonly" data-error-container="recovery-expression-error-container" spellcheck="false" aria-required="true"></textarea><div class="form-input-margin"></div><button type="button" id="insert-recovery-expression" name="insert" class="btn-grey" disabled="disabled">Add</button><div id="recovery-expression-error-container" class="error-container"></div><div id="recovery-constructor-buttons" class="form-subfield" style="display: none"><button type="button" id="add_expression_recovery" name="add_expression_recovery" class="btn-grey" disabled="disabled">Add</button><button type="button" id="and_expression_recovery" name="and_expression_recovery" class="btn-grey" disabled="disabled">And</button><div class="form-input-margin"></div><button type="button" id="or_expression_recovery" name="or_expression_recovery" class="btn-grey" disabled="disabled">Or</button><div class="form-input-margin"></div><button type="button" id="replace_expression_recovery" name="replace_expression_recovery" class="btn-grey" disabled="disabled">Replace</button></div><div><button type="button" class="btn-link" id="recovery-expression-constructor">Expression constructor</button></div></div><div class="form-field" id="recovery-expression-table" style="display: none"><div id="recovery-expression-constructor-error-container" class="error-container"></div></div><div class="form-field" style="display: none" id="close-recovery-expression-constructor-field"><button type="button" class="btn-link" id="close-recovery-expression-constructor">Close expression constructor</button></div><label for="type">PROBLEM event generation mode</label><div class="form-field"><ul id="type" data-field-type="radio-list" class="radio-list-control"><li><input type="radio" id="type_0" name="type" value="0" checked="checked" readonly="readonly" style=""><label for="type_0">Single</label></li><li><input type="radio" id="type_1" name="type" value="1" readonly="readonly" style=""><label for="type_1">Multiple</label></li></ul></div><label for="correlation_mode">OK event closes</label><div class="form-field" id="ok-event-closes"><ul id="correlation_mode" data-field-type="radio-list" class="radio-list-control"><li><input type="radio" id="correlation_mode_0" name="correlation_mode" value="0" checked="checked" readonly="readonly" style=""><label for="correlation_mode_0">All problems</label></li><li><input type="radio" id="correlation_mode_1" name="correlation_mode" value="1" readonly="readonly" style=""><label for="correlation_mode_1">All problems if tag values match</label></li></ul></div><label for="correlation_tag" class="form-label-asterisk" style="display: none;">Tag for matching</label><div class="form-field" id="correlation_tag" style="display: none;"><input type="text" id="correlation_tag" name="correlation_tag" value="" readonly="readonly" tabindex="-1" maxlength="255" data-field-type="text-box" style="width: 453px;" aria-required="true"></div><label for="manual_close">Allow manual close</label><div class="form-field"><input type="checkbox" id="manual_close" name="manual_close" value="1" class="checkbox-radio" data-field-type="checkbox" checked="checked" unchecked-value="0" readonly="readonly" tabindex="-1" style=""><label for="manual_close"><span></span></label></div><label for="url_name">Menu entry name<button type="button" class="btn-icon zi-help-filled-small btn-small" data-hintbox-html="Menu entry name is used as a label for the trigger URL in the event context menu." data-hintbox="1" data-hintbox-class="hintbox-wrap" data-hintbox-static="1"></button></label><div class="form-field"><input type="text" id="url_name" name="url_name" value="" maxlength="64" data-field-type="text-box" placeholder="Trigger URL" style="width: 453px;"></div><label for="url">Menu entry URL</label><div class="form-field"><z-textarea-flexible id="url" name="url" value="" data-field-type="z-textarea-flexible" singleline="singleline" maxlength="2048" style="width: 453px;"><textarea maxlength="2048" placeholder="" spellcheck="true" style="height: 24px;"></textarea></z-textarea-flexible></div><label for="description">Description</label><div class="form-field"><textarea id="description" name="description" data-field-type="textarea" rows="7" style="width: 453px;" maxlength="65535"></textarea></div><label for="status">Enabled</label><div class="form-field"><input type="checkbox" id="status" name="status" value="0" class="checkbox-radio" data-field-type="checkbox" checked="checked" style=""><label for="status"><span></span></label></div></div></div><div id="tags-tab" style="display: none" aria-hidden="true" aria-labelledby="tab_tags-tab" role="tabpanel" class="ui-tabs-panel ui-corner-bottom ui-widget-content"><template id="tag-row-tmpl"><tr class="form_row"><td class="textarea-flexible-parent"><z-textarea-flexible id="tags_#{rowNum}_tag" name="tags[#{rowNum}][tag]" value="" data-field-type="z-textarea-flexible" singleline="singleline" maxlength="255" data-error-container="tag_#{rowNum}_error_container" data-error-label="Name" style="max-width: 250px;width: 100%;" placeholder="tag"></z-textarea-flexible><input type="hidden" id="tags_#{rowNum}_automatic" name="tags[#{rowNum}][automatic]" value="0" data-field-type="hidden"></td><td class="textarea-flexible-parent"><z-textarea-flexible id="tags_#{rowNum}_value" name="tags[#{rowNum}][value]" value="" data-field-type="z-textarea-flexible" singleline="singleline" maxlength="255" data-error-container="tag_#{rowNum}_error_container" data-error-label="Value" style="max-width: 300px;width: 100%;" placeholder="value"></z-textarea-flexible></td><td class="nowrap top"><button type="button" id="tags_#{rowNum}_remove" name="tags[#{rowNum}][remove]" class="btn-link element-table-remove">Remove</button></td></tr><tr><td class="error-container" id="tag_#{rowNum}_error_container" colspan="3"></td></tr></template>
+<script type="text/javascript">
+	jQuery(function() {
+		const tabsEventHandler = (event, ui) => {
+			const $panel = event.type === 'tabscreate' ? ui.panel : ui.newPanel;
+
+			if ($panel.is('#tags-tab')) {
+				$('#tabs').off('tabscreate.tags-tab tabsactivate.tags-tab', tabsEventHandler);
+				bindTagsTableEvents($panel);
+			}
+		};
+		const bindTagsTableEvents = ($panel) => {
+			const $table = $panel.find('.tags-table');
+
+			$table.dynamicRows({template: '#tag-row-tmpl', allow_empty: true});
+			$table.on('click', '.element-table-disable', (e) => {
+				const row = e.target.closest('.form_row');
+
+				const type_input = row.querySelector('input[name$="[type]"]');
+				type_input.value &= ~2;
+				type_input.setAttribute('data-skip-from-submit', '');
+
+				for (const element of row.querySelectorAll('textarea, input[name$="[automatic]"]')) {
+					element.setAttribute('data-skip-from-submit', '');
+				}
+			});
+		}
+		const tags_tab = $('#tags-tab[aria-hidden="false"]');
+
+		if (tags_tab.length) {
+			bindTagsTableEvents(tags_tab);
+		}
+		else {
+			$('#tabs').on('tabscreate.tags-tab tabsactivate.tags-tab', tabsEventHandler);
+		}
+	});
+</script>
+<div class="form-grid"><div class="form-field"><ul id="show_inherited_tags" data-field-type="radio-list" class="radio-list-control"><li><input type="radio" id="show_inherited_tags_0" name="show_inherited_tags" value="0" checked="checked" style=""><label for="show_inherited_tags_0">Trigger tags</label></li><li><input type="radio" id="show_inherited_tags_1" name="show_inherited_tags" value="1" style=""><label for="show_inherited_tags_1">Inherited and trigger tags</label></li></ul></div><label>Tags</label><div class="form-field"><div class="table-forms-separator"><table class="tags-table textarea-flexible-container" data-field-type="set" data-field-name="tags"><colgroup><col style="width: 250px;"><col style="width: 300px;"><col></colgroup><thead><tr><th>Name</th><th>Value</th><th></th></tr></thead><tbody><tr class="form_row"><td class="textarea-flexible-parent"><z-textarea-flexible id="tags_0_tag" name="tags[0][tag]" value="scope" data-field-type="z-textarea-flexible" singleline="singleline" maxlength="255" data-error-container="tag_0_error_container" data-error-label="Name" style="max-width: 250px;width: 100%;" placeholder="tag"><textarea maxlength="255" placeholder="tag" spellcheck="true" style="height: 24px;"></textarea></z-textarea-flexible><input type="hidden" id="tags_0_automatic" name="tags[0][automatic]" value="0" data-field-type="hidden" style=""></td><td class="textarea-flexible-parent"><z-textarea-flexible id="tags_0_value" name="tags[0][value]" value="security" data-field-type="z-textarea-flexible" singleline="singleline" maxlength="255" data-error-container="tag_0_error_container" data-error-label="Value" style="max-width: 300px;width: 100%;" placeholder="value"><textarea maxlength="255" placeholder="value" spellcheck="true" style="height: 24px;"></textarea></z-textarea-flexible></td><td class="nowrap top"><button type="button" id="tags_0_remove" name="tags[0][remove]" class="btn-link element-table-remove">Remove</button></td></tr><tr><td class="error-container" id="tag_0_error_container" colspan="3"></td></tr><tr><td colspan="3"><button type="button" id="tag_add" name="tag_add" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div></div></div></div><div id="dependenciesTab" style="display: none" aria-hidden="true" aria-labelledby="tab_dependenciesTab" role="tabpanel" class="ui-tabs-panel ui-corner-bottom ui-widget-content"><div class="form-grid"><label>Dependencies</label><div class="form-field"><div class="table-forms-separator" style="min-width: 540px;"><table id="dependency-table" data-field-type="array" data-field-name="dependencies" style="width: 100%;"><thead><tr><th>Name</th><th>Action</th></tr></thead><tbody><tr id="dependency_22387"><td><a class="js-related-trigger-edit wordwrap" data-triggerid="22387" data-hostid="10084" data-context="host" href="zabbix.php?action=popup&amp;popup=trigger.edit&amp;triggerid=22387&amp;context=host">Zabbix server: Linux: Operating system description has changed</a></td><td><button type="button" class="btn-link js-remove-dependency" data-triggerid="22387">Remove</button></td><td><input type="hidden" id="dependencies_22387" name="dependencies[]" value="22387" data-field-type="hidden" style=""></td></tr><tr id="dependency_22385"><td><a class="js-related-trigger-edit wordwrap" data-triggerid="22385" data-hostid="10084" data-context="host" href="zabbix.php?action=popup&amp;popup=trigger.edit&amp;triggerid=22385&amp;context=host">Zabbix server: Linux: System name has changed</a></td><td><button type="button" class="btn-link js-remove-dependency" data-triggerid="22385">Remove</button></td><td><input type="hidden" id="dependencies_22385" name="dependencies[]" value="22385" data-field-type="hidden" style=""></td></tr></tbody><tfoot><tr><td colspan="4"><button type="button" id="add-dep-trigger" name="add_dep_trigger" data-hostid="10084" class="btn-link">Add</button></td></tr></tfoot><template id="dependency-row-tmpl"><tr id="dependency_#{triggerid}"><td><a class="js-related-trigger-edit wordwrap" data-triggerid="#{triggerid}" data-hostid="10084" data-context="host" href="#{trigger_url}">#{name}</a></td><td><button type="button" class="btn-link js-remove-dependency" data-triggerid="#{triggerid}">Remove</button></td><td><input type="hidden" id="dependencies_#{triggerid}" name="dependencies[]" value="#{triggerid}" data-field-type="hidden"></td></tr></template></table></div></div></div></div></div><script>jQuery(function($){trigger_edit_popup.init({"rules":{"type":"object","fields":{"triggerid":[{"type":"id","required":true}],"name":[{"type":"string","length":255,"required":true,"not_empty":true}],"event_name":[{"type":"string","length":2048,"use":["CEventNameValidator"]}],"opdata":[{"type":"string","length":2048}],"priority":[{"type":"integer","required":true,"in":[0,1,2,3,4,5]}],"expression":[{"type":"string","required":true,"not_empty":true,"use":["CTriggerExpressionParser",{"usermacros":true,"lldmacros":false}]}],"recovery_mode":[{"type":"integer","in":[0,1,2]}],"recovery_expression":[{"type":"string","required":true,"not_empty":true,"use":["CTriggerExpressionParser",{"usermacros":true,"lldmacros":false}],"when":[{"0":"recovery_mode","in":[1]}]}],"type":[{"type":"integer","in":[0,1]}],"correlation_mode":[{"type":"integer","in":[0,1]}],"correlation_tag":[{"type":"string","length":255,"required":true,"not_empty":true,"when":[{"0":"correlation_mode","in":[1]}]}],"manual_close":[{"type":"integer","in":[0,1]}],"url_name":[{"type":"string","length":64}],"url":[{"type":"string","length":2048,"use":["CUrlValidator",{"user_macro":true,"schemes":["http","https","ftp","file","mailto","tel","ssh"]}]}],"description":[{"type":"string","length":65535}],"status":[{"type":"integer","in":[0,1]}],"tags":[{"type":"objects","uniq":[["tag","value"]],"messages":{"uniq":"Tag name and value combination is not unique."},"fields":{"value":[{"type":"string","length":255}],"tag":[{"type":"string","length":255},{"type":"string","length":255,"required":true,"not_empty":true,"when":[{"0":"value","not_empty":true}]}]}}],"dependencies":[{"type":"array","field":{"type":"id"}}],"hostid":[{"type":"id"}],"context":[{"type":"string","in":["host","template"]}]}},"triggerid":"22389","expression_popup_parameters":{"dstfrm":"trigger_edit_form","context":"host","hostid":"10084"},"readonly":true,"dependencies":[{"triggerid":"22387","description":"Linux: Operating system description has changed","flags":"0","hosts":[{"hostid":"10084","name":"Zabbix server"}]},{"triggerid":"22385","description":"Linux: System name has changed","flags":"0","hosts":[{"hostid":"10084","name":"Zabbix server"}]}],"action":"trigger.edit","context":"host","db_trigger":{"description":"","name":"Linux: \/etc\/passwd has been changed","triggerid":"22389","expression":"last(\/Zabbix server\/vfs.file.cksum[\/etc\/passwd,sha256],#1)<>last(\/Zabbix server\/vfs.file.cksum[\/etc\/passwd,sha256],#2)","url":"","status":"0","priority":"1","type":"0","recovery_mode":"0","recovery_expression":"","correlation_mode":"0","manual_close":"1","opdata":"","event_name":"","url_name":"","tags":[{"tag":"scope","value":"security","automatic":"0"}],"hostid":"10084"},"return_url":"zabbix.php?action=trigger.list&context=host","overlayid":"trigger.edit","parent_discoveryid":null});});</script></form></div><div class="overlay-dialogue-footer"><script>jQuery("#tabs")
+				.tabs({create: function() {sessionStorage.setItem(ZBX_SESSION_NAME + ":tab.tabs", 0);},disabled: [],active: 0,activate: function(event, ui) {sessionStorage.setItem(ZBX_SESSION_NAME + ":tab.tabs", ui.newTab.index().toString());jQuery.cookie("tab", ui.newTab.index().toString());}}).parent().on("submit", function() {jQuery.cookie("tab", sessionStorage.getItem(ZBX_SESSION_NAME + ":tab.tabs") || 0);});
+try { new TabIndicators("tabs"); } catch(e) { }window.trigger_edit_popup = new class {
+
+	init({rules, triggerid, expression_popup_parameters, recovery_popup_parameters, readonly, dependencies, action,
+			context, db_trigger, return_url, overlayid, parent_discoveryid
+	}) {
+		this.triggerid = triggerid;
+		this.expression_popup_parameters = expression_popup_parameters;
+		this.recovery_popup_parameters = recovery_popup_parameters;
+		this.readonly = readonly;
+		this.dependencies = dependencies;
+		this.action = action;
+		this.context = context;
+		this.db_trigger = db_trigger;
+		this.overlay = overlays_stack.getById(overlayid);
+		this.parent_discoveryid = parent_discoveryid;
+		this.dialogue = this.overlay.$dialogue[0];
+		this.form_element = this.overlay.$dialogue.$body[0].querySelector('form');
+		this.form = new CForm(this.form_element, rules);
+		this.expression = this.form_element.querySelector('#expression');
+		this.expr_temp = this.form_element.querySelector('#expr_temp');
+		this.name = this.form_element.querySelector('#name');
+		this.recovery_expression = this.form_element.querySelector('#recovery_expression');
+		this.recovery_expr_temp = this.form_element.querySelector('#recovery_expr_temp');
+		this.expression_constructor_active = false;
+		this.recovery_expression_constructor_active = false;
+		this.selected_dependencies = [];
+
+		ZABBIX.PopupManager.setReturnUrl(return_url);
+
+		window.addPopupValues = (data) => {
+			this.addPopupValues(data.values);
+		}
+
+		this.form_element.style.display = '';
+
+		this.#initActions();
+		this.#initPopupListeners();
+		this.#changeRecoveryMode();
+		this.#changeCorrelationMode();
+
+		if (this.dependencies) {
+			this.#loadDependencyTable(this.dependencies);
+		}
+
+		this.overlay.recoverFocus();
+	}
+
+	#initActions() {
+		const update_event_name_placeholder = placeholder => {
+			this.form_element.querySelector('#event_name').placeholder = placeholder;
+		};
+
+		this.name.addEventListener('input', e => update_event_name_placeholder(e.target.value));
+		update_event_name_placeholder(this.name.value);
+
+		// Tags tab events.
+		this.form_element.querySelectorAll('[name="show_inherited_tags"]')
+			.forEach(o => o.addEventListener('change', e => this.#toggleInheritedTags()));
+
+		this.form_element.addEventListener('click', (e) => {
+			if (e.target.id === 'expression-constructor' || e.target.id === 'close-expression-constructor') {
+				if (!this.expression_constructor_active && this.expression.value) {
+					this.form.validateFieldsForAction(['expression'])
+						.then((result) => result && this.#toggleExpressionConstructor(e.target.id))
+				}
+				else {
+					this.#toggleExpressionConstructor(e.target.id);
+				}
+			}
+			else if (e.target.id === 'insert-expression') {
+				this.#openPopupTriggerExpr({
+					dstfld1: this.expression_constructor_active ? 'expr_temp' : 'expression',
+					expression: this.expression.value
+				});
+			}
+			else if (e.target.id === 'add_expression' || e.target.id === 'and_expression'
+					|| e.target.id === 'or_expression' || e.target.id === 'replace_expression') {
+				const fields = {};
+				fields[e.target.id] = '1';
+
+				this.#expressionConstructor(fields);
+			}
+			else if (e.target.classList.contains('js_remove_expression')) {
+				this.#expressionConstructor({'remove_expression': e.target.dataset.id});
+			}
+			else if (e.target.classList.contains('js-expression')) {
+				this.#copy_expression(e.target);
+			}
+			else if (e.target.id === 'test-expression') {
+				return PopUp('popup.testtriggerexpr', {expression: this.expr_temp.value},
+					{dialogue_class: 'modal-popup-generic'}
+				);
+			}
+			else if (e.target.name === 'correlation_mode' && !e.target.readOnly) {
+				this.#changeCorrelationMode();
+			}
+			else if (e.target.name === 'recovery_mode' && !e.target.readOnly) {
+				this.#changeRecoveryMode();
+				this.#changeCorrelationMode();
+			}
+			else if (e.target.id === 'recovery-expression-constructor'
+					|| e.target.id === 'close-recovery-expression-constructor') {
+				if (!this.recovery_expression_constructor_active && this.recovery_expression.value) {
+					this.form.validateFieldsForAction(['recovery_expression'])
+						.then((result) => result && this.#toggleRecoveryExpressionConstructor(e.target.id))
+				}
+				else {
+					this.#toggleRecoveryExpressionConstructor(e.target.id);
+				}
+			}
+			else if (e.target.id === 'insert-recovery-expression') {
+				this.#openPopupTriggerExpr({
+					dstfld1: this.recovery_expression_constructor_active ? 'recovery_expr_temp' : 'recovery_expression',
+					expression: this.recovery_expression.value
+				});
+			}
+			else if (e.target.id === 'add_expression_recovery' || e.target.id === 'and_expression_recovery'
+					|| e.target.id === 'or_expression_recovery' || e.target.id === 'replace_expression_recovery') {
+				const fields = {};
+				const parameter = e.target.id.split('_recovery');
+				fields[parameter[0]] = '1';
+
+				this.#expressionConstructor(fields, 1);
+			}
+			else if (e.target.classList.contains('js_remove_recovery_expression')) {
+				this.#expressionConstructor({'remove_expression': e.target.dataset.id},
+					1				);
+			}
+			else if (e.target.id === 'test-recovery-expression') {
+				return PopUp('popup.testtriggerexpr', {expression: this.recovery_expr_temp.value},
+					{dialogue_class: 'modal-popup-generic'}
+				);
+			}
+			else if (e.target.classList.contains('js-recovery-expression')) {
+				this.#copy_expression(e.target);
+			}
+			else if (e.target.id === 'add-dep-trigger' || e.target.id === 'add-dep-template-trigger'
+					|| e.target.id === 'add-dep-host-trigger' || e.target.id === 'add-dep-trigger-prototype') {
+				if (this.action === 'trigger.edit') {
+					this.#addDepTrigger(e.target);
+				}
+				else {
+					this.#addDepTriggerPrototype(e.target);
+				}
+			}
+			else if (e.target.classList.contains('js-remove-dependency')) {
+				this.#removeDependency(e.target.dataset.triggerid);
+			}
+			else if (e.target.classList.contains('js-check-target')) {
+				check_target(e.target, 0);
+			}
+			else if (e.target.classList.contains('js-check-recovery-target')) {
+				check_target(e.target, 1);
+			}
+		});
+
+		this.expression.addEventListener('change', (e) => {
+			const button_ids = ['#add_expression', '#and_expression', '#or_expression', '#replace_expression'];
+
+			this.#disableExpressionConstructorButtons(button_ids, e.target);
+			this.form.validateChanges(['expression']);
+		})
+
+		this.recovery_expression.addEventListener('change', (e) => {
+			const button_ids = ['#add_expression_recovery', '#and_expression_recovery', '#or_expression_recovery',
+				'#replace_expression_recovery'
+			];
+
+			this.#disableExpressionConstructorButtons(button_ids, e.target);
+			this.form.validateChanges(['expression_recovery']);
+		})
+	}
+
+	#initPopupListeners() {
+		const subscriptions = [];
+
+		for (const action of ['template.edit', 'trigger.edit', 'trigger.prototype.edit']) {
+			subscriptions.push(
+				ZABBIX.EventHub.subscribe({
+					require: {
+						context: CPopupManager.EVENT_CONTEXT,
+						event: CPopupManagerEvent.EVENT_OPEN,
+						action
+					},
+					callback: ({data, event}) => {
+						if (data.action_parameters.triggerid === this.triggerid || this.triggerid === null) {
+							return;
+						}
+
+						if (!this.#isConfirmed()) {
+							event.preventDefault();
+						}
+					}
+				})
+			);
+		}
+
+		subscriptions.push(
+			ZABBIX.EventHub.subscribe({
+				require: {
+					context: CPopupManager.EVENT_CONTEXT,
+					event: CPopupManagerEvent.EVENT_END_SCRIPTING,
+					action: this.overlay.dialogueid
+				},
+				callback: () => ZABBIX.EventHub.unsubscribeAll(subscriptions)
+			})
+		);
+	}
+
+	#addDepTrigger(button) {
+		let popup_parameters = {
+			srctbl: 'triggers',
+			srcfld1: 'triggerid',
+			reference: 'deptrigger',
+			multiselect: 1,
+			with_triggers: 1,
+			excludeids: [this.triggerid],
+			disableids: this.selected_dependencies
+		};
+
+		if (button.id === 'add-dep-trigger') {
+			popup_parameters.hostid = button.dataset.hostid;
+			popup_parameters.real_hosts = 1;
+		}
+		else if (button.id === 'add-dep-template-trigger') {
+			popup_parameters.srctbl = 'template_triggers';
+			popup_parameters.templateid = button.dataset.templateid;
+		}
+		else {
+			popup_parameters.real_hosts = 1;
+		}
+
+		PopUp('popup.generic', popup_parameters, {dialogue_class: 'modal-popup-generic'});
+	}
+
+	#addDepTriggerPrototype(button) {
+		let popup_parameters = {
+			srcfld1: 'triggerid',
+			reference: 'deptrigger',
+			multiselect: 1,
+			excludeids: [this.triggerid],
+			disableids: this.selected_dependencies
+		};
+
+		if (button.id === 'add-dep-trigger') {
+			popup_parameters.srctbl = 'triggers';
+			popup_parameters.hostid = button.dataset.hostid;
+			popup_parameters.with_triggers = 1;
+			popup_parameters.real_hosts = 1;
+			popup_parameters.normal_only = 1;
+		}
+		else if (button.id === 'add-dep-trigger-prototype') {
+			popup_parameters.srctbl = 'trigger_prototypes';
+			popup_parameters.parent_discoveryid = button.dataset.parent_discoveryid;
+		}
+		else if (button.id === 'add-dep-template-trigger') {
+			popup_parameters.srctbl = 'template_triggers';
+			popup_parameters.templateid = button.dataset.templateid;
+			popup_parameters.with_triggers = 1;
+		}
+		else {
+			popup_parameters.srctbl = 'triggers';
+			popup_parameters.with_triggers = 1;
+			popup_parameters.real_hosts = 1;
+			popup_parameters.normal_only = 1;
+		}
+
+		PopUp('popup.generic', popup_parameters, {dialogue_class: 'modal-popup-generic'});
+	}
+
+	#changeRecoveryMode() {
+		const recovery_mode = this.form_element.querySelector('input[name=recovery_mode]:checked').value;
+		const recovery_expression_row = this.form_element.querySelector('#recovery-expression-row');
+		const ok_event_closes = this.form_element.querySelector('#ok-event-closes');
+		const recovery_fields = [recovery_expression_row, recovery_expression_row.previousElementSibling,
+			ok_event_closes, ok_event_closes.previousElementSibling];
+
+		this.form_element.querySelector('#expression-row').previousElementSibling.textContent =
+			(recovery_mode == 1)
+				? "Problem expression"				: "Expression";
+
+		if (recovery_mode == 1) {
+			recovery_fields.forEach((field) => {
+				field.style.display = '';
+			})
+		}
+		else if (recovery_mode == 2) {
+			recovery_fields.forEach((field) => {
+				field.style.display = 'none';
+			})
+		}
+		else {
+			recovery_expression_row.style.display = 'none';
+			recovery_expression_row.previousElementSibling.style.display = 'none';
+			ok_event_closes.style.display = '';
+			ok_event_closes.previousElementSibling.style.display = '';
+		}
+	}
+
+	#changeCorrelationMode() {
+		const recovery_mode = this.form_element.querySelector('input[name=recovery_mode]:checked').value;
+		const correlation_mode = this.form_element.querySelector('input[name=correlation_mode]:checked').value;
+		const correlation_tag = this.form_element.querySelector('#correlation_tag');
+
+		if ((recovery_mode == 0				|| recovery_mode == 1)
+				&& correlation_mode == 1		) {
+			correlation_tag.style.display = '';
+			correlation_tag.previousElementSibling.style.display = '';
+		}
+		else {
+			correlation_tag.style.display = 'none';
+			correlation_tag.previousElementSibling.style.display = 'none';
+		}
+	}
+
+	#loadDependencyTable(data) {
+		let dependencies = this.#prepareDependencies(data);
+
+		this.#addDependencies(dependencies);
+	}
+
+	#removeDependency(triggerid) {
+		const dependency_element = document.querySelector('#dependency_' + triggerid);
+
+		dependency_element.parentNode.removeChild(dependency_element);
+		this.selected_dependencies = this.selected_dependencies.filter((el) => el !== triggerid);
+	}
+
+	#prepareDependencies(data) {
+		const dependencies = [];
+
+		Object.values(data).forEach((dependency) => {
+			const hosts = dependency.hosts.map(item => item['name']);
+			const name = hosts.join(', ') + ": " + dependency.description;
+			const prototype = dependency.flags == 2 ? '1' : '0';
+
+			dependencies.push({
+				name: name,
+				triggerid: dependency.triggerid,
+				prototype,
+				trigger_url: this.#constructTriggerUrl(dependency.triggerid, prototype === '1')
+			});
+		});
+
+		return dependencies;
+	}
+
+	#addDependencies(dependencies) {
+		const template = new Template(document.getElementById('dependency-row-tmpl').innerHTML);
+		const tbody = Object.values(dependencies).map(row => template.evaluate(row)).join('');
+
+		this.form_element.querySelector('#dependency-table tbody').insertAdjacentHTML('beforeend', tbody);
+		this.selected_dependencies = dependencies.map(({triggerid}) => triggerid);
+	}
+
+	#toggleExpressionConstructor(id) {
+		const elements = [
+			'#insert-macro', '#expression-constructor-buttons', '#expression-table',
+			'#close-expression-constructor-field'
+		];
+		const expression_constructor = this.form_element.querySelector('#expression-constructor');
+		const insert_expression = this.form_element.querySelector('#insert-expression');
+
+		if (id === 'expression-constructor') {
+			elements.forEach((element) => {
+				this.form_element.querySelector(element).style.display = '';
+			});
+
+			expression_constructor.style.display = 'none';
+			this.expression.readOnly = true;
+			this.expression.name = 'expr_temp';
+			this.expression.id = 'expr_temp';
+			this.expr_temp.name = 'expression';
+			this.expr_temp.id = 'expression';
+			insert_expression.textContent = "Edit";
+			this.expression_constructor_active = true;
+
+			if (this.expression.value === '') {
+				this.#showConstructorAddButton();
+			}
+			else {
+				this.#showConstructorAddButton(false);
+			}
+
+			this.#expressionConstructor();
+		}
+		else {
+			elements.forEach((element) => {
+				this.form_element.querySelector(element).style.display = 'none';
+			});
+
+			expression_constructor.style.display = '';
+			this.expression.name = 'expression';
+			this.expression.id = 'expression';
+			this.expr_temp.name = 'expr_temp';
+			this.expr_temp.id = 'expr_temp';
+			this.expression.readOnly = this.readonly;
+			insert_expression.textContent = "Add";
+			this.expression.value = this.expr_temp.value;
+			this.expression_constructor_active = false;
+		}
+
+		this.form.discoverAllFields();
+		this.form.findFieldByName('expression').setErrors({message: '', level: 0});
+		this.form.findFieldByName('expr_temp').setErrors({message: '', level: 0});
+		this.form.validateChanges(['expression']);
+	}
+
+	#toggleRecoveryExpressionConstructor(id) {
+		const elements = [
+			'#recovery-constructor-buttons', '#recovery-expression-table',
+			'#close-recovery-expression-constructor-field'
+		];
+
+		const recovery_expression_constructor = this.form_element.querySelector('#recovery-expression-constructor');
+		const insert_recovery_expression = this.form_element.querySelector('#insert-recovery-expression');
+
+		if (id === 'recovery-expression-constructor') {
+			elements.forEach((element) => {
+				this.form_element.querySelector(element).style.display = '';
+			});
+
+			recovery_expression_constructor.style.display = 'none';
+			this.recovery_expression.readOnly = true;
+			this.recovery_expression.name = 'recovery_expr_temp';
+			this.recovery_expression.id = 'recovery_expr_temp';
+			this.recovery_expr_temp.name = 'recovery_expression';
+			this.recovery_expr_temp.id = 'recovery_expression';
+			insert_recovery_expression.textContent = "Edit";
+			this.recovery_expression_constructor_active = true;
+
+			if (this.recovery_expression.value === '') {
+				this.#showRecoveryConstructorAddButton();
+			}
+			else {
+				this.#showRecoveryConstructorAddButton(false);
+			}
+
+			this.#expressionConstructor({}, 1);
+		}
+		else {
+			elements.forEach((element) => {
+				this.form_element.querySelector(element).style.display = 'none';
+			});
+
+			recovery_expression_constructor.style.display = '';
+			this.recovery_expression.name = 'recovery_expression';
+			this.recovery_expression.id = 'recovery_expression';
+			this.recovery_expr_temp.name = 'recovery_expr_temp';
+			this.recovery_expr_temp.id = 'recovery_expr_temp';
+			this.recovery_expression.readOnly = this.readonly;
+			insert_recovery_expression.textContent = "Add";
+			this.recovery_expression.value = this.recovery_expr_temp.value;
+			this.recovery_expression_constructor_active = false;
+		}
+
+		this.form.discoverAllFields();
+		this.form.findFieldByName('recovery_expression').setErrors({message: '', level: 0});
+		this.form.findFieldByName('recovery_expr_temp').setErrors({message: '', level: 0});
+		this.form.validateChanges(['recovery_expression']);
+	}
+
+	#openPopupTriggerExpr(trigger_options) {
+		const dialogue = PopUp('popup.triggerexpr.edit', {...this.expression_popup_parameters, ...trigger_options},
+			{dialogueid: 'trigger-expr', dialogue_class: 'modal-popup-generic'}
+		).$dialogue[0];
+
+		dialogue.addEventListener('dialogue.submit', (e) => {
+			overlayDialogueDestroy('trigger-expr');
+			const expression_field = document.getElementById(trigger_options.dstfld1);
+
+			if (trigger_options.dstfld1 === 'expr_temp' || trigger_options.dstfld1 === 'recovery_expr_temp') {
+				expression_field.value = e.detail.expression;
+			}
+			else {
+				expression_field.value += e.detail.expression;
+			}
+
+			expression_field.dispatchEvent(new Event('change'));
+			this.form.validateChanges(['expression', 'recovery_expression']);
+		});
+	}
+
+	#expressionConstructor(fields = {}, expression_type = 0) {
+		if (fields.remove_expression !== undefined) {
+			if (!window.confirm("Delete expression?")) {
+				return;
+			}
+		}
+
+		if (expression_type === 0) {
+			if (Object.keys(fields).length === 0 || fields.add_expression) {
+				fields.expression = this.expression.value.trim();
+			}
+			else {
+				fields.expression = this.expr_temp.value.trim();
+				fields.expr_temp = this.expression.value.trim();
+				fields.expr_target_single = this.form_element
+					.querySelector('input[name="expr_target_single"]:checked').value;
+			}
+
+			this.expression.value = '';
+			this.expression.dispatchEvent(new Event('change'));
+		}
+		else {
+			if (Object.keys(fields).length === 0 || fields.add_expression) {
+				fields.recovery_expression = this.recovery_expression.value.trim();
+			}
+			else {
+				fields.recovery_expression = this.recovery_expr_temp.value.trim();
+				fields.recovery_expr_temp = this.recovery_expression.value.trim();
+				fields.recovery_expr_target_single = this.form_element
+					.querySelector('input[name="recovery_expr_target_single"]:checked').value;
+			}
+
+			this.recovery_expression.value = '';
+			this.recovery_expression.dispatchEvent(new Event('change'));
+		}
+
+		fields.readonly = this.readonly;
+
+		const curl = new Curl('zabbix.php');
+		curl.setArgument('action', 'trigger.expression.constructor');
+
+		fetch(curl.getUrl(), {
+			method: 'POST',
+			headers: {'Content-Type': 'application/json'},
+			body: JSON.stringify(fields)
+		})
+			.then((response) => response.json())
+			.then((response) => {
+
+				if ('error' in response) {
+					throw {error: response.error};
+				}
+
+				if (expression_type === 0) {
+					const table = this.form_element.querySelector('#expression-table');
+					const error_container = table.querySelector('.error-container');
+					table.innerHTML = response.body;
+					table.appendChild(error_container);
+					this.expr_temp.value = response.expression;
+
+					if (table.querySelector('tbody').innerHTML !== '') {
+						this.#showConstructorAddButton(false);
+					}
+					else {
+						this.#showConstructorAddButton();
+					}
+				}
+				else {
+					const table = this.form_element.querySelector('#recovery-expression-table');
+					const error_container = table.querySelector('.error-container');
+					table.innerHTML = response.body;
+					table.appendChild(error_container);
+					this.recovery_expr_temp.value = response.expression;
+
+					if (table.querySelector('tbody').innerHTML !== '') {
+						this.#showRecoveryConstructorAddButton(false);
+					}
+					else {
+						this.#showRecoveryConstructorAddButton();
+					}
+				}
+
+			})
+			.catch((exception) => {
+				for (const element of this.form_element.parentNode.children) {
+					if (element.matches('.msg-good, .msg-bad, .msg-warning')) {
+						element.parentNode.removeChild(element);
+					}
+				}
+
+				let title, messages;
+
+				if (typeof exception === 'object' && 'error' in exception) {
+					title = exception.error.title;
+					messages = exception.error.messages;
+				}
+				else {
+					messages = ["Unexpected server error."];
+				}
+
+				const message_box = makeMessageBox('bad', messages, title)[0];
+
+				if (expression_type === 0) {
+					this.expr_temp.value = exception.error.expression;
+					this.#toggleExpressionConstructor();
+				}
+				else {
+					this.recovery_expr_temp.value = exception.error.expression;
+					this.#toggleRecoveryExpressionConstructor();
+				}
+
+				this.form_element.parentNode.insertBefore(message_box, this.form_element);
+			})
+			.finally(() => {
+				this.overlay.unsetLoading();
+			});
+
+	}
+
+	#showConstructorAddButton(show = true) {
+		const and_button = this.form_element.querySelector('#and_expression');
+		const or_button = this.form_element.querySelector('#or_expression');
+		const replace_button = this.form_element.querySelector('#replace_expression');
+		const add_button = this.form_element.querySelector('#add_expression');
+
+		if (show) {
+			and_button.style.display = 'none';
+			or_button.style.display = 'none';
+			replace_button.style.display = 'none';
+			add_button.style.display = '';
+		}
+		else {
+			and_button.style.display = '';
+			or_button.style.display = '';
+			replace_button.style.display = '';
+			add_button.style.display = 'none';
+		}
+	}
+
+	#showRecoveryConstructorAddButton(show = true) {
+		const and_button = this.form_element.querySelector('#and_expression_recovery');
+		const or_button = this.form_element.querySelector('#or_expression_recovery');
+		const replace_button = this.form_element.querySelector('#replace_expression_recovery');
+		const add_button = this.form_element.querySelector('#add_expression_recovery');
+
+		if (show) {
+			and_button.style.display = 'none';
+			or_button.style.display = 'none';
+			replace_button.style.display = 'none';
+			add_button.style.display = '';
+		}
+		else {
+			and_button.style.display = '';
+			or_button.style.display = '';
+			replace_button.style.display = '';
+			add_button.style.display = 'none';
+		}
+	}
+
+	#toggleInheritedTags() {
+		const parameters = this.form.getAllValues();
+
+		parameters.form_refresh = 1;
+
+		reloadPopup(this.form_element, this.action, parameters);
+	}
+
+	#getFormFields() {
+		return this.form.getAllValues();
+	}
+
+	#isConfirmed() {
+		return !this.#isFormModified()
+			|| window.confirm("Any changes made in the current form will be lost.");
+	}
+
+	#isFormModified() {
+		if (this.triggerid === null) {
+			return true;
+		}
+
+		let form_fields = {
+			dependencies: [],
+			discover: String(1),
+			status: String(1),
+			...this.#getFormFields()
+		}
+
+		// Values are modified to match this.db_trigger values.
+		if (form_fields.tags) {
+			// Remove empty tags and add tags in array instead of object.
+			form_fields.tags = Object.values(form_fields.tags).filter(obj => {
+				for (const key in obj) {
+					if (obj[key] === '') {
+						return false;
+					}
+					return true;
+				}
+			});
+		}
+
+		delete form_fields.context;
+		delete form_fields[CSRF_TOKEN_NAME];
+
+		this.db_trigger.dependencies = [];
+
+		if (Object.keys(this.dependencies).length > 0) {
+			// Dependencies are sorted alphabetically as in form to appear in the same order for JSON.stringify().
+			let dependencies = this.#prepareDependencies(this.dependencies);
+			this.db_trigger.dependencies = dependencies.map(obj => obj.triggerid);
+		}
+
+		if (form_fields.show_inherited_tags == 1) {
+			form_fields.tags = form_fields.tags.filter((tag) => {
+				return tag.type !== '1'; // 'ZBX_PROPERTY_INHERITED'
+			});
+
+			for (const tag of form_fields.tags) {
+				delete tag.type;
+			}
+		}
+
+		delete form_fields.show_inherited_tags;
+
+		return JSON.stringify({...form_fields, ...this.db_trigger}) !== JSON.stringify(form_fields);
+	}
+
+	#disableExpressionConstructorButtons(buttons, target) {
+		if (target.value != '') {
+			buttons.forEach((button) => {
+				this.form_element.querySelector(button).disabled = false;
+			});
+		}
+		else {
+			buttons.forEach((button) => {
+				this.form_element.querySelector(button).disabled = true;
+			});
+		}
+	}
+
+	#copy_expression(target) {
+		const element = (target.classList.contains('js-expression'))
+			? this.expression
+			: this.recovery_expression;
+
+		if (element.value.length > 0
+				&& !confirm("Do you wish to replace the conditional expression?")) {
+			return;
+		}
+
+		if (typeof target.textContent != 'undefined') {
+			element.value = target.textContent;
+		}
+		else {
+			element.value = target.innerText;
+		}
+
+		element.dispatchEvent(new Event('change'))
+	}
+
+	#post(url, data) {
+		fetch(url, {
+			method: 'POST',
+			headers: {'Content-Type': 'application/json'},
+			body: JSON.stringify(data)
+		})
+			.then((response) => response.json())
+			.then((response) => {
+				if ('error' in response) {
+					throw {error: response.error};
+				}
+				overlayDialogueDestroy(this.overlay.dialogueid);
+
+				this.dialogue.dispatchEvent(new CustomEvent('dialogue.submit', {detail: response}));
+			})
+			.catch((exception) => {
+				for (const element of this.form_element.parentNode.children) {
+					if (element.matches('.msg-good, .msg-bad, .msg-warning')) {
+						element.parentNode.removeChild(element);
+					}
+				}
+
+				let title, messages;
+
+				if (typeof exception === 'object' && 'error' in exception) {
+					title = exception.error.title;
+					messages = exception.error.messages;
+				}
+				else {
+					messages = ["Unexpected server error."];
+				}
+
+				const message_box = makeMessageBox('bad', messages, title)[0];
+
+				this.form_element.parentNode.insertBefore(message_box, this.form_element);
+			})
+			.finally(() => {
+				this.overlay.unsetLoading();
+			});
+	}
+
+	submit() {
+		const fields = this.#getFormFields();
+		const curl = new Curl('zabbix.php');
+
+		if (this.action === 'trigger.edit') {
+			curl.setArgument('action', this.triggerid !== null ? 'trigger.update' : 'trigger.create');
+		}
+		else {
+			curl.setArgument('action', this.triggerid !== null
+				? 'trigger.prototype.update'
+				: 'trigger.prototype.create'
+			);
+		}
+
+		this.form.validateSubmit(fields).then((result) => {
+			if (!result) {
+				this.overlay.unsetLoading();
+				return;
+			}
+
+			this.#post(curl.getUrl(), fields);
+		});
+	}
+
+	clone({title, buttons, rules}) {
+		this.form.reload(rules);
+		if (!this.readonly) {
+			this.triggerid = null;
+			this.overlay.setProperties({title, buttons});
+			this.overlay.recoverFocus();
+			this.overlay.containFocus();
+			return;
+		}
+
+		const form_refresh = document.createElement('input');
+
+		form_refresh.setAttribute('type', 'hidden');
+		form_refresh.setAttribute('name', 'form_refresh');
+		form_refresh.setAttribute('value', 1);
+		this.form_element.append(form_refresh);
+
+		this.form_element.querySelector('[name="triggerid"]').remove();
+		reloadPopup(this.form_element, this.action);
+	}
+
+	delete() {
+		const action = this.action === 'trigger.edit' ? 'trigger.delete' : 'trigger.prototype.delete';
+
+		const curl = new Curl('zabbix.php');
+		curl.setArgument('action', action);
+		curl.setArgument(CSRF_TOKEN_NAME, "65e5b52c49056fd547e55987bf437a951d4830c55eb25320ceab69f872267ce0");
+
+		this.#post(curl.getUrl(), {triggerids: [this.triggerid]}, (response) => {
+			overlayDialogueDestroy(this.overlay.dialogueid);
+
+			this.dialogue.dispatchEvent(new CustomEvent('dialogue.submit', {detail: response}));
+		});
+	}
+
+	/**
+	 * @see init.js add.popup event
+	 */
+	addPopupValues(data) {
+		const dependency_table = this.form_element.querySelector('#dependency-table tbody');
+		let dependencies = [];
+
+		dependency_table
+			.querySelectorAll('.js-related-trigger-edit')
+			.forEach(row => {
+				dependencies.push({
+					name: row.textContent,
+					triggerid: row.dataset.triggerid,
+					prototype: row.dataset.prototype,
+					trigger_url: this.#constructTriggerUrl(row.dataset.triggerid, row.dataset.prototype === '1')
+				});
+			});
+
+		Object.values(data).forEach((new_dependency) => {
+			if (dependencies.some(dependency => dependency.triggerid === new_dependency.triggerid)) {
+				return;
+			}
+
+			new_dependency.trigger_url = this.#constructTriggerUrl(
+				new_dependency.triggerid,
+				new_dependency.prototype === '1'
+			);
+
+			dependencies.push(new_dependency);
+		})
+
+		dependency_table.innerHTML = '';
+
+		this.#addDependencies(dependencies);
+	}
+
+	#constructTriggerUrl(triggerid, is_prototype) {
+		const url = new Curl('zabbix.php');
+
+		url.setArgument('action', 'popup');
+		url.setArgument('popup', is_prototype ? 'trigger.prototype.edit' : 'trigger.edit');
+		url.setArgument('triggerid', triggerid);
+		url.setArgument('context', this.context);
+
+		if (is_prototype) {
+			url.setArgument('parent_discoveryid', this.parent_discoveryid);
+		}
+
+		return url.getUrl();
+	}
+}
+</script><button type="button">Update</button><button type="button" class="btn-alt">Clone</button><button type="button" class="btn-alt" disabled="">Delete</button><button type="button" class="btn-alt js-cancel">Cancel</button></div></div></div><script>jQuery(function($){
+	view.init({"action":"trigger.edit","action_parameters":{"triggerid":"22389","hostid":"10084","context":"host"}});
+});</script><output id="msg-global-footer" class="msg-global-footer msg-warning" style="left: 189px; width: 1201px;"></output>
+<script type="text/javascript">
+	$(function() {
+		
+		// the chkbxRange.init() method must be called after the inserted post scripts and initializing cookies
+		cookie.init();
+		// Timeout is added to reliably restore checkbox states, when using Back and Forward navigation
+		// in different browsers.
+		setTimeout(() => chkbxRange.init());
+	});
+
+	/**
+	 * Toggles filter state and updates title and icons accordingly.
+	 *
+	 * @param {string} 					idx					User profile index
+	 * @param {string} 					value				Value
+	 * @param {Array} 					idx2				An array of IDs
+	 * @param {int} 					profile_type		Profile type
+	 * @param {AbortController|null} 	abort_controller
+	 *
+	 * @return {Promise<any>}
+	 */
+	function updateUserProfile(idx, value, idx2, profile_type = PROFILE_TYPE_INT, abort_controller = null) {
+		const value_fields = {
+			[PROFILE_TYPE_INT]: 'value_int',
+			[PROFILE_TYPE_STR]: 'value_str'
+		};
+
+		const url = new URL('zabbix.php', location.href);
+		url.searchParams.set('action', 'profile.update');
+		url.searchParams.set('output', 'ajax');
+
+		const body = new FormData();
+		body.set('idx', idx);
+		body.set(value_fields[profile_type], value);
+
+		for (const idx2_value of (idx2 ?? [])) {
+			body.append('idx2[]', String(idx2_value));
+		}
+
+		body.set(CSRF_TOKEN_NAME, "d3f2fa18110dcd4365e74c15ee86c9a7f4499ee8e137cb1974a8614586a42c4f");
+
+		return fetch(url.toString(), {method: 'POST', body, signal: abort_controller?.signal});
+	}
+
+	/**
+	 * Add object to the list of favorites.
+	 */
+	function add2favorites(object, objectid) {
+		sendAjaxData('zabbix.php?action=favorite.create', {
+			data: {
+				object: object,
+				objectid: objectid,
+				[CSRF_TOKEN_NAME]: "b13654f264ac807b634ab5912bb406439226069995a951be7bd7711a961cb152"			}
+		});
+	}
+
+	/**
+	 * Remove object from the list of favorites. Remove all favorites if objectid==0.
+	 */
+	function rm4favorites(object, objectid) {
+		sendAjaxData('zabbix.php?action=favorite.delete', {
+			data: {
+				object: object,
+				objectid: objectid,
+				[CSRF_TOKEN_NAME]: "b13654f264ac807b634ab5912bb406439226069995a951be7bd7711a961cb152"			}
+		});
+	}
+</script>
+</body></html>
