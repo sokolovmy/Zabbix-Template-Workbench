@@ -2,7 +2,8 @@
  * D1a: структурный тест галереи примитивов. D1b: структурный тест формы
  * Item (последовательность «подпись – тип элемента» против эталона
  * docs/ui-reference/item-<вкладка>.html для тех же данных; допустимые
- * расхождения – docs/forms/item.diff.md).
+ * расхождения – docs/forms/item.diff.md). D1c: карточка шага препроцессинга
+ * против эталонного template и отсутствие модальных окон в коде webview.
  *
  * Модель не умеет смотреть изображения (правило D1: «Если модель не умеет
  * смотреть изображения, сообщить об этом и опираться на структурный тест»),
@@ -25,6 +26,7 @@ import * as path from 'node:path';
 import { itemLayout } from '../../src/core/forms/item.layout';
 import { renderFormHtml } from '../../src/webview/form/render';
 import { itemMock, itemMockOptions } from '../../src/webview/form/item.mock';
+import { itemMockD1c, itemMockD1cOptions } from '../../src/webview/form/item.mock-d1c';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf-8');
@@ -241,7 +243,8 @@ describe('item: структура совпадает с эталоном', () =
       ['Timeout', 'radio', 'text'],
       ['History', 'radio', 'text'],
       ['Trends', 'radio', 'text'],
-      ['Value mapping', 'multiselect', 'select'],
+      // D1c: выбор объекта – multiselect с поиском (как в Zabbix).
+      ['Value mapping', 'multiselect', 'multiselect'],
     ],
     'tags-tab': [],
     'processing-tab': [],
@@ -380,5 +383,88 @@ describe('item: структура совпадает с эталоном', () =
     expect(read(path.join('docs', 'ui-reference', 'item-Tags.html'))).toContain(
       'value="component"',
     );
+  });
+});
+
+/**
+ * D1c: структурная сверка вложенных блоков. Карточка шага препроцессинга
+ * сверяется с эталонным `<template class="js-preprocessing-steps-tmpl">` из
+ * `item-Preprocessing.html` (порядок структурных классов – те же имена, что
+ * в PHP-партиале `item.edit.preprocessing.tab.php`); код webview не содержит
+ * модальных окон (критерий готовности D1c).
+ */
+describe('D1c: вложенные блоки без диалогов', () => {
+  const STEP_TEMPLATE =
+    /<template[^>]*class="js-preprocessing-steps-tmpl"[^>]*>([\s\S]*?)<\/template>/;
+  const STRUCTURAL_CLASSES = [
+    'preprocessing-list-item',
+    'preprocessing-step',
+    'drag-icon',
+    'list-numbered-item',
+    'step-name',
+    'step-parameters',
+    'step-on-fail',
+    'checkbox-radio',
+    'step-action',
+    'on-fail-options',
+  ];
+
+  /** Последовательность STRUCTURAL_CLASSES в документе (по class="…"). */
+  const classSeq = (html: string): string[] => {
+    const seq: string[] = [];
+    for (const match of html.matchAll(/class="([^"]*)"/g)) {
+      for (const name of match[1].split(/\s+/)) {
+        if (STRUCTURAL_CLASSES.includes(name)) {
+          seq.push(name);
+        }
+      }
+    }
+    return seq;
+  };
+
+  const renderedD1c = (): string =>
+    renderFormHtml(itemLayout, itemMockD1c, { options: itemMockD1cOptions, version: '8.2' });
+
+  it('карточка шага повторяет порядок классов эталонного template', () => {
+    const tmpl = STEP_TEMPLATE.exec(
+      read(path.join('docs', 'ui-reference', 'item-Preprocessing.html')),
+    );
+    expect(tmpl, 'template js-preprocessing-steps-tmpl не найден в эталоне').not.toBeNull();
+    const our = renderedD1c();
+    const start = our.indexOf('<li class="preprocessing-list-item"');
+    expect(start, 'карточек шагов нет').toBeGreaterThanOrEqual(0);
+    expect(classSeq(our.slice(start, our.indexOf('</li>', start) + 5))).toEqual(classSeq(tmpl![1]));
+  });
+
+  it('шапка и подвал списка как в эталоне', () => {
+    const our = renderedD1c();
+    expect(our).toContain('<div class="step-name">Name</div>');
+    expect(our).toContain('<div class="step-parameters">Parameters</div>');
+    expect(our).toContain('<div class="step-on-fail" title="Custom on fail">Custom on fail</div>');
+    expect(our).toContain('<div class="step-action">Actions</div>');
+  });
+
+  it('в коде webview нет модальных окон', () => {
+    const dir = path.join(ROOT, 'src', 'webview');
+    const files: string[] = [];
+    const walk = (d: string): void => {
+      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+        const full = path.join(d, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (/\.(ts|html|css)$/.test(entry.name)) {
+          files.push(full);
+        }
+      }
+    };
+    walk(dir);
+    expect(files.length).toBeGreaterThan(0);
+    // Запрещены модальные окна в коде: теги <dialog>, showModal(), классы
+    // диалогов Zabbix. Ссылки на SCSS-источники в комментариях
+    // (_overlay-dialogue.scss) – не код.
+    const FORBIDDEN =
+      /<dialog\b|\bshowModal\s*\(|dialogue_class|class="[^"]*(overlay-dialogue|modal-popup)/;
+    const bad = files.filter((f) => FORBIDDEN.test(fs.readFileSync(f, 'utf-8')));
+    expect(bad.map((f) => path.relative(ROOT, f))).toEqual([]);
   });
 });

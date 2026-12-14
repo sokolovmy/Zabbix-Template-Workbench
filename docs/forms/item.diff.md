@@ -1,10 +1,12 @@
-# Item – допустимые расхождения с эталоном (D1b)
+# Item – допустимые расхождения с эталоном (D1b, D1c)
 
 Эталон: `docs/ui-reference/item-Item.html`, `item-Tags.html`,
 `item-Preprocessing.html` (Zabbix 8.2.0alpha1, айтем «Available memory»,
 `vm.memory.size[available]`, Zabbix agent, Numeric (unsigned)). Данные
-формы – моки `src/webview/form/item.mock.ts` (те же значения). Структурный
-тест: `test/forms/structure.spec.ts`; константы расхождений –
+формы – моки `src/webview/form/item.mock.ts` (те же значения); сценарий D1c
+(`?scenario=d1c`, `item.mock-d1c.ts`) – Dependent item «Memory utilization»
+с master item и двумя шагами препроцессинга. Структурный тест:
+`test/forms/structure.spec.ts`; константы расхождений –
 `REFERENCE_ONLY` / `OUR_ONLY` / `TYPE_ALLOWS` в том же файле.
 
 ## Вкладка Item
@@ -26,8 +28,10 @@
 - **History / Trends** – в Zabbix радиокнопки Do not store/Store up to +
   поле 75 px; у нас поле по раскладке (text, small). Радиокнопки – только
   UI-состояние, в файле нет (`docs/forms/item.md`).
-- **Value mapping** – в Zabbix multiselect с поиском; у нас нативный
-  select (решение D1a; выбор с поиском – D1c).
+- **Value mapping / Master item** (D1c) – в Zabbix multiselect с поиском;
+  у нас multiselect с поиском (`.multiselect-control`): без токена
+  выбранного значения (подпись выводится в поле поиска) и без кнопки
+  Select (она открывает popup-диалог – запрещён правилом D1).
 
 Визуальные расхождения (структурный тест не покрывает):
 
@@ -59,12 +63,24 @@
 
 ## Вкладка Preprocessing
 
-- **Preprocessing steps** – в Zabbix список `ul.preprocessing-list`
-  (карточки шагов; шапка скрыта при 0 шагов, Add disabled); у нас таблица
-  по раскладке (control table; thead виден всегда, Add активен). Карточки
-  шагов, раскрывающиеся на месте – D1c.
+- **Preprocessing steps** (D1c) – у нас `ul.preprocessing-list` с карточками
+  шагов (повторение `item.edit.preprocessing.tab.php`; порядок классов
+  сверен структурным тестом с эталонным `<template
+class="js-preprocessing-steps-tmpl">`). Расхождения:
+  - select'ы «Type» и «Custom on fail» пустые – в раскладке F1 у колонок
+    `type`/`error_handler` нет `options` (запрос в
+    `docs/handoff/D1-requests.md`);
+  - «Parameters» – одно текстовое поле (раскладка: одна колонка; в Zabbix –
+    набор полей по типу шага из template-партиалов);
+  - блок Custom on fail раскрывается CSS `:has()` по чекбоксу (в Zabbix –
+    JS); состояние чекбокса выводится из `error_handler`
+    (≠ ORIGINAL_ERROR/пусто);
+  - шапка списка скрыта при 0 шагов и Add disabled – повторяет эталон;
+    у 0 шагов Add в таблицах D1b был активен (снят расхождением).
 - **Type of information** – в Zabbix скрыта при 0 шагов; раскладка не
   кодирует это условие (`visibleIf` – над полями, не над длиной таблицы) →
   у нас строка видна (в моке 0 шагов, как в эталоне; `OUR_ONLY`).
-- **Test all steps** – в Zabbix скрыта в этом capture; D1: кнопки Test не
-  показывать.
+- **Test / Test all steps** – в Zabbix есть; D1: кнопки Test не показывать
+  (в подвале списка только Add).
+- **Значок помощи** у «Preprocessing steps» – раскладка не кодирует
+  подсказки (как и у «Type of information»).

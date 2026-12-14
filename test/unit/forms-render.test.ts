@@ -122,9 +122,12 @@ describe('renderFormHtml: состояние контролов', () => {
 });
 
 describe('renderFormHtml: optionSource', () => {
+  // D1c: строки с optionSource-видами объектов (items, valuemaps, …) рисуются
+  // multiselect'ом с поиском – см. forms-d1c.test.ts; здесь – нативные select
+  // для видов-перечислений (inventory-fields и т.п.).
   it('select без разрешённых опций пуст', () => {
     const html = renderFormHtml(itemLayout, { value_type: 'UNSIGNED' }, V82);
-    expect(html).toMatch(/<select id="valuemap"[^>]*><\/select>/);
+    expect(html).toMatch(/<select id="inventory_link"[^>]*><\/select>/);
   });
 
   it('разрешённые опции попадают в select и выбор marked', () => {

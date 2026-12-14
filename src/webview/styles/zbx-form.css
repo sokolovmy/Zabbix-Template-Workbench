@@ -641,6 +641,247 @@
   color: var(--vscode-activityWarningBadge-foreground);
 }
 
+/* --- D1c: multiselect с поиском (.multiselect-control – выбор объекта из
+   данных view.ts; выпадающий список – единственное разрешённое исключение
+   из запрета всплывающих панелей). Размеры и форма – повторение
+   _multiselect.scss: рамка как у поля ввода, внутренний input без рамки,
+   список .multiselect-available – абсолютный под контролом. --- */
+
+.zbx-form .multiselect-control {
+  display: flex;
+  position: relative;
+  vertical-align: top;
+}
+
+.zbx-form .multiselect {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+  min-height: var(--zbx-control-height);
+  padding: 0 5px;
+  background-color: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border);
+  border-radius: var(--zbx-radius);
+}
+
+.zbx-form .multiselect.active {
+  border-color: var(--vscode-focusBorder);
+}
+
+.zbx-form .multiselect input[type='text'] {
+  border: 0;
+  background: none;
+  width: 100%;
+  height: 22px;
+  min-height: 20px;
+  padding: 0;
+  color: var(--vscode-input-foreground);
+}
+
+.zbx-form .multiselect-available {
+  position: absolute;
+  z-index: 20000;
+  top: 100%;
+  left: 0;
+  min-width: 100%;
+  max-height: 220px;
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  background-color: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border);
+  border-radius: var(--zbx-radius);
+}
+
+.zbx-form .multiselect-suggest li {
+  display: block;
+  padding: 5px;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zbx-form .multiselect-suggest li:hover {
+  background-color: var(--vscode-list-hoverBackground);
+}
+
+.zbx-form .multiselect-suggest li[aria-selected='true'] {
+  background-color: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+/* --- D1c: шаги препроцессинга – ul.preprocessing-list (повторение
+   ui/app/partials/item.edit.preprocessing.tab.php; размеры – _screen.scss:
+   step-name 205px, step-on-fail 100px, step-action 188px). Блок Custom on
+   fail раскрывается на месте по чекбоксу (:has(), Chromium >= 105 – тот же
+   базлайн, что container queries D1a), без диалога. --- */
+
+.zbx-form .preprocessing-list {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: line;
+  max-width: 998px;
+}
+
+.zbx-form .preprocessing-list > li {
+  display: block;
+  position: relative;
+}
+
+.zbx-form .preprocessing-list-head,
+.zbx-form .preprocessing-list-foot,
+.zbx-form .preprocessing-step,
+.zbx-form .on-fail-options,
+.zbx-form .step-name,
+.zbx-form .step-parameters,
+.zbx-form .step-on-fail,
+.zbx-form .step-action {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.zbx-form .step-name,
+.zbx-form .step-parameters,
+.zbx-form .step-on-fail,
+.zbx-form .step-action,
+.zbx-form .on-fail-options > label {
+  padding: 5px 5px 5px 0;
+}
+
+.zbx-form .step-name {
+  flex: 0 0 205px;
+  max-width: 205px;
+}
+
+.zbx-form .step-name select,
+.zbx-form .step-parameters input[type='text'],
+.zbx-form .step-parameters textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.zbx-form .preprocessing-step {
+  align-items: start;
+}
+
+.zbx-form .preprocessing-step .drag-icon {
+  width: 10px;
+  height: 24px;
+}
+
+.zbx-form .preprocessing-step .step-on-fail,
+.zbx-form .preprocessing-step .step-action {
+  height: 34px;
+}
+
+.zbx-form .preprocessing-list-item .step-parameters {
+  align-items: end;
+  line-height: 22px;
+}
+
+.zbx-form .step-parameters {
+  flex: 1;
+}
+
+.zbx-form .step-parameters > :not(:last-child) {
+  margin-right: 5px;
+}
+
+.zbx-form .step-on-fail {
+  flex: 0 0 100px;
+  max-width: 100px;
+  justify-content: center;
+  text-align: center;
+}
+
+.zbx-form .step-action {
+  flex: 0 0 188px;
+  max-width: 188px;
+  padding-right: 0;
+}
+
+.zbx-form .on-fail-options {
+  display: none;
+  align-items: flex-start;
+  padding-right: 293px;
+  margin-top: 6px;
+  line-height: var(--zbx-control-height);
+}
+
+.zbx-form .preprocessing-list-item:has(.step-on-fail input:checked) .on-fail-options {
+  display: flex;
+}
+
+.zbx-form .on-fail-options > label {
+  padding-top: 0;
+  padding-left: 30px;
+}
+
+.zbx-form .on-fail-options select {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.zbx-form .on-fail-options input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  margin-left: 5px;
+}
+
+.zbx-form .preprocessing-list .list-numbered-item::before {
+  content: counter(line) ':';
+  counter-increment: line;
+  flex: 0 0 15px;
+  max-width: 15px;
+  padding-right: 5px;
+  line-height: 24px;
+  text-align: right;
+  user-select: none;
+}
+
+.zbx-form .preprocessing-list-head {
+  color: var(--vscode-descriptionForeground);
+  line-height: 14px;
+}
+
+.zbx-form .preprocessing-list-head .step-name {
+  flex: 0 0 215px;
+  max-width: 215px;
+  padding-left: 30px;
+}
+
+.zbx-form .preprocessing-list-foot {
+  justify-content: space-between;
+}
+
+.zbx-form .preprocessing-list-foot .step-action {
+  height: 24px;
+}
+
+/* --- D1c: раскрывающаяся строка таблицы (карточка override: строка-сводка
+   + детализация с вложенными таблицами условий и операций вместо диалога
+   popup.lldoverride.php). --- */
+
+.zbx-form .form_row-details > td {
+  padding: 0 0 10px 30px;
+}
+
+.zbx-form .nested-table-block {
+  margin: 0 0 10px;
+}
+
+.zbx-form .nested-table-label {
+  color: var(--vscode-descriptionForeground);
+  line-height: var(--zbx-control-height);
+}
+
 /* --- Узкая панель (< 600px): подписи уходят над полями. --- */
 
 @container zbx-form (max-width: 600px) {

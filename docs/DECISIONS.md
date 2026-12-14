@@ -266,3 +266,52 @@ as &$value` в PHP). Повторного парсинга скаляров по
   `TableColumn.columns` и выбор объекта с поиском – D1c; `control: code`
   рисуется textarea (multilineinput Zabbix – часть правок); подписи секций
   `FormSection.label` не рендерятся (во всех раскладках F1 – null).
+
+## D1c (2026-12-14)
+
+- **Выбор объекта с поиском** – multiselect с поиском для `optionSource`-строк
+  видов `items/valuemaps/host-groups/templates/triggers` (мастер-айтем, value
+  map, группа, шаблон, триггер): `.multiselect-control` > `.multiselect`
+  (скрытый input – значение по `path`, видимый – подпись, `placeholder="type
+here to search"`) + выпадающий список `.multiselect-available` (единственное
+  разрешённое исключение из запрета всплывающих панелей). Виды-перечисления
+  (`inventory-fields`, `telemetry-columns`, `macros`) – нативный select, как
+  z-select в эталоне. Отличия от Zabbix (в `item.diff.md`): нет токена
+  выбранного значения (подпись в поле поиска), нет кнопки Select (открывает
+  popup – запрещён), фильтрация и выбор – JS webview/предпросмотра.
+- **Шаги препроцессинга** – рендерер рисует таблицу `preprocessing` списком
+  `ul.preprocessing-list` (повторение `item.edit.preprocessing.tab.php`:
+  `.preprocessing-step` с drag, `.step-name`, `.step-parameters`,
+  `.step-on-fail`, `.step-action` + `.on-fail-options`). Признак – стабильный
+  id строки раскладки (`preprocessing`), а не поле контракта: `view.ts` не
+  менять, а в контракте нет флага «список шагов». Блок Custom on fail
+  раскрывается на месте CSS `:has()` по чекбоксу (Chromium ≥ 105 – тот же
+  базлайн, что container queries D1a); состояние чекбокса – из
+  `error_handler` (≠ ORIGINAL_ERROR/пусто). Шапка скрыта при 0 шагов и Add
+  disabled – как в эталоне. Кнопки Test/Test all steps не рисуются (правило
+  D1). Select'ы Type/Custom on fail пустые – в раскладке нет `options`
+  (запрос в `docs/handoff/D1-requests.md`).
+- **Вложенные колонки и карточки overrides** – `TableColumn.columns`
+  рендерятся вложенной таблицей в детализации строки: строка-сводка
+  (групповые колонки – пустые ячейки) + кнопка `.btn-icon.icon-pencil`
+  (`data-expand-target`, `aria-expanded`) + скрытый `<tr
+class="form_row-details">` с блоками `.nested-table-block` (условия
+  таблицей, операции списком с вложенными полями). Записи вложенной
+  таблицы – массив по точечному `path` группы внутри записи строки
+  (`filter.conditions`). Подключение overrides – когда F1 добавит
+  раскладку discovery-rule (запрос в `D1-requests.md`); механизм покрыт
+  юнит-тестами на синтетической раскладке.
+- **Value maps – таблица соответствий на вкладке** не реализована: раскладки
+  value map/template нет (F1); механизм – обычная `control: table`, запрос в
+  `D1-requests.md`.
+- **Скриншоты D1c** – `npm run shots` снимает сценарий `?scenario=d1c`
+  (`item.mock-d1c.ts`: Dependent item «Memory utilization» из корпуса 8.0,
+  master item, два шага препроцессинга – свёрнутый и раскрытый Custom on
+  fail): `docs/shots/item-d1c-<вкладка>-<тема>.png`. Модель изображения не
+  смотрит (как в D1a/D1b) – сверка PNG с эталоном за человеком; структурная
+  сверка карточки шага – с эталонным `<template
+class="js-preprocessing-steps-tmpl">` (`test/forms/structure.spec.ts`).
+- **Проверка «нет модальных окон»** – структурный тест сканирует код
+  `src/webview/` на `<dialog`, `showModal(`, `dialogue_class`, классы
+  диалогов Zabbix; ссылки на SCSS-источники в комментариях
+  (`_overlay-dialogue.scss`) разрешены.

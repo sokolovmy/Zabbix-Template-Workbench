@@ -8,6 +8,12 @@
  * docs/shots/item-<вкладка>-<тема>.png (эталон сверки –
  * docs/ui-reference/item-<вкладка>.png; глазами смотрит человек).
  *
+ * D1c: сценарий `?scenario=d1c` того же предпросмотра (Dependent item с
+ * master item, value maps и двумя шагами препроцессинга) →
+ * docs/shots/item-d1c-<вкладка>-<тема>.png: на вкладке Item раскрыт список
+ * multiselect master item, на Preprocessing – карточки шагов с раскрытым
+ * блоком Custom on fail у второго шага.
+ *
  * Запуск: npm run shots (собирает и запускает скрипт).
  */
 import { chromium, type Browser, type LaunchOptions } from 'playwright';
@@ -19,11 +25,17 @@ const GALLERY_URL =
   'file://' + path.resolve(process.cwd(), 'src', 'webview', 'gallery', 'gallery.html');
 const FORM_URL =
   'file://' + path.resolve(process.cwd(), 'src', 'webview', 'form', 'item-preview.html');
+const FORM_D1C_URL = FORM_URL + '?scenario=d1c';
 const THEMES = ['light', 'dark', 'hc-dark'] as const;
 /** Вкладки формы Item (D1b): id панели → имя вкладки для PNG. */
 const FORM_TABS: [string, string][] = [
   ['item-tab', 'Item'],
   ['tags-tab', 'Tags'],
+  ['processing-tab', 'Preprocessing'],
+];
+/** D1c: вкладки сценария с вложенными блоками. */
+const FORM_D1C_TABS: [string, string][] = [
+  ['item-tab', 'Item'],
   ['processing-tab', 'Preprocessing'],
 ];
 
@@ -77,6 +89,27 @@ async function main(): Promise<void> {
         const out = path.join(OUT_DIR, `item-${tabName}-${theme}.png`);
         await page.screenshot({ path: out, fullPage: true });
         console.log(`item/${tabName}/${theme} -> ${path.relative(process.cwd(), out)}`);
+      }
+      await page.click('a[href="#item-tab"]');
+    }
+
+    // D1c: сценарий с вложенными блоками – Item (раскрытый список master
+    // item) и Preprocessing (карточки шагов, Custom on fail раскрыт).
+    await page.goto(FORM_D1C_URL);
+    await page.waitForLoadState('load');
+    for (const theme of THEMES) {
+      await page.click(`[data-theme-btn="${theme}"]`);
+      await page.waitForTimeout(200);
+      for (const [tabId, tabName] of FORM_D1C_TABS) {
+        await page.click(`a[href="#${tabId}"]`);
+        await page.waitForTimeout(100);
+        if (tabId === 'item-tab') {
+          await page.click('#master_item');
+          await page.waitForTimeout(100);
+        }
+        const out = path.join(OUT_DIR, `item-d1c-${tabName}-${theme}.png`);
+        await page.screenshot({ path: out, fullPage: true });
+        console.log(`item-d1c/${tabName}/${theme} -> ${path.relative(process.cwd(), out)}`);
       }
       await page.click('a[href="#item-tab"]');
     }
