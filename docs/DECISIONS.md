@@ -142,3 +142,37 @@ as &$value` в PHP). Повторного парсинга скаляров по
 - **Значки ошибок пока не привязываются:** `range` диагностик движка V1 =
   `null` (привязка пути к AST – задача D1). `attachDiagnostics` уже есть и
   работает по диапазону; после D1 значки появятся без изменений в дереве.
+
+## F1 (2026-12-14)
+
+- **Справочник видимости R0 (`docs/ui-reference/visibility/item.json`) непригоден:**
+  скрипт захвата брал текст `tr`/`[class*="row"]` без фильтрации скрытых
+  элементов – все 19 типов получили одни и те же 18 строк таблиц/кнопок
+  («NameValue», «TypeIntervalPeriod»…), а не подписи полей формы. Источник
+  истины по видимости – PHP `CItemData::fieldSwitchingConfiguration()`
+  (switcher'ы `for_type`, `for_authtype`, `for_http_auth_type`, `for_traps`,
+  `for_value_type`) и условия `if` схемы 8.2; тест
+  `test/unit/forms-item.test.ts` кодирует матрицу из них. `capture.ts`
+  исправлен (собирает id видимых `js-item-*-label` через `offsetParent`);
+  справочник нужно перегенерировать человеком: `npm run reference`.
+- **`allowed_hosts` у HTTP_AGENT виден только при `allow_traps=YES`** (switcher
+  `for_traps` + условие `if` схемы; для TRAP – всегда). Раскладка исправлена,
+  в `docs/forms/item.md` строка 58 обновлена.
+- **`interface_ref` – поле схемы 8.2 без строки формы:** экспортер пишет ссылку
+  на интерфейс хоста (`CConfigurationExportBuilder`), поле формы «Host
+  interface» (`interfaceid`) в файл не экспортируется. Добавлено в исключения
+  `docs/forms/item.md`; строка про `uuid` убрана – в ветке item схемы 5.0–8.2
+  `uuid` нет (он есть на уровне шаблона/групп).
+- **`passphrase` хранится в поле `password`:** форма привязывает
+  `CTextBox('passphrase', $item['password'])`, JS синхронизирует password ↔
+  passphrase при смене `authtype` (SSH). Строка раскладки `passphrase` имеет
+  `path: password`; в схеме отдельного поля `passphrase` нет.
+- **`scripts/reference/capture.ts` получил `/// <reference lib="dom" />`:**
+  `tsc` (lib ES2022, без DOM) давал 8 ошибок на `document` внутри
+  `page.evaluate`-колбэков; точечная правка вместо добавления DOM во все
+  lib проекта.
+- **`docs/ui-reference/` добавлен в `.prettierignore`:** HTML/PNG/JSON там –
+  снимки Playwright (`npm run reference`), а не исходники: их нельзя
+  переформатировать, не исказив эталон; та же категория, что `schemas/` и
+  `test/fixtures/`. `.vscode/settings.json` и `docs/compose.yaml` отформатированы
+  Prettier (отступы/кавычки), содержимое не изменено.

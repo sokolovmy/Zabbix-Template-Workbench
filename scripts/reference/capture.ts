@@ -8,6 +8,7 @@
  *
  * Запуск: npm run reference (человек, в обычном терминале).
  */
+/// <reference lib="dom" />
 import { chromium, type Browser, type Page } from 'playwright';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -145,19 +146,27 @@ async function captureTypeVisibility(page: Page, spec: FormSpec): Promise<void> 
       const sel = document.querySelector('[role="dialog"] [name="type"]');
       if (!sel) return;
       const li = sel.querySelector(`ul.list li[value="${val}"]`);
-      if (li) li.click();
+      if (li) (li as HTMLElement).click();
     }, opt.value);
     await page.waitForTimeout(500);
 
+    // CViewSwitcher скрывает строки формы через display:none на label/field
+    // (id вида js-item-url-label); offsetParent === null ловит скрытые элементы
+    // и неактивные вкладки. Ревизия F1: старый селектор tr/[class*="row"]
+    // собирал текст таблиц и одинаковый мусор для всех типов.
     const rows = await page.evaluate(() => {
       const dialog = document.querySelector('[role="dialog"]');
       if (!dialog) return [];
-      const tabPanel = dialog.querySelector('[role="tabpanel"]');
-      if (!tabPanel) return [];
-      const rows = tabPanel.querySelectorAll('tr, .form-row, [class*="row"]');
-      return Array.from(rows)
-        .map((r) => r.textContent?.trim() ?? '')
-        .filter((t) => t.length > 0);
+      const out: string[] = [];
+      const panels = dialog.querySelectorAll('[role="tabpanel"]');
+      for (const panel of Array.from(panels)) {
+        if ((panel as HTMLElement).offsetParent === null) continue;
+        const labels = panel.querySelectorAll('[id^="js-item-"][id$="-label"]');
+        for (const label of Array.from(labels)) {
+          if ((label as HTMLElement).offsetParent !== null) out.push(label.id);
+        }
+      }
+      return out;
     });
 
     visibility.push({ value: opt.value, label: opt.label, visibleRows: rows });
