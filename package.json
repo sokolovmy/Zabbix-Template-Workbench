@@ -61,8 +61,9 @@
     "format:check": "prettier --check .",
     "reference": "node dist/reference-capture.js",
     "reference:build": "npx esbuild scripts/reference/capture.ts --bundle --platform=node --format=cjs --outfile=dist/reference-capture.js --external:playwright",
-    "shots": "npm run shots:build && node dist/shots.js",
-    "shots:build": "npx esbuild scripts/shots.ts --bundle --platform=node --format=cjs --outfile=dist/shots.js --external:playwright"
+    "shots": "npm run shots:build && npm run preview:build && node dist/shots.js",
+    "shots:build": "npx esbuild scripts/shots.ts --bundle --platform=node --format=cjs --outfile=dist/shots.js --external:playwright",
+    "preview:build": "npx esbuild src/webview/form/preview.ts --bundle --platform=browser --format=iife --outfile=dist/form-preview.js"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.6",

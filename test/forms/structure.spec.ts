@@ -1,5 +1,8 @@
 /**
- * D1a: структурный тест галереи примитивов.
+ * D1a: структурный тест галереи примитивов. D1b: структурный тест формы
+ * Item (последовательность «подпись – тип элемента» против эталона
+ * docs/ui-reference/item-<вкладка>.html для тех же данных; допустимые
+ * расхождения – docs/forms/item.diff.md).
  *
  * Модель не умеет смотреть изображения (правило D1: «Если модель не умеет
  * смотреть изображения, сообщить об этом и опираться на структурный тест»),
@@ -19,6 +22,9 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { itemLayout } from '../../src/core/forms/item.layout';
+import { renderFormHtml } from '../../src/webview/form/render';
+import { itemMock, itemMockOptions } from '../../src/webview/form/item.mock';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf-8');
@@ -189,5 +195,190 @@ describe('ширины совпадают с defines.inc.php', () => {
     expectWidth('MEDIUM', '270px');
     expectWidth('STANDARD', '453px');
     expectWidth('BIG', '540px');
+  });
+});
+
+/**
+ * D1b: структурный тест формы Item – последовательность «подпись – тип
+ * элемента» из эталона docs/ui-reference/item-<вкладка>.html (capture
+ * Zabbix 8.2.0alpha1, айтем «Available memory») против нашей формы для тех
+ * же данных (моки item.mock.ts). Допустимые расхождения –
+ * docs/forms/item.diff.md (фильтры REFERENCE_ONLY/OUR_ONLY/TYPE_ALLOWS
+ * ниже кодируют именно их).
+ */
+describe('item: структура совпадает с эталоном', () => {
+  const REF_FILES: Record<string, string> = {
+    'item-tab': 'item-Item.html',
+    'tags-tab': 'item-Tags.html',
+    'processing-tab': 'item-Preprocessing.html',
+  };
+  const TAB_LABELS: Record<string, string> = {
+    'item-tab': 'Item',
+    'tags-tab': 'Tags',
+    'processing-tab': 'Preprocessing',
+  };
+
+  const rendered = renderFormHtml(itemLayout, itemMock, {
+    options: itemMockOptions,
+    version: '8.2',
+  });
+
+  /** Строки, которые есть в эталоне, но не в нашей форме (item.diff.md). */
+  const REFERENCE_ONLY: Record<string, string[]> = {
+    'item-tab': ['Parent items', 'Host interface', 'Custom intervals'],
+    'tags-tab': [],
+    'processing-tab': [],
+  };
+  /** Строки, которые есть в нашей форме, но не в эталоне (item.diff.md). */
+  const OUR_ONLY: Record<string, string[]> = {
+    'item-tab': [],
+    'tags-tab': [],
+    'processing-tab': ['Type of information'],
+  };
+  /** [подпись, тип в эталоне, тип у нас] – расхождения контролов. */
+  const TYPE_ALLOWS: Record<string, [string, string, string][]> = {
+    'item-tab': [
+      ['Timeout', 'radio', 'text'],
+      ['History', 'radio', 'text'],
+      ['Trends', 'radio', 'text'],
+      ['Value mapping', 'multiselect', 'select'],
+    ],
+    'tags-tab': [],
+    'processing-tab': [],
+  };
+
+  interface FormPair {
+    label: string;
+    type: string;
+    required: boolean;
+  }
+
+  /** Тип контрола по маркерам (эталон и наша разметка – одни классы). */
+  const classifyControl = (window: string): string => {
+    if (/radio-list-control|data-field-type="radio-list"/.test(window)) return 'radio';
+    if (/class="checkbox-radio"/.test(window)) return 'checkbox';
+    if (/multiselect/.test(window)) return 'multiselect';
+    if (/<table|data-field-type="set"/.test(window)) return 'table';
+    if (/z-textarea-flexible[^>]*\bsingleline/.test(window)) return 'text';
+    if (/<select|data-field-type="z-select"/.test(window)) return 'select';
+    if (/z-textarea-flexible/.test(window)) return 'textarea';
+    if (/<textarea/.test(window)) return 'textarea';
+    if (/type="number"/.test(window)) return 'number';
+    if (/type="text"/.test(window)) return 'text';
+    if (/type="radio"/.test(window)) return 'radio';
+    return 'other';
+  };
+
+  /**
+   * Пары «подпись – тип элемента» видимых строк: `<label>…</label>` сразу
+   * перед `<div class="form-field">`. Содержимое подписи не может содержать
+   * `</label>` (иначе ленивый поиск «переползает» на следующие подписи).
+   * Скрытые строки (display:none / display-none) и подписи без текста
+   * пропускаются; `<template>` и `<script>` вырезаются (в них разметка
+   * динамических строк).
+   */
+  const extractPairs = (html: string): FormPair[] => {
+    const clean = html
+      .replace(/<template[\s\S]*?<\/template>/g, '')
+      .replace(/<script[\s\S]*?<\/script>/g, '');
+    const re =
+      /<label([^>]*)>((?:(?!<\/label>)[\s\S])*)<\/label>\s*<div class="form-field"([^>]*)>/g;
+    const matches = [...clean.matchAll(re)];
+    return matches
+      .map((m, i): FormPair & { hidden: boolean } => {
+        const start = m.index ?? 0;
+        const end = i + 1 < matches.length ? (matches[i + 1].index ?? clean.length) : clean.length;
+        return {
+          label: m[2].replace(/<[^>]*>/g, '').trim(),
+          type: classifyControl(clean.slice(start, Math.min(end, start + 6000))),
+          required: /form-label-asterisk/.test(m[1]),
+          hidden:
+            /display:\s*none/.test(m[1]) ||
+            /display:\s*none/.test(m[3]) ||
+            /display-none/.test(m[1]) ||
+            /display-none/.test(m[3]),
+        };
+      })
+      .filter((p) => p.label.length > 0 && !p.hidden)
+      .map(({ label, type, required }) => ({ label, type, required }));
+  };
+
+  /** Контент активной панели вкладки (aria-hidden="false") – эталон. */
+  const activePanel = (html: string, tabId: string): string => {
+    const open = new RegExp(`<div id="${tabId}"[^>]*aria-hidden="false"`).exec(html);
+    expect(open, `вкладка ${tabId} не активна в эталоне`).not.toBeNull();
+    const rest = html.slice(open?.index ?? 0);
+    const next = rest.slice(1).search(/<div id="(item|tags|processing)-tab"/);
+    return next < 0 ? rest : rest.slice(0, next + 1);
+  };
+
+  /** Контент панели вкладки в нашей разметке (все панели отрисованы сразу). */
+  const panelOf = (html: string, tabId: string): string => {
+    const open = new RegExp(`<div id="${tabId}"[^>]*>`).exec(html);
+    expect(open, `панель ${tabId} не найдена`).not.toBeNull();
+    const rest = html.slice(open?.index ?? 0);
+    const next = rest.slice(1).search(/<div id="(item|tags|processing)-tab"/);
+    return next < 0 ? rest : rest.slice(0, next + 1);
+  };
+
+  const referencePairs = (tabId: string): FormPair[] =>
+    extractPairs(
+      activePanel(read(path.join('docs', 'ui-reference', REF_FILES[tabId])), tabId),
+    ).filter((p) => !REFERENCE_ONLY[tabId].includes(p.label));
+
+  const ourPairs = (tabId: string): FormPair[] =>
+    extractPairs(panelOf(rendered, tabId)).filter((p) => !OUR_ONLY[tabId].includes(p.label));
+
+  /** Тип эталона приводится к нашему через TYPE_ALLOWS; несовпадение – падение. */
+  const normalizeReference = (tabId: string, pairs: FormPair[]): FormPair[] =>
+    pairs.map((pair) => {
+      const allow = TYPE_ALLOWS[tabId].find((a) => a[0] === pair.label);
+      if (!allow) {
+        return pair;
+      }
+      expect(pair.type, `эталон: ${pair.label} ≠ ${allow[1]}`).toBe(allow[1]);
+      return { ...pair, type: allow[2] };
+    });
+
+  it('названия вкладок совпадают с эталоном', () => {
+    const ref = read(path.join('docs', 'ui-reference', 'item-Item.html'));
+    const refTabs = [...ref.matchAll(/class="ui-tabs-anchor"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);
+    const ourTabs = [...rendered.matchAll(/class="ui-tabs-anchor"[^>]*>([^<]+)<\/a>/g)].map(
+      (m) => m[1],
+    );
+    expect(ourTabs).toEqual(refTabs);
+    expect(ourTabs).toEqual(Object.values(TAB_LABELS));
+  });
+
+  it.each(Object.keys(REF_FILES))(
+    'вкладка %s: последовательность «подпись – тип элемента»',
+    (tabId) => {
+      expect(ourPairs(tabId)).toEqual(normalizeReference(tabId, referencePairs(tabId)));
+    },
+  );
+
+  it('обязательные строки (звёздочки) совпадают с эталоном', () => {
+    for (const tabId of Object.keys(REF_FILES)) {
+      const ref = referencePairs(tabId)
+        .filter((p) => p.required)
+        .map((p) => p.label);
+      const our = ourPairs(tabId)
+        .filter((p) => p.required)
+        .map((p) => p.label);
+      expect(our, `вкладка ${tabId}`).toEqual(ref);
+    }
+  });
+
+  it('моки – те же данные, что в эталоне', () => {
+    const ref = read(path.join('docs', 'ui-reference', 'item-Item.html'));
+    expect(itemMock.name).toBe('Available memory');
+    expect(ref).toContain('value="Available memory"');
+    expect(ref).toContain('value="vm.memory.size[available]"');
+    expect(ref).toContain('value="1m"');
+    expect(ref).toContain('value="31d"');
+    expect(ref).toContain('value="365d"');
+    expect(read(path.join('docs', 'ui-reference', 'item-Tags.html'))).toContain(
+      'value="component"',
+    );
   });
 });

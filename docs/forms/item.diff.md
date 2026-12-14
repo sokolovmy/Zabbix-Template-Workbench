@@ -1,0 +1,70 @@
+# Item – допустимые расхождения с эталоном (D1b)
+
+Эталон: `docs/ui-reference/item-Item.html`, `item-Tags.html`,
+`item-Preprocessing.html` (Zabbix 8.2.0alpha1, айтем «Available memory»,
+`vm.memory.size[available]`, Zabbix agent, Numeric (unsigned)). Данные
+формы – моки `src/webview/form/item.mock.ts` (те же значения). Структурный
+тест: `test/forms/structure.spec.ts`; константы расхождений –
+`REFERENCE_ONLY` / `OUR_ONLY` / `TYPE_ALLOWS` в том же файле.
+
+## Вкладка Item
+
+Строки эталона, которых нет в нашей форме (`REFERENCE_ONLY`):
+
+- **Parent items** – ссылка на родительский айтем/шаблон; в файле шаблона
+  не экспортируется, в раскладке нет (`docs/forms/item.md`).
+- **Host interface** – поле формы `interfaceid` в файл не экспортируется
+  (экспортер пишет `interface_ref`; `docs/forms/item.md`).
+- **Custom intervals** (`delay_flex`) – нет ни в одной схеме экспорта
+  5.0–8.2 (`docs/forms/item.md`).
+
+Расхождения типов контролов (`TYPE_ALLOWS`):
+
+- **Timeout** – в Zabbix радиокнопки Global/Override (`custom_timeout`) +
+  поле 75 px + ссылка Timeouts; у нас поле по раскладке (control text,
+  width small).
+- **History / Trends** – в Zabbix радиокнопки Do not store/Store up to +
+  поле 75 px; у нас поле по раскладке (text, small). Радиокнопки – только
+  UI-состояние, в файле нет (`docs/forms/item.md`).
+- **Value mapping** – в Zabbix multiselect с поиском; у нас нативный
+  select (решение D1a; выбор с поиском – D1c).
+
+Визуальные расхождения (структурный тест не покрывает):
+
+- **Latest data** – ссылка после Enabled (runtime, без подписи, не строка
+  данных; D1: не показывается).
+- **Name / Key** – в Zabbix `z-textarea-flexible` (однострочный textarea);
+  у нас `input[type=text]` (нативные контролы, решение D1a).
+- **Ширины**: Type/Value mapping/Inventory – в Zabbix select подобран по
+  содержимому (164/—/215 px), у нас standard 453 px по раскладке;
+  Timeout/History/Trends – в Zabbix 75 px, у нас small 150 px по раскладке.
+- **Значок помощи** у «Type of information» – в Zabbix из документации
+  (data-hintbox); раскладка не кодирует подсказки.
+- **Ширина колонки подписей** по вкладкам (item 168 px, tags 100 px,
+  preprocessing 139 px) – стилевые значения страницы предпросмотра
+  (`item-preview.html`); рендерер их не задаёт (в webview посчитает хост).
+- **Поля inventory** Name/OS в эталоне disabled; `FormOption` (`view.ts`)
+  не несёт disabled – у нас все опции доступны.
+
+## Вкладка Tags
+
+- **Item tags / Inherited and item tags** (`show_inherited_tags`) – фильтр
+  отображения списка, в файле не экспортируется (`docs/forms/item.md`); в
+  эталоне радиокнопки над таблицей без подписи.
+- **Значок перетаскивания** – в эталонной таблице тегов drag-ручки нет; у
+  нас единая drag-колонка таблицы (примитив D1a; порядок значим для
+  preprocessing-шагов).
+- **Ячейки** – в Zabbix `z-textarea-flexible` (max-width 250/300 px); у нас
+  `input[type=text]` шириной 100%.
+
+## Вкладка Preprocessing
+
+- **Preprocessing steps** – в Zabbix список `ul.preprocessing-list`
+  (карточки шагов; шапка скрыта при 0 шагов, Add disabled); у нас таблица
+  по раскладке (control table; thead виден всегда, Add активен). Карточки
+  шагов, раскрывающиеся на месте – D1c.
+- **Type of information** – в Zabbix скрыта при 0 шагов; раскладка не
+  кодирует это условие (`visibleIf` – над полями, не над длиной таблицы) →
+  у нас строка видна (в моке 0 шагов, как в эталоне; `OUR_ONLY`).
+- **Test all steps** – в Zabbix скрыта в этом capture; D1: кнопки Test не
+  показывать.

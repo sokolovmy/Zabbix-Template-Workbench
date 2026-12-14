@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>D1b. Предпросмотр формы Item</title>
+    <link rel="stylesheet" href="../styles/themes.css" />
+    <link rel="stylesheet" href="../styles/zbx-form.css" />
+    <style>
+      /* Стили страницы предпросмотра (не примитивы): тулбар тем и естественная
+       высота формы без рамки и ползунка, как в карточке D1. */
+      body {
+        margin: 0;
+        background: var(--vscode-editor-background);
+        color: var(--vscode-foreground);
+        font-family: var(--vscode-font-family);
+      }
+
+      .preview-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        gap: 8px;
+        padding: 10px 20px;
+        background: var(--vscode-editor-background);
+        border-bottom: 1px solid var(--vscode-panel-border);
+      }
+
+      .preview-toolbar button {
+        font: inherit;
+        font-size: 12px;
+        padding: 3px 10px;
+        cursor: pointer;
+        color: var(--vscode-button-secondaryForeground);
+        background: var(--vscode-button-secondaryBackground);
+        border: 1px solid var(--vscode-button-secondaryBorder);
+        border-radius: 4px;
+      }
+
+      .preview-toolbar button[aria-pressed='true'] {
+        color: var(--vscode-button-foreground);
+        background: var(--vscode-button-background);
+        border-color: var(--vscode-button-border);
+      }
+
+      .preview-main {
+        max-width: 1024px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+
+      /* Ширины колонки подписей по вкладкам – как в эталоне (item 168 px,
+       tags 100 px, preprocessing 139 px). */
+      #item-tab .form-grid {
+        --label-width: 168px;
+      }
+
+      #tags-tab .form-grid {
+        --label-width: 100px;
+      }
+
+      #processing-tab .form-grid {
+        --label-width: 139px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="preview-toolbar" role="toolbar" aria-label="Тема оформления">
+      <button type="button" data-theme-btn="light" aria-pressed="true">Light</button>
+      <button type="button" data-theme-btn="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-theme-btn="hc-dark" aria-pressed="false">HC dark</button>
+    </div>
+
+    <main class="zbx-form preview-main" id="form-root"></main>
+
+    <script src="../../../dist/form-preview.js"></script>
+  </body>
+</html>

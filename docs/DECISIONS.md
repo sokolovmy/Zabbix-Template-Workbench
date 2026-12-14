@@ -224,3 +224,45 @@ as &$value` в PHP). Повторного парсинга скаляров по
 - **Узкая панель (< 600 px): подписи над полями** через container query
   `@container zbx-form (max-width: 600px)` (`container-type: inline-size`
   на `.zbx-form`; Chromium ≥ 105 – поддерживается и в webview VS Code).
+
+## D1b (2026-12-14)
+
+- **Рендерер – чистая функция** `renderFormHtml(layout, values, opts)`
+  (`src/webview/form/render.ts`): `FormLayout` + значения по путям →
+  HTML-строка, без DOM и vscode. Все значения/подписи экранируются
+  (`escapeHtml`), поэтому вставка результата в webview безопасна (правило
+  D1 про `innerHTML` с данными файла выполнено на уровне рендерера).
+  `opts.options` – разрешённые опции `optionSource`-строк (в webview придёт
+  из `options-result`, в предпросмотре – мок), `opts.version` – версия
+  файла: строки `since` старше версии скрыты.
+- **Моки = данные эталона** (`src/webview/form/item.mock.ts`): capture
+  «Available memory» / `vm.memory.size[available]` (Zabbix agent, Numeric
+  (unsigned), тег component=memory, 0 preprocessing-шагов, без value map).
+  Структурный тест сравнивает нашу форму с эталоном для тех же значений
+  (требование карточки D1b), поэтому моки взяты из capture, а не выдуманы.
+- **Структурный тест** (`test/forms/structure.spec.ts`): из каждой активной
+  панели эталона и из нашей панели извлекаются пары «подпись – тип
+  контрола» (adjacency `<label>…</label><div class="form-field">`,
+  классификация по маркерам – одни и те же имена классов у нас и в Zabbix).
+  Допустимые расхождения закодированы константами `REFERENCE_ONLY` /
+  `OUR_ONLY` / `TYPE_ALLOWS` и описаны в `docs/forms/item.diff.md`
+  (Parent items, Host interface, Custom intervals; Timeout/History/Trends –
+  радиокнопки UI-состояния; Value mapping – multiselect → select;
+  Type of information на Preprocessing при 0 шагов).
+- **Типы контролов по маркерам**: таблица проверяется раньше
+  `z-textarea-flexible` (в эталонной таблице тегов ячейки –
+  `z-textarea-flexible singleline`, иначе классификация путалась);
+  содержимое подписи в регулярке не должно допускать `</label>` (ленивый
+  поиск «переползал» на следующие подписи и склеивал пары).
+- **Страница предпросмотра** `src/webview/form/item-preview.html` +
+  `preview.ts` (бандл `dist/form-preview.js`, `npm run preview:build`):
+  три кнопки тем и вкладки как в галерее D1a; ширины колонки подписей по
+  вкладкам (168/100/139 px – из эталона) – стилем страницы, рендерер их не
+  задаёт. `npm run shots` теперь дополнительно снимает
+  `docs/shots/item-<вкладка>-<тема>.png` (эталон сверки –
+  `docs/ui-reference/item-<вкладка>.png`; модель изображения не смотрит –
+  сверку делает человек, как в D1a).
+- **Не реализовано в D1b (записано в handoff):** вложенные колонки
+  `TableColumn.columns` и выбор объекта с поиском – D1c; `control: code`
+  рисуется textarea (multilineinput Zabbix – часть правок); подписи секций
+  `FormSection.label` не рендерятся (во всех раскладках F1 – null).
