@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>D1a. Галерея примитивов формы</title>
+    <link rel="stylesheet" href="../styles/themes.css" />
+    <link rel="stylesheet" href="../styles/zbx-form.css" />
+    <style>
+      /* styles.css: стили только страницы предпросмотра (не примитивы). */
+      body {
+        margin: 0;
+        background: var(--vscode-editor-background);
+        color: var(--vscode-foreground);
+        font-family: var(--vscode-font-family);
+      }
+
+      .gallery-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        gap: 8px;
+        padding: 10px 20px;
+        background: var(--vscode-editor-background);
+        border-bottom: 1px solid var(--vscode-panel-border);
+      }
+
+      .gallery-toolbar button {
+        font: inherit;
+        font-size: 12px;
+        padding: 3px 10px;
+        cursor: pointer;
+        color: var(--vscode-button-secondaryForeground);
+        background: var(--vscode-button-secondaryBackground);
+        border: 1px solid var(--vscode-button-secondaryBorder);
+        border-radius: 4px;
+      }
+
+      .gallery-toolbar button[aria-pressed='true'] {
+        color: var(--vscode-button-foreground);
+        background: var(--vscode-button-background);
+        border-color: var(--vscode-button-border);
+      }
+
+      /* Форма в естественную высоту, без рамки и без ползунка высоты. */
+      .gallery-main {
+        max-width: 1024px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+
+      .gallery-title {
+        font-size: 18px;
+        font-weight: 600;
+        margin: 0 0 20px;
+      }
+
+      .gallery-section {
+        margin-bottom: 32px;
+      }
+
+      .gallery-section h2 {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--vscode-descriptionForeground);
+        margin: 0 0 12px;
+      }
+
+      .gallery-row-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .gallery-row-icons {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .gallery-narrow {
+        width: 500px;
+        max-width: 100%;
+      }
+
+      .gallery-note {
+        font-size: 11px;
+        color: var(--vscode-descriptionForeground);
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="gallery-toolbar" role="toolbar" aria-label="Тема оформления">
+      <button type="button" data-theme-btn="light" aria-pressed="true">Light</button>
+      <button type="button" data-theme-btn="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-theme-btn="hc-dark" aria-pressed="false">HC dark</button>
+    </div>
+
+    <main class="zbx-form gallery-main">
+      <h1 class="gallery-title">Галерея примитивов формы (D1a)</h1>
+
+      <!-- Строки «подпись – поле», обязательные со звёздочкой, подсказка. -->
+      <section class="gallery-section" id="rows">
+        <h2>Строки «подпись – поле»</h2>
+        <div class="form-grid" style="--label-width: 110px">
+          <label for="g-template-name" class="form-label-asterisk">Template name</label>
+          <div class="form-field">
+            <input
+              type="text"
+              id="g-template-name"
+              value="Acronis Cyber Protect Cloud by HTTP"
+              maxlength="128"
+              aria-required="true"
+              style="width: 453px"
+            />
+          </div>
+
+          <label for="g-visible-name">Visible name</label>
+          <div class="form-field">
+            <input
+              type="text"
+              id="g-visible-name"
+              placeholder="Acronis Cyber Protect Cloud by HTTP"
+              maxlength="128"
+              style="width: 453px"
+            />
+          </div>
+
+          <label for="g-delay">Delay</label>
+          <div class="form-field">
+            <input type="text" id="g-delay" value="30s" maxlength="48" style="width: 150px" />
+            <div class="form-fields-hint">Принимает секунды или интервал: 30s, 1m, 30m, 1h.</div>
+          </div>
+
+          <label for="g-description">Description</label>
+          <div class="form-field">
+            <textarea id="g-description" rows="7" maxlength="2048" style="width: 453px">
+Template uses HTTP item to query Acronis Cyber Protect Cloud API client for
+authorization. Read the template documentation prior to using this template.</textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Шесть стандартных ширин: ZBX_TEXTAREA_*_WIDTH из defines.inc.php. -->
+      <section class="gallery-section" id="widths">
+        <h2>Шесть стандартных ширин</h2>
+        <div class="form-grid" style="--label-width: 110px">
+          <label for="g-w-tiny">Tiny</label>
+          <div class="form-field">
+            <input type="text" id="g-w-tiny" value="75 px" style="width: 75px" />
+          </div>
+
+          <label for="g-w-small">Small</label>
+          <div class="form-field">
+            <input type="text" id="g-w-small" value="150 px" style="width: 150px" />
+          </div>
+
+          <label for="g-w-medium">Medium</label>
+          <div class="form-field">
+            <input type="text" id="g-w-medium" value="270 px" style="width: 270px" />
+          </div>
+
+          <label for="g-w-standard">Standard</label>
+          <div class="form-field">
+            <input type="text" id="g-w-standard" value="453 px" style="width: 453px" />
+          </div>
+
+          <label for="g-w-big">Big</label>
+          <div class="form-field">
+            <input type="text" id="g-w-big" value="540 px" style="width: 540px" />
+          </div>
+
+          <label for="g-w-full">Full width</label>
+          <div class="form-field field-fluid">
+            <input type="text" id="g-w-full" value="100%" style="width: 100%" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Переключатели с состояниями: select, чекбоксы, группа радиокнопок. -->
+      <section class="gallery-section" id="controls">
+        <h2>Select, чекбоксы, радиокнопки</h2>
+        <div class="form-grid" style="--label-width: 110px">
+          <label for="g-type"
+            >Type of information
+            <button
+              type="button"
+              class="btn-icon btn-small icon-help-filled"
+              aria-label="Справка"
+            ></button>
+          </label>
+          <div class="form-field">
+            <select id="g-type" style="width: 270px">
+              <option value="0">Zabbix agent</option>
+              <option value="7">Zabbix agent (active)</option>
+              <option value="3">Simple check</option>
+              <option value="19" selected>HTTP agent</option>
+              <option value="2">Zabbix trapper</option>
+            </select>
+          </div>
+
+          <label for="g-enabled">Enabled</label>
+          <div class="form-field">
+            <input
+              type="checkbox"
+              id="g-enabled"
+              class="checkbox-radio"
+              value="0"
+              checked="checked"
+            /><label for="g-enabled"><span></span></label>
+          </div>
+
+          <label for="g-automatic">Automatic</label>
+          <div class="form-field">
+            <input type="checkbox" id="g-automatic" class="checkbox-radio" value="1" /><label
+              for="g-automatic"
+              ><span></span
+            ></label>
+          </div>
+
+          <label for="g-readonly">Readonly</label>
+          <div class="form-field">
+            <input
+              type="checkbox"
+              id="g-readonly"
+              class="checkbox-radio"
+              value="0"
+              checked="checked"
+              disabled="disabled"
+            /><label for="g-readonly"><span></span></label>
+          </div>
+
+          <label id="g-show-tags-label">Show tags</label>
+          <div class="form-field">
+            <ul
+              id="g-show-tags"
+              data-field-type="radio-list"
+              class="radio-list-control"
+              aria-labelledby="g-show-tags-label"
+            >
+              <li>
+                <input
+                  type="radio"
+                  id="g-show-tags-0"
+                  name="g_show_tags"
+                  value="0"
+                  checked="checked"
+                /><label for="g-show-tags-0">Template tags</label>
+              </li>
+              <li>
+                <input type="radio" id="g-show-tags-1" name="g_show_tags" value="1" /><label
+                  for="g-show-tags-1"
+                  >Inherited and template tags</label
+                >
+              </li>
+              <li>
+                <input
+                  type="radio"
+                  id="g-show-tags-2"
+                  name="g_show_tags"
+                  value="2"
+                  disabled="disabled"
+                /><label for="g-show-tags-2">Readonly option</label>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Вкладки как CTabView в Zabbix. -->
+      <section class="gallery-section" id="tabs">
+        <h2>Вкладки</h2>
+        <div class="table-forms-container">
+          <ul class="ui-tabs-nav" role="tablist">
+            <li role="tab" class="ui-tabs-tab ui-tabs-active">
+              <a class="ui-tabs-anchor" href="#gallery-tab-1" aria-selected="true">Item</a>
+            </li>
+            <li role="tab" class="ui-tabs-tab">
+              <a class="ui-tabs-anchor" href="#gallery-tab-2" aria-selected="false">Tags</a>
+            </li>
+            <li role="tab" class="ui-tabs-tab">
+              <a class="ui-tabs-anchor" href="#gallery-tab-3" aria-selected="false"
+                >Preprocessing</a
+              >
+            </li>
+          </ul>
+
+          <div class="ui-tabs-panel" role="tabpanel" id="gallery-tab-1" aria-hidden="false">
+            <div class="form-grid" style="--label-width: 110px">
+              <label for="g-tab-name" class="form-label-asterisk">Name</label>
+              <div class="form-field">
+                <input type="text" id="g-tab-name" value="Get status" style="width: 453px" />
+              </div>
+              <label for="g-tab-key">Key</label>
+              <div class="form-field">
+                <input type="text" id="g-tab-key" value="acronis.status" style="width: 453px" />
+              </div>
+            </div>
+          </div>
+
+          <div class="ui-tabs-panel" role="tabpanel" id="gallery-tab-2" aria-hidden="true">
+            <div class="form-grid" style="--label-width: 110px">
+              <label id="g-tab-tags-label">Show tags</label>
+              <div class="form-field">
+                <ul class="radio-list-control" aria-labelledby="g-tab-tags-label">
+                  <li>
+                    <input
+                      type="radio"
+                      id="g-tab-tags-0"
+                      name="g_tab_tags"
+                      value="0"
+                      checked="checked"
+                    /><label for="g-tab-tags-0">Item tags</label>
+                  </li>
+                  <li>
+                    <input type="radio" id="g-tab-tags-1" name="g_tab_tags" value="1" /><label
+                      for="g-tab-tags-1"
+                      >Inherited and item tags</label
+                    >
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="ui-tabs-panel" role="tabpanel" id="gallery-tab-3" aria-hidden="true">
+            <div class="form-grid" style="--label-width: 110px">
+              <label for="g-tab-delay">Delay</label>
+              <div class="form-field">
+                <input type="text" id="g-tab-delay" value="1m" style="width: 150px" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Таблица с серой шапкой, значком перетаскивания и кнопкой Remove
+           в строке; ссылка Add под строками. -->
+      <section class="gallery-section" id="table">
+        <h2>Таблица с серой шапкой</h2>
+        <div class="form-grid" style="--label-width: 110px">
+          <label>Tags</label>
+          <div class="form-field">
+            <div class="table-forms-separator">
+              <table class="tags-table">
+                <colgroup>
+                  <col style="width: 20px" />
+                  <col style="width: 250px" />
+                  <col style="width: 300px" />
+                  <col />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>Name</th>
+                    <th>Value</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="form_row">
+                    <td class="td-drag-icon"><div class="drag-icon"></div></td>
+                    <td>
+                      <input
+                        type="text"
+                        value="class"
+                        maxlength="255"
+                        placeholder="tag"
+                        style="width: 100%"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        value="software"
+                        maxlength="255"
+                        placeholder="value"
+                        style="width: 100%"
+                      />
+                    </td>
+                    <td class="nowrap top">
+                      <button type="button" class="btn-link element-table-remove">Remove</button>
+                    </td>
+                  </tr>
+                  <tr class="form_row">
+                    <td class="td-drag-icon"><div class="drag-icon"></div></td>
+                    <td>
+                      <input
+                        type="text"
+                        value="component"
+                        maxlength="255"
+                        placeholder="tag"
+                        style="width: 100%"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        value="memory"
+                        maxlength="255"
+                        placeholder="value"
+                        style="width: 100%"
+                      />
+                    </td>
+                    <td class="nowrap top">
+                      <button type="button" class="btn-link element-table-remove">Remove</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td colspan="4">
+                      <button type="button" class="btn-link element-table-add">Add</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Кнопки и ссылки. -->
+      <section class="gallery-section" id="buttons">
+        <h2>Кнопки и ссылки</h2>
+        <div class="gallery-row-buttons">
+          <button type="button" class="btn">Update</button>
+          <button type="button" class="btn" disabled>Update</button>
+          <button type="button" class="btn-grey">Select</button>
+          <button type="button" class="btn-grey" disabled>Select</button>
+          <button type="button" class="btn-link element-table-add">Add</button>
+          <button type="button" class="btn-link element-table-remove" disabled>Remove</button>
+        </div>
+      </section>
+
+      <!-- Значки: перетаскивания, удаления, справки, правки, предупреждения. -->
+      <section class="gallery-section" id="icons">
+        <h2>Значки</h2>
+        <div class="gallery-row-icons">
+          <span class="drag-icon" title="Перетащить"></span>
+          <button type="button" class="btn-icon icon-help" aria-label="Справка"></button>
+          <button type="button" class="btn-icon icon-help-filled" aria-label="Справка"></button>
+          <button type="button" class="btn-icon icon-warning" aria-label="Предупреждение"></button>
+          <button type="button" class="btn-icon icon-pencil" aria-label="Изменить"></button>
+          <button type="button" class="btn-icon icon-remove" aria-label="Удалить"></button>
+          <button type="button" class="btn-icon icon-remove" disabled aria-label="Удалить"></button>
+        </div>
+      </section>
+
+      <!-- Узкая панель: подписи уходят над полями (< 600 px). -->
+      <section class="gallery-section" id="narrow">
+        <h2>Узкая панель (&lt; 600 px)</h2>
+        <div class="gallery-narrow">
+          <div class="zbx-form">
+            <div class="form-grid" style="--label-width: 110px">
+              <label for="g-narrow-name" class="form-label-asterisk">Name</label>
+              <div class="form-field">
+                <input type="text" id="g-narrow-name" value="Get status" style="width: 100%" />
+              </div>
+              <label for="g-narrow-delay">Delay</label>
+              <div class="form-field">
+                <input type="text" id="g-narrow-delay" value="30s" style="width: 100%" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="gallery-note">
+          Контейнер 500 px: подписи над полями (container query zbx-form).
+        </div>
+      </section>
+    </main>
+
+    <script>
+      // Три кнопки тем: data-theme на <html> (шимы в themes.css).
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.documentElement.dataset.theme = btn.dataset.themeBtn;
+          document.querySelectorAll('[data-theme-btn]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+        });
+      });
+
+      // Вкладки: клик по anchor – активная вкладка и её панель.
+      document.addEventListener('click', (event) => {
+        const anchor = event.target.closest('.ui-tabs-nav .ui-tabs-anchor');
+        if (!anchor) return;
+        event.preventDefault();
+        const container = anchor.closest('.table-forms-container');
+        container.querySelectorAll('.ui-tabs-nav li').forEach((li) => {
+          const active = li.contains(anchor);
+          li.classList.toggle('ui-tabs-active', active);
+          const a = li.querySelector('.ui-tabs-anchor');
+          if (a) a.setAttribute('aria-selected', String(active));
+        });
+        const target = anchor.getAttribute('href').slice(1);
+        container.querySelectorAll('.ui-tabs-panel').forEach((panel) => {
+          panel.setAttribute('aria-hidden', String(panel.id !== target));
+        });
+      });
+    </script>
+  </body>
+</html>

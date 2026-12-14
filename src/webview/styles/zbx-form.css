@@ -1,0 +1,662 @@
+/**
+ * D1a: примитивы формы Zabbix для webview.
+ *
+ * Структура и размеры – повторение UI Zabbix 8.2 (SCSS-источники в
+ * .zabbix/sass/stylesheets/sass/: _form-grid.scss, _overlay-dialogue.scss,
+ * _radio-list-control.scss, _checkbox-radio.scss, _tabs.scss, _table-forms.scss,
+ * _buttons.scss, _icons.scss; коммит – zabbix.lock). Имена классов те же, что
+ * в эталоне docs/ui-reference/, поэтому структурный тест сверяет их напрямую.
+ *
+ * Цвета – только из переменных темы VS Code (--vscode-*), палитры Zabbix не
+ * используются. Значки – инлайновые SVG (data URI) через mask: шрифт значков
+ * Zabbix – внешний ресурс, он запрещён.
+ *
+ * Шрифт и размеры контролов – как в Zabbix: высота контрола 24px, отступы
+ * сетки 10px, радиусы 4px/2px.
+ */
+
+.zbx-form {
+  --zbx-control-height: 24px;
+  --zbx-radius: 4px;
+  --zbx-radius-small: 2px;
+
+  container: zbx-form / inline-size;
+
+  box-sizing: border-box;
+  font-family: var(--vscode-font-family);
+  font-size: 13px;
+  line-height: normal;
+  color: var(--vscode-foreground);
+  text-align: left;
+}
+
+.zbx-form *,
+.zbx-form *::before,
+.zbx-form *::after {
+  box-sizing: border-box;
+}
+
+/* --- Сетка «подпись – поле» (_form-grid.scss + диалоговый вариант
+   _overlay-dialogue.scss: колонка подписей minmax(--label-width, 100px)). --- */
+
+.zbx-form .form-grid {
+  display: grid;
+  row-gap: 10px;
+  column-gap: 10px;
+  grid-template-columns: minmax(var(--label-width, 100px), max-content) 1fr;
+  align-items: start;
+}
+
+.zbx-form .form-grid > label {
+  box-sizing: border-box;
+  align-self: start;
+  line-height: var(--zbx-control-height);
+  text-align: right;
+  word-wrap: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vscode-foreground);
+}
+
+.zbx-form .form-grid > .form-field,
+.zbx-form .form-grid > .field-fluid {
+  grid-column: 2 / -1;
+  text-align: left;
+  line-height: var(--zbx-control-height);
+  min-width: 0;
+}
+
+/* Красная звёздочка обязательных (label.form-label-asterisk::before). */
+.zbx-form label.form-label-asterisk::before {
+  color: var(--vscode-errorForeground);
+  display: inline-block;
+  content: '*';
+  margin-right: 0.3em;
+}
+
+/* Значок справки/предупреждения внутри подписи (btn-icon в label). */
+.zbx-form .form-grid > label .btn-icon {
+  margin-left: 5px;
+}
+
+/* --- Поля ввода: input/textarea/select как в Zabbix (высота 24px,
+   border 1px, радиус 4px). --- */
+
+.zbx-form input[type='text'],
+.zbx-form input[type='number'],
+.zbx-form textarea,
+.zbx-form select {
+  margin: 0;
+  background-color: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border);
+  border-radius: var(--zbx-radius);
+  color: var(--vscode-input-foreground);
+  outline: 0;
+  font-family: inherit;
+  font-size: 1em;
+}
+
+.zbx-form input[type='text'],
+.zbx-form input[type='number'] {
+  padding: 0 5px;
+  height: var(--zbx-control-height);
+  min-height: var(--zbx-control-height);
+}
+
+.zbx-form textarea {
+  padding: 4px 5px;
+  line-height: normal;
+  resize: vertical;
+}
+
+.zbx-form select {
+  height: var(--zbx-control-height);
+  padding: 0 4px;
+}
+
+.zbx-form input::placeholder,
+.zbx-form textarea::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+.zbx-form input[type='text']:focus,
+.zbx-form input[type='number']:focus,
+.zbx-form textarea:focus,
+.zbx-form select:focus {
+  border-color: var(--vscode-focusBorder);
+}
+
+.zbx-form input[readonly],
+.zbx-form textarea[readonly],
+.zbx-form select[disabled],
+.zbx-form input[disabled],
+.zbx-form textarea[disabled] {
+  color: var(--vscode-disabledForeground);
+  cursor: default;
+}
+
+/* Подсказка под полем (.form-fields-hint: 11px, серый). */
+.zbx-form .form-fields-hint {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* --- Группа радиокнопок из соединённых кнопок (.radio-list-control). --- */
+
+.zbx-form .radio-list-control {
+  display: inline-block;
+  height: var(--zbx-control-height);
+  line-height: 0;
+  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zbx-form .radio-list-control li {
+  position: relative;
+  display: inline-block;
+  padding: 0;
+}
+
+.zbx-form .radio-list-control li:not(:last-child) {
+  margin-right: -1px;
+}
+
+.zbx-form .radio-list-control li:first-child label {
+  border-top-left-radius: calc(var(--zbx-radius) - 1px);
+  border-bottom-left-radius: calc(var(--zbx-radius) - 1px);
+}
+
+.zbx-form .radio-list-control li:last-child label {
+  border-top-right-radius: calc(var(--zbx-radius) - 1px);
+  border-bottom-right-radius: calc(var(--zbx-radius) - 1px);
+}
+
+.zbx-form .radio-list-control label {
+  display: inline-block;
+  border: 1px solid var(--vscode-input-border);
+  line-height: 14px;
+  padding: 4px 11px;
+  cursor: pointer;
+  background-color: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+}
+
+.zbx-form .radio-list-control label:hover {
+  background-color: var(--vscode-list-hoverBackground);
+}
+
+.zbx-form .radio-list-control input[type='radio'] {
+  position: absolute !important;
+  top: auto !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0;
+}
+
+.zbx-form .radio-list-control input[type='radio']:checked + label {
+  color: var(--vscode-list-activeSelectionForeground);
+  border-color: var(--vscode-list-activeSelectionBackground);
+  background-color: var(--vscode-list-activeSelectionBackground);
+  position: relative;
+  z-index: 1;
+}
+
+.zbx-form .radio-list-control input[type='radio']:focus + label {
+  box-shadow: 0 0 0 2px var(--vscode-focusBorder);
+}
+
+.zbx-form .radio-list-control input[type='radio'][disabled] + label,
+.zbx-form .radio-list-control input[type='radio'][readonly] + label {
+  cursor: default;
+  color: var(--vscode-disabledForeground);
+}
+
+/* --- Чекбокс (.checkbox-radio: скрытый input + label > span). --- */
+
+.zbx-form .checkbox-radio {
+  position: absolute;
+  top: auto;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  opacity: 0;
+  margin: 0;
+}
+
+.zbx-form .checkbox-radio + label {
+  cursor: pointer;
+  display: inline-block;
+  line-height: var(--zbx-control-height);
+}
+
+.zbx-form .checkbox-radio + label span {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: text-bottom;
+  background-color: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border);
+  border-radius: var(--zbx-radius-small);
+}
+
+.zbx-form .checkbox-radio[type='checkbox']:checked + label span::after {
+  content: '';
+  position: absolute;
+  display: block;
+  width: 7px;
+  height: 4px;
+  top: 6px;
+  left: 7px;
+  border-left: 2px solid var(--vscode-textLink-foreground);
+  border-bottom: 2px solid var(--vscode-textLink-foreground);
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.zbx-form .checkbox-radio[type='radio'] + label span {
+  border-radius: 50%;
+}
+
+.zbx-form .checkbox-radio[type='radio']:checked + label span::after {
+  content: '';
+  position: absolute;
+  display: block;
+  width: 8px;
+  height: 8px;
+  top: 3px;
+  left: 3px;
+  background-color: var(--vscode-textLink-foreground);
+  border-radius: 50%;
+}
+
+.zbx-form .checkbox-radio:focus + label span {
+  border-color: var(--vscode-focusBorder);
+}
+
+.zbx-form .checkbox-radio[disabled] + label,
+.zbx-form .checkbox-radio[readonly] + label {
+  cursor: default;
+}
+
+.zbx-form .checkbox-radio[disabled] + label span,
+.zbx-form .checkbox-radio[readonly] + label span {
+  background-color: var(--vscode-input-background);
+  border-color: var(--vscode-disabledForeground);
+}
+
+.zbx-form .checkbox-radio[disabled]:checked + label span::after,
+.zbx-form .checkbox-radio[readonly]:checked + label span::after {
+  border-left-color: var(--vscode-disabledForeground);
+  border-bottom-color: var(--vscode-disabledForeground);
+}
+
+/* --- Вкладки (.ui-tabs-nav: высота 30px, нижняя рамка, активная –
+   подчёркнута 3px). --- */
+
+.zbx-form .table-forms-container {
+  margin: 0 0 10px;
+  background-color: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--zbx-radius);
+  padding: 10px;
+  text-align: left;
+}
+
+.zbx-form .table-forms-container > .ui-tabs-nav {
+  margin: -10px -10px 10px;
+}
+
+.zbx-form .ui-tabs-nav {
+  height: 30px;
+  line-height: 30px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zbx-form .ui-tabs-nav li {
+  display: inline-block;
+  outline: none;
+}
+
+.zbx-form .ui-tabs-nav .ui-tabs-anchor {
+  border: none;
+  padding: 8px 10px;
+  color: var(--vscode-descriptionForeground);
+  text-decoration: none;
+  display: inline-block;
+  cursor: pointer;
+}
+
+.zbx-form .ui-tabs-nav .ui-tabs-anchor:hover,
+.zbx-form .ui-tabs-nav .ui-tabs-anchor:focus,
+.zbx-form .ui-tabs-nav .ui-tabs-anchor:active {
+  background-color: var(--vscode-list-hoverBackground);
+}
+
+.zbx-form .ui-tabs-nav .ui-tabs-active .ui-tabs-anchor {
+  padding-bottom: 6px;
+  background-color: transparent;
+  border-bottom: 3px solid var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+  cursor: default;
+}
+
+.zbx-form .ui-tabs-panel[aria-hidden='true'] {
+  display: none;
+}
+
+/* --- Таблицы формы (.table-forms: серая шапка th, отступы ячеек как в
+   _form-grid.scss; .table-forms-separator – рамка вокруг таблицы). --- */
+
+.zbx-form .table-forms {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--vscode-foreground);
+}
+
+.zbx-form .table-forms th {
+  color: var(--vscode-descriptionForeground);
+  padding: 0 5px 0 0;
+  text-align: left;
+  font-weight: normal;
+  vertical-align: top;
+}
+
+.zbx-form .table-forms th:last-child {
+  padding: 0;
+}
+
+/* Любая таблица внутри .form-grid (как th/td в _form-grid.scss). */
+.zbx-form .form-grid th {
+  color: var(--vscode-descriptionForeground);
+  padding: 0 5px 0 0;
+  text-align: left;
+  font-weight: normal;
+  vertical-align: top;
+}
+
+.zbx-form .form-grid th:last-child {
+  padding: 0;
+}
+
+.zbx-form .form-grid td {
+  padding: 0 5px 5px 0;
+}
+
+.zbx-form .form-grid .table-forms td,
+.zbx-form .form-grid .table-forms-separator td {
+  padding: 5px 5px 0 0;
+  line-height: var(--zbx-control-height);
+}
+
+.zbx-form .form-grid .table-forms td:last-child,
+.zbx-form .form-grid .table-forms-separator td:last-child {
+  padding-right: 0;
+}
+
+.zbx-form .table-forms-separator {
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--zbx-radius);
+  box-sizing: border-box;
+  display: inline-block;
+  padding: 5px;
+  position: relative;
+  max-width: 100%;
+}
+
+.zbx-form .form-grid .table-forms-separator {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: start;
+}
+
+.zbx-form .table-forms .td-drag-icon {
+  width: 16px;
+}
+
+.zbx-form .nowrap {
+  white-space: nowrap;
+}
+
+.zbx-form .top {
+  vertical-align: top;
+}
+
+/* --- Значок перетаскивания (.drag-icon: cursor grab, серый). --- */
+
+.zbx-form .drag-icon {
+  --zbx-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='2.05%200.45%201.9%205.1'%3E%3Cpath%20d='M3.2666666%205.4v-.5333334H3.8V5.4Zm0-1.6000001H3.8v.5333334h-.5333334Zm0-1.0666666H3.8v.5333334h-.5333334Zm0-1.0666667H3.8v.5333333h-.5333334Zm0-1.06666662H3.8v.53333332h-.5333334ZM2.2%204.8666666h.5333334V5.4H2.2Zm0-1.0666667h.5333334v.5333334H2.2Zm0-1.0666666h.5333334v.5333334H2.2Zm0-1.0666667h.5333334v.5333333H2.2Zm0-1.06666663h.5333334v.53333333H2.2Z'/%3E%3C/svg%3E");
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
+  width: 12px;
+  height: 1.4em;
+  cursor: grab;
+  color: var(--vscode-descriptionForeground);
+}
+
+.zbx-form .drag-icon::before {
+  content: '';
+  display: block;
+  width: 6px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: var(--zbx-icon) center / contain no-repeat;
+  mask: var(--zbx-icon) center / contain no-repeat;
+}
+
+/* --- Кнопки (.btn – основная, .btn-grey – вторичная, .btn-link – ссылка,
+   .btn-icon – значок; размеры и состояния как в _buttons.scss). --- */
+
+.zbx-form button {
+  margin: 0;
+  font-family: inherit;
+}
+
+.zbx-form .btn,
+.zbx-form .btn-grey,
+.zbx-form .btn-link,
+.zbx-form .btn-icon {
+  position: relative;
+  min-width: 24px;
+  height: var(--zbx-control-height);
+  padding: 0 11px;
+  font-family: inherit;
+  font-size: 1em;
+  line-height: 22px;
+  text-align: center;
+  cursor: pointer;
+  border: 1px solid;
+  border-radius: var(--zbx-radius);
+}
+
+.zbx-form .btn:focus,
+.zbx-form .btn-grey:focus,
+.zbx-form .btn-link:focus,
+.zbx-form .btn-icon:focus {
+  box-shadow: 0 0 0 2px var(--vscode-focusBorder);
+  outline: none;
+}
+
+.zbx-form .btn {
+  color: var(--vscode-button-foreground);
+  background-color: var(--vscode-button-background);
+  border-color: var(--vscode-button-border);
+}
+
+.zbx-form .btn:hover {
+  background-color: var(--vscode-button-hoverBackground);
+}
+
+.zbx-form .btn-grey {
+  color: var(--vscode-button-secondaryForeground);
+  background-color: var(--vscode-button-secondaryBackground);
+  border-color: var(--vscode-button-secondaryBorder);
+}
+
+.zbx-form .btn-grey:hover {
+  background-color: var(--vscode-button-secondaryHoverBackground);
+}
+
+.zbx-form .btn-link {
+  color: var(--vscode-textLink-foreground);
+  background: transparent;
+  border-color: var(--vscode-textLink-foreground);
+  box-sizing: content-box;
+  padding: 0;
+  min-width: 1ch;
+  height: 14px;
+  line-height: 14px;
+  vertical-align: baseline;
+  border-width: 0 0 1px;
+  border-style: dotted;
+  border-radius: 0;
+}
+
+.zbx-form .btn-link:hover,
+.zbx-form .btn-link:focus,
+.zbx-form .btn-link:active {
+  border-style: solid;
+  box-shadow: none;
+}
+
+.zbx-form .btn-link:active,
+.zbx-form .btn-link:focus {
+  margin-bottom: -1px;
+  border-bottom-width: 2px;
+}
+
+.zbx-form .btn-link[disabled] {
+  color: var(--vscode-disabledForeground);
+  border-color: var(--vscode-disabledForeground);
+  background-color: transparent;
+  border-style: dotted;
+  pointer-events: none;
+}
+
+/* Кнопки-значки Add/Remove в строках таблиц (.element-table-add/.element-table-remove). */
+.zbx-form .form-grid .btn-link:not(:first-child) {
+  margin-left: 5px;
+}
+
+/* --- Значки: SVG-глиф через mask, цвет – currentColor (.btn-icon).
+   Глифы – из .zabbix/sass/icons/svg/ (те же пути, что в шрифте Zabbix). --- */
+
+.zbx-form .btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--vscode-icon-foreground);
+  background: transparent;
+  border: none;
+  border-radius: var(--zbx-radius-small);
+  vertical-align: text-bottom;
+}
+
+.zbx-form .btn-icon:hover {
+  color: var(--vscode-foreground);
+}
+
+.zbx-form .btn-icon[disabled] {
+  color: var(--vscode-disabledForeground);
+  pointer-events: none;
+}
+
+.zbx-form .btn-icon::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: var(--zbx-icon, none) center / contain no-repeat;
+  mask: var(--zbx-icon, none) center / contain no-repeat;
+}
+
+.zbx-form .btn-icon.btn-small {
+  min-width: 16px;
+  height: 16px;
+}
+
+.zbx-form .btn-icon.btn-small::before {
+  width: 12px;
+  height: 12px;
+}
+
+/* Глифы значков (data URI, viewBox из .zabbix/sass/icons/svg/). */
+.zbx-form .icon-drag {
+  --zbx-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='2.05%200.45%201.9%205.1'%3E%3Cpath%20d='M3.2666666%205.4v-.5333334H3.8V5.4Zm0-1.6000001H3.8v.5333334h-.5333334Zm0-1.0666666H3.8v.5333334h-.5333334Zm0-1.0666667H3.8v.5333333h-.5333334Zm0-1.06666662H3.8v.53333332h-.5333334ZM2.2%204.8666666h.5333334V5.4H2.2Zm0-1.0666667h.5333334v.5333334H2.2Zm0-1.0666666h.5333334v.5333334H2.2Zm0-1.0666667h.5333334v.5333333H2.2Zm0-1.06666663h.5333334v.53333333H2.2Z'/%3E%3C/svg%3E");
+}
+
+.zbx-form .icon-help {
+  --zbx-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%206%206'%3E%3Cpath%20d='M3.1556128%204.0250858c-.0236014-.0524038-.0480041-.1168093-.072006-.1924161-.0236014-.0752068-.0360038-.1600133-.0360038-.2532211%200-.1104092.028402-.2112176.084808-.3024252.056804-.091208.1280104-.178815.2140175-.263622.0856072-.084407.1784151-.1692142.2776232-.2536212.0988083-.0844071.191216-.1812151.2772232-.2908243.0860065-.1096094.1576131-.2300192.2140179-.3600301.0560052-.1300114.0848076-.2784232.0848076-.444837%200-.1760147-.0340035-.3296275-.1012091-.4620386-.0680056-.1324109-.1604134-.2424202-.277623-.3316275-.1172099-.0896076-.2548214-.1564131-.4116343-.202417C3.2524207.623202%203.0868069.6%202.9099922.6c-.382832%200-.7532628.1044083-1.1100927.311626v.7524628c.2940247-.2888241.6028503-.4332362.9276775-.4332362.1004077%200%20.1944163.012005.2824236.035603.088007.024802.1664139.060405.2348195.1092087.068805.049205.1228102.1104093.1620135.1820152.039203.073207.058405.1580132.058405.2556214%200%20.1084089-.026403.2076172-.080007.299625-.053605.091208-.1200104.1776149-.1988171.2600217-.080007.082407-.1652137.167214-.2580216.2532212-.092408.087207-.1788148.1768147-.2580214.2700224-.079207.092807-.1460123.1932162-.1988166.3012252-.053604.1072085-.080007.2268189-.080007.3588299%200%20.085607.0072.1708143.022802.2572215.015201.087207.032803.1580131.052405.2120177h.6888575Zm.00999%201.2485042c.091608-.082407.1368122-.1844154.1368122-.3060257%200-.1236099-.045204-.2252187-.1368122-.3056253-.0936091-.087608-.2028169-.1300115-.3264273-.1300115-.12641%200-.2364196.042404-.3300275.1300115-.091608.080007-.136812.1820151-.136812.3056253%200%20.1216097.045204.2236187.1368121.3060257.096008.084407.2056172.12641.3300275.12641.1212105%200%20.2304192-.042003.3264272-.12641Z'/%3E%3C/svg%3E");
+}
+
+.zbx-form .icon-remove {
+  --zbx-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%206%206'%3E%3Cpath%20d='m4.79%205.39%200.598-0.598-4.18-4.18-0.598%200.598zm-3.59%200%204.18-4.18-0.598-0.598-4.18%204.18z'/%3E%3C/svg%3E");
+}
+
+.zbx-form .icon-pencil {
+  --zbx-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%206%206'%3E%3Cpath%20d='M4.9070384.6003926c-.082145.00392-.1628982.037185-.2256225.099909l-.3308249.3314866.5571091.5544625.3864035-.3864034c.1036625-.1036626.1036625-.2701703%200-.3738322l-.12836-.1257134C5.0948359.6292141%205.0001362.5959496%204.9070384.6003926Zm-.7582506.6325372L2.1883196%203.1933981l.5571091.555124%201.9611298-1.9611298ZM1.9785766%203.4038026l-.2898025.784055c-.014228.063011.043177.119786.1065256.1045407l.7132584-.3658924ZM.62814949%204.7224706V5.4H5.3708549v-.6775294Z'/%3E%3C/svg%3E");
+}
+
+.zbx-form .icon-i {
+  --zbx-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%206%206'%3E%3Cpath%20d='M3.2391459%201.372457c.062058.076457.1645713.1141715.3075426.1141715.1522286%200%20.2708572-.053829.3552002-.1611429.084-.1069714.1265138-.2266285.1265138-.35897136%200-.1083428-.035314-.19611425-.1056004-.26434283-.069943-.0678857-.1662857-.10217137-.2879999-.10217137-.1429714%200-.2605714.0473143-.3521142.14262856-.091543.0953143-.1371428.20982853-.1371428.3438857.0003427.1152.031543.2105142.093601.2859427zM2.0909174%203.0586283c.3192-.2077714.5225143-.3116572.612-.3116572.053486%200%20.080915.030171.080915.090858%200%20.1230851-.098399.5327999-.2955427%201.2277712-.088457.311314-.147086.5310854-.1738288.6575996-.027086.1258285-.040457.2396572-.040457.3394285%200%20.099428.021942.180343.0672.2434286.044228.063085.1124567.093943.2036571.093943.072343%200%20.1580571-.017486.2550857-.051428.097028-.03463.2595428-.1217155.4872-.2612586.2273138-.1395428.4227424-.263657.5873137-.371657l.014057-.042514-.077486-.1292572-.042172-.00377c-.305485.2009128-.4926849.3023985-.5633136.3023985-.025715%200-.049028-.011663-.068572-.034629-.019886-.022971-.029485-.049715-.029485-.079886%200-.1100568.101486-.5139428.3061714-1.2106284.116571-.4056.1937143-.6795428.2303999-.8249142.036343-.1453715.054515-.2650285.054515-.3606857%200-.071657-.021257-.1302857-.063429-.1772571-.042172-.046972-.092914-.069257-.1511999-.069257-.1292573%200-.3089143.061371-.5403428.1841142-.231086.1241142-.5530288.333943-.965486.6305144l-.00652.042172.069943.1134856z'/%3E%3C/svg%3E");
+}
+
+/* Круглые значки-бейджи (zi-help-filled-small, zi-i-warning): глиф на
+   цветном фоне. */
+.zbx-form .btn-icon.icon-help-filled,
+.zbx-form .btn-icon.icon-warning {
+  border-radius: 50%;
+}
+
+.zbx-form .btn-icon.icon-help-filled {
+  color: var(--vscode-badge-foreground);
+  background-color: var(--vscode-badge-background);
+}
+
+.zbx-form .btn-icon.icon-help-filled:hover {
+  color: var(--vscode-badge-foreground);
+}
+
+.zbx-form .btn-icon.icon-warning {
+  color: var(--vscode-activityWarningBadge-foreground);
+  background-color: var(--vscode-activityWarningBadge-background);
+}
+
+.zbx-form .btn-icon.icon-warning:hover {
+  color: var(--vscode-activityWarningBadge-foreground);
+}
+
+/* --- Узкая панель (< 600px): подписи уходят над полями. --- */
+
+@container zbx-form (max-width: 600px) {
+  .zbx-form .form-grid {
+    grid-template-columns: 1fr;
+    row-gap: 2px;
+  }
+
+  .zbx-form .form-grid > label {
+    text-align: left;
+    line-height: normal;
+    margin-top: 8px;
+  }
+
+  .zbx-form .form-grid > .form-field,
+  .zbx-form .form-grid > .field-fluid {
+    grid-column: 1;
+  }
+}

@@ -1,0 +1,129 @@
+/**
+ * D1a: shim of VS Code theme variables (--vscode-*) for previewing the form
+ * in a browser (gallery, npm run shots). Inside the VS Code webview this file
+ * is not loaded: the host itself passes the real values of the active theme.
+ *
+ * Sources of values: extensions/theme-defaults/themes of the microsoft/vscode
+ * repository (2026-light, 2026-dark, hc_black). The hc-dark theme is an
+ * approximation: overrides of hc_black on top of 2026-dark, with surfaces
+ * flattened to black and borders to a contrasting accent color.
+ */
+
+html[data-theme] {
+  /* Не цвет: шрифт вебвью – настройка workbench, в шиме одна на все темы. */
+  --vscode-font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+  --vscode-foreground: #202020;
+  --vscode-descriptionForeground: #606060;
+  --vscode-errorForeground: #ad0707;
+  --vscode-focusBorder: #0069cc;
+  --vscode-disabledForeground: #bbbbbb;
+  --vscode-icon-foreground: #606060;
+  --vscode-widget-border: #e2e2e5;
+  --vscode-panel-border: #f0f1f2;
+  --vscode-editor-background: #ffffff;
+  --vscode-editor-foreground: #202020;
+  --vscode-panel-background: #fafafd;
+  --vscode-editorWidget-background: #fafafd;
+  --vscode-editorWidget-border: #e4e5e6;
+  --vscode-input-background: #ffffff;
+  --vscode-input-foreground: #202020;
+  --vscode-input-border: #d8d8d866;
+  --vscode-input-placeholderForeground: #999999;
+  --vscode-button-background: #0069cc;
+  --vscode-button-foreground: #ffffff;
+  --vscode-button-border: #0069cc;
+  --vscode-button-hoverBackground: #0063c1;
+  --vscode-button-secondaryBackground: #eaeaea;
+  --vscode-button-secondaryForeground: #202020;
+  --vscode-button-secondaryBorder: #eaeaea;
+  --vscode-button-secondaryHoverBackground: #f2f3f4;
+  --vscode-textLink-foreground: #0069cc;
+  --vscode-textLink-activeForeground: #0069cc;
+  --vscode-list-activeSelectionBackground: #00000025;
+  --vscode-list-activeSelectionForeground: #202020;
+  --vscode-list-hoverBackground: #00000014;
+  --vscode-badge-background: #0069cc;
+  --vscode-badge-foreground: #ffffff;
+  --vscode-activityWarningBadge-background: #f2c94c;
+  --vscode-activityWarningBadge-foreground: #202020;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --vscode-foreground: #bfbfbf;
+  --vscode-descriptionForeground: #8c8c8c;
+  --vscode-errorForeground: #f48771;
+  --vscode-focusBorder: #3994bcb3;
+  --vscode-disabledForeground: #555555;
+  --vscode-icon-foreground: #8c8c8c;
+  --vscode-widget-border: #2a2b2c;
+  --vscode-panel-border: #2a2b2c;
+  --vscode-editor-background: #121314;
+  --vscode-editor-foreground: #bbbebf;
+  --vscode-panel-background: #191a1b;
+  --vscode-editorWidget-background: #202122;
+  --vscode-editorWidget-border: #2a2b2c;
+  --vscode-input-background: #191a1b;
+  --vscode-input-foreground: #bfbfbf;
+  --vscode-input-border: #333536;
+  --vscode-input-placeholderForeground: #555555;
+  --vscode-button-background: #297aa0;
+  --vscode-button-foreground: #ffffff;
+  --vscode-button-border: #297aa0;
+  --vscode-button-hoverBackground: #2b7da3;
+  --vscode-button-secondaryBorder: #333536;
+  --vscode-button-secondaryHoverBackground: #ffffff10;
+  --vscode-textLink-foreground: #48a0c7;
+  --vscode-textLink-activeForeground: #53a5ca;
+  --vscode-list-activeSelectionBackground: #ffffff22;
+  --vscode-list-activeSelectionForeground: #ededed;
+  --vscode-list-hoverBackground: #ffffff14;
+  --vscode-badge-background: #307e9f;
+  --vscode-badge-foreground: #ffffff;
+  --vscode-activityWarningBadge-background: #cca700;
+  --vscode-activityWarningBadge-foreground: #202020;
+}
+
+html[data-theme='hc-dark'] {
+  color-scheme: dark;
+  --vscode-foreground: #ffffff;
+  --vscode-descriptionForeground: #ffffff;
+  --vscode-errorForeground: #f48771;
+  --vscode-focusBorder: #6fc3df;
+  --vscode-disabledForeground: #a6a6a6;
+  --vscode-icon-foreground: #ffffff;
+  --vscode-widget-border: #6fc3df;
+  --vscode-panel-border: #6fc3df;
+  --vscode-editor-background: #000000;
+  --vscode-editor-foreground: #ffffff;
+  --vscode-panel-background: #000000;
+  --vscode-editorWidget-background: #000000;
+  --vscode-editorWidget-border: #6fc3df;
+  --vscode-input-background: #000000;
+  --vscode-input-foreground: #ffffff;
+  --vscode-input-border: #6fc3df;
+  --vscode-input-placeholderForeground: #a6a6a6;
+  --vscode-button-background: #297aa0;
+  --vscode-button-foreground: #ffffff;
+  --vscode-button-border: #297aa0;
+  --vscode-button-hoverBackground: #2b7da3;
+  --vscode-button-secondaryBackground: #000000;
+  --vscode-button-secondaryForeground: #ffffff;
+  --vscode-button-secondaryBorder: #6fc3df;
+  --vscode-button-secondaryHoverBackground: #1e1e1e;
+  --vscode-textLink-foreground: #48a0c7;
+  --vscode-textLink-activeForeground: #53a5ca;
+  --vscode-list-activeSelectionBackground: #ffffff22;
+  --vscode-list-activeSelectionForeground: #ffffff;
+  --vscode-list-hoverBackground: #ffffff14;
+  --vscode-badge-background: #307e9f;
+  --vscode-badge-foreground: #ffffff;
+  --vscode-activityWarningBadge-background: #cca700;
+  --vscode-activityWarningBadge-foreground: #202020;
+  --vscode-selection-background: #008000;
+}

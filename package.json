@@ -60,7 +60,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "reference": "node dist/reference-capture.js",
-    "reference:build": "npx esbuild scripts/reference/capture.ts --bundle --platform=node --format=cjs --outfile=dist/reference-capture.js --external:playwright"
+    "reference:build": "npx esbuild scripts/reference/capture.ts --bundle --platform=node --format=cjs --outfile=dist/reference-capture.js --external:playwright",
+    "shots": "npm run shots:build && node dist/shots.js",
+    "shots:build": "npx esbuild scripts/shots.ts --bundle --platform=node --format=cjs --outfile=dist/shots.js --external:playwright"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.6",
@@ -69,6 +71,7 @@
     "@vscode/test-electron": "^2.3.9",
     "esbuild": "^0.24.0",
     "mocha": "^10.7.3",
+    "playwright": "^1.66.0",
     "prettier": "^3.3.3",
     "typescript": "^5.6.3",
     "vitest": "^2.1.8"

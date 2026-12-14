@@ -176,3 +176,51 @@ as &$value` в PHP). Повторного парсинга скаляров по
   переформатировать, не исказив эталон; та же категория, что `schemas/` и
   `test/fixtures/`. `.vscode/settings.json` и `docs/compose.yaml` отформатированы
   Prettier (отступы/кавычки), содержимое не изменено.
+
+## D1a (2026-12-14)
+
+- **Модель не умеет смотреть изображения** – карточка D1 это предусматривает
+  («сообщить об этом и опираться на структурный тест»). Сверка галереи –
+  структурная: `test/forms/structure.spec.ts` (54 теста: цвета только
+  `--vscode-*`, шим покрывает все переменные, все примитивы галереи,
+  классы совпадают с эталоном `docs/ui-reference/`, ширины =
+  `ZBX_TEXTAREA_*_WIDTH` из `defines.inc.php`) плюс headless-проверка
+  computed-стилей (маски значков, container query, вкладки, темы).
+  PNG в `docs/shots/` – для глазами человека.
+- **Примитивы используют имена классов Zabbix как есть** (`.form-grid`,
+  `.radio-list-control`, `.ui-tabs-nav`, `.table-forms-separator`,
+  `.btn-link`, `.element-table-add/remove`, `.drag-icon`, `.checkbox-radio`,
+  `.form-label-asterisk`…): структурное сравнение с эталоном становится
+  прямым. Общая область – обёртка `.zbx-form` (локальные переменные
+  `--zbx-*`, контейнер `container: zbx-form / inline-size`).
+- **Значки – инлайновые SVG (data URI) через CSS mask:** шрифт значков
+  Zabbix – внешний ресурс (запрещён). Пути глифов взяты из
+  `.zabbix/sass/icons/svg/` (источник того же шрифта): drag-handle (viewBox
+  обрезан до полосы точек), help, remove, pencil, i (бейдж предупреждения).
+  Цвет глифа – `currentColor` → `--vscode-icon-foreground`.
+- **Шим тем для браузера (`src/webview/styles/themes.css`):** значения из
+  `extensions/theme-defaults/themes` репозитория microsoft/vscode
+  (`2026-light`, `2026-dark` – полные и канонические; `hc_black` содержит
+  только 14 переопределений). `hc-dark` – приближение: `hc_black` поверх
+  `2026-dark` с выравниванием поверхностей в чёрный и рамок в контрастный
+  акцент. Внутри VS Code webview файл не подключается – хост передаёт
+  настоящие значения активной темы.
+- **Select – нативный `<select>`**, оформленный темами, вместо webview-
+  компонента `z-select` Zabbix (button + `ul.list`): выпадающий список –
+  единственное разрешённое исключение из запрета всплывающих панелей, и
+  нативный контрол получает `color-scheme` темы. Структура эталона
+  (`z-select`) зафиксирована в `docs/ui-reference/` для D1c.
+- **Состояния:** выбранная радиокнопка/чекбокс – `--vscode-list-activeSelection*`
+  (семантика выделения VS Code); галочка – `--vscode-textLink-foreground`
+  (в Zabbix `#0275b8` = его цвет ссылок); бейджи помощи/предупреждения –
+  `--vscode-badge-*` / `--vscode-activityWarningBadge-*`.
+- **Ширины полей – шесть как в Zabbix** (`defines.inc.php`: TINY 75, SMALL
+  150, MEDIUM 270, STANDARD 453, BIG 540, full 100%), инлайном, как в
+  PHP-видах. Контракт `view.ts` сжимает их в четыре
+  (small/medium/standard/full) – маппинг уже описан в его комментарии.
+- **`playwright` объявлен в devDependencies:** до D1a он стоял в node_modules
+  «extraneous» (использовался только `capture.ts` из R0); `npm run shots`
+  должен воспроизводиться чистой установкой.
+- **Узкая панель (< 600 px): подписи над полями** через container query
+  `@container zbx-form (max-width: 600px)` (`container-type: inline-size`
+  на `.zbx-form`; Chromium ≥ 105 – поддерживается и в webview VS Code).
