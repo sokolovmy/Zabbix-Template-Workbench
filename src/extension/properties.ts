@@ -1,0 +1,364 @@
+/**
+ * Панель «Свойства» (карточка F2): WebviewView формы, синхронизированной с
+ * текстом. Изменение текста обновляет дерево и форму; курсор выделяет узел.
+ * «Применить»/«Отменить» – команды в view/title, активные при несохранённом
+ * черновике (context key). «Применить» выполняет один `WorkspaceEdit`.
+ *
+ * Черновик (контракт `src/core/form/draft.ts`) помнит ID узла, версию и
+ * исходные значения; при переключении узлов черновики сохраняются. Если те же
+ * поля изменились в тексте – диалог «Взять из документа» / «Оставить моё».
+ */
+import * as path from 'node:path';
+import * as crypto from 'node:crypto';
+import type * as vscodeNs from 'vscode';
+import type { FormValue, OptionSource, WebviewMessage } from '../../docs/contracts/view';
+import { applyEdits } from '../core/edit';
+import { buildModel } from '../core/model/model';
+import {
+  buildValues,
+  diffToOps,
+  locateObject,
+  nodeAtOffset,
+  pathSegments,
+} from '../core/form/locate';
+import {
+  clearDraft,
+  createDraft,
+  isDirty,
+  resolveConflicts,
+  setFieldValue,
+  syncDraft,
+  type Draft,
+} from '../core/form/draft';
+import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
+import { resolveOptions } from '../core/form/options';
+import { detectVersion, isZabbixExport } from './diagnostics';
+
+const CONTEXT_DRAFT = 'zabbixTemplateWorkbench.draft';
+
+interface PropertiesProvider {
+  handleTreeSelection: (nodeId: string | null) => void;
+  handleCursor: (doc: vscodeNs.TextDocument, offset: number) => void;
+  handleOpen: (doc: vscodeNs.TextDocument) => void;
+  handleChange: (doc: vscodeNs.TextDocument) => void;
+  handleClose: (doc: vscodeNs.TextDocument) => void;
+  dispose: () => void;
+}
+
+export function createPropertiesProvider(
+  vscode: typeof import('vscode'),
+  extensionPath: string,
+): PropertiesProvider & {
+  apply: () => Promise<void>;
+  revert: () => Promise<void>;
+} {
+  const schemasDir = path.join(extensionPath, 'schemas');
+
+  let activeDoc: vscodeNs.TextDocument | null = null;
+  let selectedNode: string | null = null;
+  /** Черновики по ID узлов: не теряются при переключении узлов. */
+  const drafts = new Map<string, Draft>();
+  let webview: vscodeNs.WebviewView | null = null;
+  let suppressSync = false;
+
+  function currentText(): string {
+    return activeDoc ? activeDoc.getText() : '';
+  }
+
+  function currentVersion(): string | null {
+    return activeDoc ? detectVersion(activeDoc.getText()) : null;
+  }
+
+  function layoutFor(nodeId: string): { layout: import('../../docs/contracts/view').FormLayout; values: Record<string, FormValue> } | null {
+    const located = locateObject(currentText(), nodeId);
+    if (!located) return null;
+    const kind = formKindForNodeKind(located.kind);
+    if (!kind) return null;
+    const layout = layoutForKind(kind);
+    if (!layout) return null;
+    return { layout, values: buildValues(layout, located.value) };
+  }
+
+  function ensureDraft(nodeId: string): Draft {
+    const existing = drafts.get(nodeId);
+    if (existing) return existing;
+    const { values } = layoutFor(nodeId) ?? { values: {} };
+    return createDraft(nodeId, currentVersion(), values);
+  }
+
+  function pushState(): void {
+    if (!webview || selectedNode === null) return;
+    const located = locateObject(currentText(), selectedNode);
+    if (!located) return;
+    const kind = formKindForNodeKind(located.kind);
+    if (!kind) return;
+    const layout = layoutForKind(kind);
+    if (!layout) {
+      void webview.webview.postMessage({
+        type: 'state',
+        kind,
+        layout: { kind, tabs: [] },
+        values: {},
+        version: currentVersion(),
+        nodeId: selectedNode,
+      });
+      return;
+    }
+    const draft = drafts.get(selectedNode);
+    const values = draft ? draft.current : buildValues(layout, located.value);
+    void webview.webview.postMessage({
+      type: 'state',
+      kind,
+      layout,
+      values,
+      version: currentVersion(),
+      nodeId: selectedNode,
+    });
+  }
+
+  function pushDiagnostics(): void {
+    if (!webview || selectedNode === null) return;
+    // Диагностик по путям пока нет (привязка пути к AST – известная проблема
+    // T1/D1): форма получает пустой список. Значки в дереве – аналогично.
+    void webview.webview.postMessage({ type: 'diagnostics', entries: [] });
+  }
+
+  function updateContext(): void {
+    const dirty = selectedNode !== null && drafts.has(selectedNode) && isDirty(drafts.get(selectedNode)!);
+    void vscode.commands.executeCommand('setContext', CONTEXT_DRAFT, dirty);
+  }
+
+  /** Синхронизировать черновик выбранного узла с новым текстом. */
+  function syncSelected(): void {
+    if (selectedNode === null) return;
+    const draft = drafts.get(selectedNode);
+    if (!draft) return;
+    const located = locateObject(currentText(), selectedNode);
+    if (!located) return;
+    const kind = formKindForNodeKind(located.kind);
+    const layout = kind ? layoutForKind(kind) : null;
+    const docValues = layout ? buildValues(layout, located.value) : {};
+    const result = syncDraft(draft, docValues);
+    drafts.set(selectedNode, result.draft);
+    if (result.conflicts.length > 0) {
+      void resolveConflict(result.conflicts, docValues);
+    }
+    pushState();
+    updateContext();
+  }
+
+  async function resolveConflict(conflicts: string[], docValues: Record<string, FormValue>): Promise<void> {
+    if (selectedNode === null) return;
+    const draft = drafts.get(selectedNode)!;
+    const fields = conflicts.join(', ');
+    const choice = await vscode.window.showInformationMessage(
+      `Поля изменены в документе: ${fields}. Взять из документа или оставить моё?`,
+      { modal: false },
+      'Взять из документа',
+      'Оставить моё',
+    );
+    if (choice === undefined) return;
+    const resolved = resolveConflicts(
+      draft,
+      conflicts,
+      docValues,
+      choice === 'Взять из документа' ? 'document' : 'mine',
+    );
+    drafts.set(selectedNode, resolved);
+    pushState();
+    updateContext();
+  }
+
+  function selectNode(nodeId: string | null): void {
+    selectedNode = nodeId;
+    if (nodeId !== null) {
+      // Черновик создаётся при первом изменении; состояние формы – из
+      // черновика, если он есть, иначе из документа.
+      void ensureDraft(nodeId);
+    }
+    pushState();
+    pushDiagnostics();
+    updateContext();
+  }
+
+  function handleTreeSelection(nodeId: string | null): void {
+    selectNode(nodeId);
+  }
+
+  function handleCursor(doc: vscodeNs.TextDocument, offset: number): void {
+    if (activeDoc !== doc) return;
+    if (!isZabbixExport(doc.getText())) return;
+    const nodeId = nodeAtOffset(doc.getText(), offset);
+    if (nodeId !== selectedNode) {
+      selectNode(nodeId);
+    }
+  }
+
+  function handleOpen(doc: vscodeNs.TextDocument): void {
+    if (!isZabbixExport(doc.getText())) return;
+    activeDoc = doc;
+    if (selectedNode === null) {
+      const first = buildModel(doc.getText(), schemasDir).roots[0];
+      if (first) selectNode(first);
+    } else {
+      pushState();
+    }
+  }
+
+  function handleChange(doc: vscodeNs.TextDocument): void {
+    if (activeDoc !== doc) return;
+    if (!isZabbixExport(doc.getText())) {
+      drafts.clear();
+      pushState();
+      updateContext();
+      return;
+    }
+    if (suppressSync) return;
+    syncSelected();
+  }
+
+  function handleClose(doc: vscodeNs.TextDocument): void {
+    if (activeDoc !== doc) return;
+    activeDoc = null;
+    drafts.clear();
+    selectedNode = null;
+    pushState();
+    updateContext();
+  }
+
+  async function apply(): Promise<void> {
+    if (selectedNode === null || !activeDoc) return;
+    const draft = drafts.get(selectedNode);
+    if (!draft || !isDirty(draft)) return;
+    const located = locateObject(currentText(), selectedNode);
+    if (!located) return;
+
+    const ops = diffToOps(draft.original, draft.current).map((op) => {
+      const full = [...located.editPath, ...op.path];
+      return op.kind === 'set' ? { kind: 'set' as const, path: full, value: op.value } : { kind: 'remove' as const, path: full };
+    });
+
+    const result = applyEdits(currentText(), ops, { schemasDir, version: currentVersion() });
+    if (result.replacements.length === 0) {
+      drafts.delete(selectedNode);
+      pushState();
+      updateContext();
+      return;
+    }
+
+    const doc = activeDoc;
+    const edit = new vscode.WorkspaceEdit();
+    for (const rep of result.replacements) {
+      const range = new vscode.Range(doc.positionAt(rep.range.start), doc.positionAt(rep.range.end));
+      edit.replace(doc.uri, range, rep.newText);
+    }
+    suppressSync = true;
+    const ok = await vscode.workspace.applyEdit(edit);
+    suppressSync = false;
+    if (!ok) return;
+
+    if (result.skipped.length > 0) {
+      const details = result.skipped.map((s) => `${s.path.join('.')} (${s.reason})`).join('; ');
+      void vscode.window.showWarningMessage(`Не применено: ${details}`);
+    }
+
+    drafts.delete(selectedNode);
+    pushState();
+    pushDiagnostics();
+    updateContext();
+  }
+
+  async function revert(): Promise<void> {
+    if (selectedNode === null) return;
+    const draft = drafts.get(selectedNode);
+    if (!draft) return;
+    drafts.delete(selectedNode);
+    pushState();
+    pushDiagnostics();
+    updateContext();
+  }
+
+  function resolveWebviewView(view: vscodeNs.WebviewView): void {
+    webview = view;
+    view.webview.options = { enableScripts: true };
+    view.webview.html = htmlFor(view.webview);
+
+    view.webview.onDidReceiveMessage((raw: unknown) => {
+      const msg = raw as WebviewMessage;
+      switch (msg.type) {
+        case 'ready':
+          pushState();
+          pushDiagnostics();
+          break;
+        case 'edit':
+          if (selectedNode === null) return;
+          const draft = drafts.get(msg.nodeId) ?? ensureDraft(msg.nodeId);
+          drafts.set(msg.nodeId, setFieldValue(draft, msg.path, msg.value));
+          pushState();
+          updateContext();
+          break;
+        case 'options': {
+          const options = resolveOptions(currentText(), msg.source as OptionSource, msg.query);
+          view.webview.postMessage({ type: 'options-result', requestId: msg.requestId, options });
+          break;
+        }
+        case 'reveal': {
+          void vscode.commands.executeCommand('zabbix-template-workbench.revealInEditor', msg.nodeId);
+          break;
+        }
+        case 'apply':
+          void apply();
+          break;
+        case 'revert':
+          void revert();
+          break;
+      }
+    });
+
+    view.onDidDispose(() => {
+      if (webview === view) webview = null;
+    });
+  }
+
+  function htmlFor(webview: vscodeNs.Webview): string {
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const base = webview.asWebviewUri(vscode.Uri.file(path.join(extensionPath, 'dist', 'webview')));
+    const css = (name: string): string =>
+      `<link rel="stylesheet" href="${webview.asWebviewUri(vscode.Uri.file(path.join(extensionPath, 'src', 'webview', 'styles', name)))}" />`;
+    return `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${base} 'unsafe-inline'; font-src ${base}; img-src ${base} data:; script-src 'nonce-${nonce}';" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+${css('themes.css')}
+${css('zbx-form.css')}
+</head>
+<body>
+<main class="zbx-form" id="form-root"></main>
+<script nonce="${nonce}" src="${base}/properties.js"></script>
+</body>
+</html>`;
+  }
+
+  const provider: vscodeNs.WebviewViewProvider = {
+    resolveWebviewView,
+  };
+
+  const registration = vscode.window.registerWebviewViewProvider('zabbixTemplateProperties', provider, {
+    webviewOptions: { retainContextWhenHidden: true },
+  });
+
+  return {
+    handleTreeSelection,
+    handleCursor,
+    handleOpen,
+    handleChange,
+    handleClose,
+    apply,
+    revert,
+    dispose: () => {
+      registration.dispose();
+    },
+  };
+}

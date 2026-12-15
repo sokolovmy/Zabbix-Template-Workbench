@@ -28,6 +28,18 @@ const testsConfig = {
   external: ['vscode', 'mocha', '@vscode/test-electron'],
 };
 
+// F2: бандл webview панели «Свойства» (рендерер D1b + обмен сообщениями).
+const webviewConfig = {
+  bundle: true,
+  platform: 'browser',
+  target: 'es2022',
+  format: 'iife',
+  sourcemap: true,
+  logLevel: 'info',
+  entryPoints: ['src/webview/form/webview.ts'],
+  outfile: 'dist/webview/properties.js',
+};
+
 // Карточка V2: неизвестный $fn в схемах 7.0+ роняет сборку.
 const hookCheckConfig = {
   ...shared,
@@ -40,12 +52,14 @@ async function main() {
     const contexts = await Promise.all([
       esbuild.context(extensionConfig),
       esbuild.context(testsConfig),
+      esbuild.context(webviewConfig),
     ]);
     await Promise.all(contexts.map((context) => context.watch()));
   } else {
     await Promise.all([
       esbuild.build(extensionConfig),
       esbuild.build(testsConfig),
+      esbuild.build(webviewConfig),
       esbuild.build(hookCheckConfig),
     ]);
     // Ошибка чекера (код != 0) бросает исключение и валит сборку.

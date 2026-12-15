@@ -48,6 +48,8 @@ export interface TreeProvider {
   handleOpen: (doc: vscodeNs.TextDocument) => void;
   handleChange: (doc: vscodeNs.TextDocument) => void;
   handleClose: (doc: vscodeNs.TextDocument) => void;
+  /** Регистрация колбэка выделения узла (F2: курсор выделяет узел → форма). */
+  onDidSelect: (cb: (nodeId: string | null) => void) => void;
   dispose: () => void;
 }
 
@@ -140,6 +142,11 @@ export function createTreeProvider(
     if (e.element) expanded.delete(e.element.id);
   });
 
+  let selectCb: ((nodeId: string | null) => void) | null = null;
+  tree.onDidChangeSelection((e) => {
+    if (selectCb) selectCb(e.selection.length > 0 ? e.selection[0].id : null);
+  });
+
   function handleOpen(doc: vscodeNs.TextDocument): void {
     if (detectVersion(doc.getText()) === null) return;
     activeDoc = doc;
@@ -203,6 +210,9 @@ export function createTreeProvider(
     handleOpen,
     handleChange,
     handleClose,
+    onDidSelect: (cb) => {
+      selectCb = cb;
+    },
     dispose: () => {
       tree.dispose();
     },
