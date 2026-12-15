@@ -398,3 +398,49 @@ class="js-preprocessing-steps-tmpl">` (`test/forms/structure.spec.ts`).
 - **Критерий готовности корпуса:** 6376 ключей + 1505 выражений + 917
   recovery-выражений + 16 формул из 20 оригиналов 6.0–8.2 – ноль ошибок
   разбора (`test/unit/lang-corpus.test.ts`).
+
+## S2 (2026-12-15)
+
+- **Диагностики S2 – в форме контракта V1** (`Diagnostic`): расширены
+  `DiagnosticSeverity` += `warning` и коды `uuid-format`/`uuid-duplicate`/
+  `reference-unresolved`. Движок V1 эти коды не выдаёт; в расширении
+  (`validateDocumentCore`) семантика пока не подключена – существующие тесты
+  ждут пустой массив диагностик, интеграция отдельной задачей.
+- **UUID – только v4** (порт `validateUuid`: 32 hex, версия 4, вариант 10xx);
+  UUIDv7 (`CUuidV7Validator`, 36 символов) в экспортах шаблонов не встречается.
+  Уникальность – в пределах namespace (item/item_prototype/discovery_rule –
+  общая таблица `items` и `findItemidByUuid`; trigger/trigger_prototype;
+  graph/graph_prototype – отдельно).
+- **Имя триггера – поле `name`** в файле (нормализация Zabbix отображает его в
+  `description`, по которому `CImportReferencer` ищет и зависимости); ссылка
+  зависимости разрешается по triplet `name`+`expression`+`recovery_expression`.
+- **`trigger_prototypes` есть и у `discovery_rule`, и у `item_prototype`** –
+  обходятся оба места (в корпусе 8.0 прототипы «Link down» вложены в айтем-
+  прототип).
+- **`graphs` – верхний уровень** `zabbix_export` (хост берётся из
+  `graph_items[].item.host`); `graph_prototypes` – внутри `discovery_rules`.
+- **Ссылка вне файла – предупреждение** `reference-unresolved` (в Zabbix импорта
+  – ошибка «Cannot find …»). У 6.0-шаблонов корпуса нет секции
+  `template_groups` – их ссылки на группы внешние (12 предупреждений); 7.0+
+  разрешаются в файле. Тексты предупреждений адаптированы (оракла нет).
+- **Вход S2 – текст шаблона** (`analyzeSemantics(text, version)`), а не
+  `ValueNode`: S2 сам выполняет `parseYaml`+`valueFromAst`. Текст нужен для
+  точных позиций в многострочных block-скалярах (выражения/формулы): значение
+  без YAML-отступов не отображается линейно в документ, поэтому S1 разбирается
+  исходный контент по `valueRange` (иначе позиции съезжают на отступы строк).
+- **`valueRange` у `ValueScalarNode`** (аддитивно; `valueFromAst` заполняет из
+  `AstScalarNode.valueRange`) – диапазон контента без кавычек/заголовка блока.
+  Ссылки и позиции выражений S2 считают от контента (`range` включает кавычки);
+  движок V1 не тронут (использует `range` как прежде).
+- **Ссылки на айтемы из выражений/формул – через `core/lang` (S1):** новый
+  синтаксис (history-функции, в т.ч. внутри math-функций) и старый ≤5.2
+  (`{host:key.func()}`, функция формулы `last(host:key)`); пустой хост формулы
+  (`//key`) – текущий шаблон; хост-макрос (`{HOST.HOST}`) – не ссылка на файл.
+  `parts` (hostRange/itemRange в координатах документа) – для точечной замены
+  в F3; позиции точны и для block-скаляров (S1 по исходному контенту).
+- **Вне карточки S2** (не индексируются): связанные шаблоны
+  (`templates[].templates`), `interface_ref`, maps/images/services/SLA/users/
+  actions/media types, httptests.
+- **Критерий готовности корпуса:** 4596 объектов / 6977 ссылок из 20
+  оригиналов 6.0–8.2 – ноль семантических ошибок; предупреждения только
+  `reference-unresolved` (`test/unit/semantic-corpus.test.ts`).

@@ -23,7 +23,12 @@ function convert(node: AstNode): ValueNode {
     case 'document':
       return convert(node.root);
     case 'scalar':
-      return { kind: 'scalar', value: node.value, range: node.implicit ? null : node.range };
+      return {
+        kind: 'scalar',
+        value: node.value,
+        range: node.implicit ? null : node.range,
+        valueRange: node.implicit ? null : node.valueRange,
+      };
     case 'entry':
       return convert(node.value);
     case 'mapping':

@@ -76,6 +76,12 @@ interface ValueNodeBase {
 export interface ValueScalarNode extends ValueNodeBase {
   kind: 'scalar';
   value: ValueScalar;
+  /**
+   * Диапазон контента скаляра (без кавычек/заголовка блока); для implicit –
+   * null. У `plain` совпадает с `range`. Нужен потребителям, сопоставляющим
+   * смещения внутри значения (S2: выражения) с позициями в тексте.
+   */
+  valueRange?: { start: number; end: number } | null;
 }
 
 /**
@@ -159,12 +165,20 @@ export type DiagnosticCode =
   | 'unexpected-constant'
   | 'incorrect-multiple-rule'
   | 'internal-error'
-  | 'unknown-hook';
+  | 'unknown-hook'
+  /** S2: невалидный формат UUID (порт `validateUuid`/`CUuidV7Validator`). */
+  | 'uuid-format'
+  /** S2: дубликат UUID в файле (порт `validateObjectsUniqueness`). */
+  | 'uuid-duplicate'
+  /** S2: ссылка не разрешается в пределах файла – предупреждение. */
+  | 'reference-unresolved';
 
-export type DiagnosticSeverity = 'error' | 'info';
+export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
 /**
  * `error` – данные не проходят валидатор (текст дословно как у PHP);
+ * `warning` – S2: ссылка за пределы файла (в Zabbix – ошибка импорта,
+ * в редакторе – предупреждение);
  * `info` – пропущенные хуки V2/V3 и внутренние ошибки, на валидность данных не влияют.
  */
 export interface Diagnostic {
