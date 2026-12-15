@@ -33,6 +33,11 @@
         "command": "zabbix-template-workbench.revert",
         "title": "Zabbix Template Workbench: Отменить",
         "icon": "$(discard)"
+      },
+      {
+        "command": "zabbix-template-workbench.delete",
+        "title": "Zabbix Template Workbench: Удалить объект",
+        "icon": "$(trash)"
       }
     ],
     "viewsContainers": {
@@ -80,6 +85,13 @@
           "when": "view == zabbixTemplateProperties && zabbixTemplateWorkbench.draft",
           "group": "navigation"
         }
+      ],
+      "view/item/context": [
+        {
+          "command": "zabbix-template-workbench.delete",
+          "when": "view == zabbixTemplateTree && viewItem =~ /^(template|item|trigger|lld|item-prototype|trigger-prototype|host-prototype|discovery-prototype|valuemap)$/",
+          "group": "9_delete"
+        }
       ]
     }
   },
@@ -95,6 +107,8 @@
     "oracle": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/oracle.php --corpus test/fixtures/corpus",
     "oracle:yaml": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/yaml-dump.php --corpus test/fixtures/corpus",
     "oracle:probe": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/yaml-probe.php",
+    "delete:oracle:build": "npx esbuild scripts/delete-oracle.ts --bundle --platform=node --format=cjs --outfile=dist/delete-oracle.js",
+    "delete:oracle": "node dist/delete-oracle.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "reference": "node dist/reference-capture.js",

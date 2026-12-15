@@ -82,7 +82,10 @@ export function createTreeProvider(
       node.diagnostics.length > 0 ? 'warning' : (KIND_ICON[node.kind] ?? 'symbol-misc'),
     );
     item.tooltip = node.diagnostics.length > 0 ? node.diagnostics.join(', ') : node.kind;
-    item.contextValue = node.kind;
+    // узлы-секции (range null) – отдельный contextValue: «Удалить объект»
+    // (F4) показывается только на реальных объектах (у секции «LLD» тот же
+    // kind, что и у правила LLD)
+    item.contextValue = node.range === null ? `${node.kind}-section` : node.kind;
     if (node.range) {
       item.command = {
         command: 'zabbix-template-workbench.revealInEditor',

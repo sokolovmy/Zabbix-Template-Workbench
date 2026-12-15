@@ -58,10 +58,7 @@ export function isModified(draft: Draft, path: string): boolean {
 
 /** true, если есть хотя бы одно изменённое поле. */
 export function isDirty(draft: Draft): boolean {
-  const paths = new Set<string>([
-    ...Object.keys(draft.original),
-    ...Object.keys(draft.current),
-  ]);
+  const paths = new Set<string>([...Object.keys(draft.original), ...Object.keys(draft.current)]);
   for (const p of paths) {
     if (isModified(draft, p)) return true;
   }
@@ -80,10 +77,7 @@ export function isDirty(draft: Draft): boolean {
  *
  * Вход не мутируется; возвращает новый черновик.
  */
-export function syncDraft(
-  draft: Draft,
-  docValues: Record<string, FormValue>,
-): SyncResult {
+export function syncDraft(draft: Draft, docValues: Record<string, FormValue>): SyncResult {
   const original = cloneValues(draft.original);
   const current = cloneValues(draft.current);
   const conflicts: string[] = [];
@@ -141,11 +135,7 @@ export function resolveConflicts(
  * Установить значение поля в форме (сообщение `edit` webview). Возвращает
  * новый черновик; вход не мутируется.
  */
-export function setFieldValue(
-  draft: Draft,
-  path: string,
-  value: FormValue,
-): Draft {
+export function setFieldValue(draft: Draft, path: string, value: FormValue): Draft {
   const current = cloneValues(draft.current);
   current[path] = value;
   return { ...draft, current };

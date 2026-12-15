@@ -92,7 +92,11 @@ export function resolveOptions(text: string, source: OptionSource, query?: strin
         if (o.kind !== 'template') continue;
         const rec = asRecord(o.value);
         const name =
-          rec && typeof rec.template === 'string' ? rec.template : rec && typeof rec.name === 'string' ? rec.name : o.nodeId;
+          rec && typeof rec.template === 'string'
+            ? rec.template
+            : rec && typeof rec.name === 'string'
+              ? rec.name
+              : o.nodeId;
         options.push({ value: name, label: name });
       }
       break;
@@ -141,7 +145,9 @@ export function resolveOptions(text: string, source: OptionSource, query?: strin
 
   if (query && query.trim() !== '') {
     const q = query.trim().toLowerCase();
-    options = options.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q));
+    options = options.filter(
+      (o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q),
+    );
   }
   return options;
 }

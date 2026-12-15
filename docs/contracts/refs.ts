@@ -71,6 +71,14 @@ export interface Reference {
    * null – пустой хост (`//key` в формуле). Нужны F3 для точечной замены.
    */
   parts?: { hostRange: RefRange | null; itemRange: RefRange };
+  /**
+   * Позиция поля `host` в файле (ссылки с явным полем хоста: `graph_item`,
+   * `dashboard_item`, `dashboard_graph`, `screen_item`). Нужна F3 для точечной
+   * замены при переименовании шаблона/хоста. Отсутствует, когда хост неявен
+   * (`master_item`, `valuemap`, `parent_discovery_rule`) либо ссылка из
+   * выражения/формулы (позиция хоста – в `parts.hostRange`).
+   */
+  hostRange?: RefRange;
 }
 
 /** Тип объекта, определённого в файле (цель разрешения ссылок). */

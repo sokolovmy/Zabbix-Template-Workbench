@@ -340,7 +340,9 @@ export function deepEqual(a: FormValue | undefined, b: FormValue | undefined): b
     const ka = Object.keys(a as Record<string, FormValue>);
     const kb = Object.keys(b as Record<string, FormValue>);
     if (ka.length !== kb.length) return false;
-    return ka.every((k) => deepEqual((a as Record<string, FormValue>)[k], (b as Record<string, FormValue>)[k]));
+    return ka.every((k) =>
+      deepEqual((a as Record<string, FormValue>)[k], (b as Record<string, FormValue>)[k]),
+    );
   }
   return false;
 }

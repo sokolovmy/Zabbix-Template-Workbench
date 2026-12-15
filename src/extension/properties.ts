@@ -7,19 +7,27 @@
  * Черновик (контракт `src/core/form/draft.ts`) помнит ID узла, версию и
  * исходные значения; при переключении узлов черновики сохраняются. Если те же
  * поля изменились в тексте – диалог «Взять из документа» / «Оставить моё».
+ * При «Применить» с изменённым ключом/именем/шаблоном ссылки из индекса (S2)
+ * обновляются в том же `WorkspaceEdit` (карточка F3).
  */
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type * as vscodeNs from 'vscode';
 import type { FormValue, OptionSource, WebviewMessage } from '../../docs/contracts/view';
+import type { EditOp, EditPath, EditReplacement } from '../../docs/contracts/edit';
+import type { RenameChange, RenamePlan } from '../../docs/contracts/rename';
 import { applyEdits } from '../core/edit';
 import { buildModel } from '../core/model/model';
+import { planReferenceUpdates } from '../core/rename';
 import {
   buildValues,
   diffToOps,
   locateObject,
+  locateObjects,
   nodeAtOffset,
   pathSegments,
+  valueAtPath,
+  type LocatedObject,
 } from '../core/form/locate';
 import {
   clearDraft,
@@ -35,6 +43,93 @@ import { resolveOptions } from '../core/form/options';
 import { detectVersion, isZabbixExport } from './diagnostics';
 
 const CONTEXT_DRAFT = 'zabbixTemplateWorkbench.draft';
+
+const EMPTY_PLAN: RenamePlan = { updates: [], skipped: [] };
+
+/** Имя шаблона-владельца для editPath объекта; null – шаблона-предка нет. */
+function templateNameFor(editPath: EditPath, objects: LocatedObject[]): string | null {
+  for (const o of objects) {
+    if (o.kind !== 'template' || o.editPath.length >= editPath.length) continue;
+    let isPrefix = true;
+    for (let i = 0; i < o.editPath.length; i++) {
+      if (o.editPath[i] !== editPath[i]) {
+        isPrefix = false;
+        break;
+      }
+    }
+    if (!isPrefix) continue;
+    const name = valueAtPath(o.value, 'template');
+    return typeof name === 'string' ? name : '';
+  }
+  return null;
+}
+
+/**
+ * Переименования из диффа формы (карточка F3): ключ айтема/прототипа/правила
+ * LLD, техническое имя шаблона (`template`; `name` – видимое, ссылок не
+ * меняет), имя триггера. Старое значение – из документа (текущий текст), как
+ * в индексе ссылок; пути – только верхний уровень объекта.
+ */
+function renameChangesFor(
+  located: LocatedObject,
+  ops: EditOp[],
+  objects: LocatedObject[],
+): RenameChange[] {
+  const changes: RenameChange[] = [];
+  for (const op of ops) {
+    if (op.kind !== 'set' || op.path.length !== 1) continue;
+    const field = op.path[0];
+    if (typeof field !== 'string') continue;
+    const oldValue = valueAtPath(located.value, field);
+    const newValue = op.value;
+    if (typeof oldValue !== 'string' || typeof newValue !== 'string') continue;
+    if (oldValue === '' || newValue === '' || oldValue === newValue) continue;
+    switch (located.kind) {
+      case 'item':
+      case 'item-prototype':
+      case 'lld':
+      case 'discovery-prototype': {
+        if (field !== 'key') break;
+        const host = templateNameFor(located.editPath, objects);
+        if (host !== null) changes.push({ kind: 'item_key', host, oldValue, newValue });
+        break;
+      }
+      case 'template': {
+        if (field === 'template') changes.push({ kind: 'template_name', oldValue, newValue });
+        break;
+      }
+      case 'trigger':
+      case 'trigger-prototype': {
+        if (field === 'name' || field === 'description') {
+          changes.push({ kind: 'trigger_name', oldValue, newValue });
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return changes;
+}
+
+/**
+ * План обновления ссылок для «Применить»: индекс S2 по исходному тексту,
+ * замены – в его координатах; занятые диапазоны правок полей – в `occupied`.
+ */
+function planRenameUpdates(
+  text: string,
+  located: LocatedObject,
+  ops: EditOp[],
+  occupied: EditReplacement[],
+): RenamePlan {
+  const version = detectVersion(text);
+  if (version === null) return EMPTY_PLAN;
+  const changes = renameChangesFor(located, ops, locateObjects(text));
+  if (changes.length === 0) return EMPTY_PLAN;
+  return planReferenceUpdates(text, version, changes, {
+    occupied: occupied.map((r) => r.range),
+  });
+}
 
 interface PropertiesProvider {
   handleTreeSelection: (nodeId: string | null) => void;
@@ -69,7 +164,10 @@ export function createPropertiesProvider(
     return activeDoc ? detectVersion(activeDoc.getText()) : null;
   }
 
-  function layoutFor(nodeId: string): { layout: import('../../docs/contracts/view').FormLayout; values: Record<string, FormValue> } | null {
+  function layoutFor(nodeId: string): {
+    layout: import('../../docs/contracts/view').FormLayout;
+    values: Record<string, FormValue>;
+  } | null {
     const located = locateObject(currentText(), nodeId);
     if (!located) return null;
     const kind = formKindForNodeKind(located.kind);
@@ -124,7 +222,8 @@ export function createPropertiesProvider(
   }
 
   function updateContext(): void {
-    const dirty = selectedNode !== null && drafts.has(selectedNode) && isDirty(drafts.get(selectedNode)!);
+    const dirty =
+      selectedNode !== null && drafts.has(selectedNode) && isDirty(drafts.get(selectedNode)!);
     void vscode.commands.executeCommand('setContext', CONTEXT_DRAFT, dirty);
   }
 
@@ -147,7 +246,10 @@ export function createPropertiesProvider(
     updateContext();
   }
 
-  async function resolveConflict(conflicts: string[], docValues: Record<string, FormValue>): Promise<void> {
+  async function resolveConflict(
+    conflicts: string[],
+    docValues: Record<string, FormValue>,
+  ): Promise<void> {
     if (selectedNode === null) return;
     const draft = drafts.get(selectedNode)!;
     const fields = conflicts.join(', ');
@@ -235,7 +337,9 @@ export function createPropertiesProvider(
 
     const ops = diffToOps(draft.original, draft.current).map((op) => {
       const full = [...located.editPath, ...op.path];
-      return op.kind === 'set' ? { kind: 'set' as const, path: full, value: op.value } : { kind: 'remove' as const, path: full };
+      return op.kind === 'set'
+        ? { kind: 'set' as const, path: full, value: op.value }
+        : { kind: 'remove' as const, path: full };
     });
 
     const result = applyEdits(currentText(), ops, { schemasDir, version: currentVersion() });
@@ -249,9 +353,21 @@ export function createPropertiesProvider(
     const doc = activeDoc;
     const edit = new vscode.WorkspaceEdit();
     for (const rep of result.replacements) {
-      const range = new vscode.Range(doc.positionAt(rep.range.start), doc.positionAt(rep.range.end));
+      const range = new vscode.Range(
+        doc.positionAt(rep.range.start),
+        doc.positionAt(rep.range.end),
+      );
       edit.replace(doc.uri, range, rep.newText);
     }
+
+    // F3: ссылки из индекса – в тот же WorkspaceEdit (один Ctrl+Z откатывает
+    // и правки полей, и обновления ссылок).
+    const plan = planRenameUpdates(currentText(), located, ops, result.replacements);
+    for (const u of plan.updates) {
+      const range = new vscode.Range(doc.positionAt(u.range.start), doc.positionAt(u.range.end));
+      edit.replace(doc.uri, range, u.newText);
+    }
+
     suppressSync = true;
     const ok = await vscode.workspace.applyEdit(edit);
     suppressSync = false;
@@ -260,6 +376,12 @@ export function createPropertiesProvider(
     if (result.skipped.length > 0) {
       const details = result.skipped.map((s) => `${s.path.join('.')} (${s.reason})`).join('; ');
       void vscode.window.showWarningMessage(`Не применено: ${details}`);
+    }
+    if (plan.updates.length > 0) {
+      void vscode.window.showInformationMessage(`Обновлено ссылок: ${plan.updates.length}`);
+    }
+    if (plan.skipped.length > 0) {
+      void vscode.window.showWarningMessage(`Не обновлено ссылок: ${plan.skipped.length}`);
     }
 
     drafts.delete(selectedNode);
@@ -303,7 +425,10 @@ export function createPropertiesProvider(
           break;
         }
         case 'reveal': {
-          void vscode.commands.executeCommand('zabbix-template-workbench.revealInEditor', msg.nodeId);
+          void vscode.commands.executeCommand(
+            'zabbix-template-workbench.revealInEditor',
+            msg.nodeId,
+          );
           break;
         }
         case 'apply':
@@ -345,9 +470,13 @@ ${css('zbx-form.css')}
     resolveWebviewView,
   };
 
-  const registration = vscode.window.registerWebviewViewProvider('zabbixTemplateProperties', provider, {
-    webviewOptions: { retainContextWhenHidden: true },
-  });
+  const registration = vscode.window.registerWebviewViewProvider(
+    'zabbixTemplateProperties',
+    provider,
+    {
+      webviewOptions: { retainContextWhenHidden: true },
+    },
+  );
 
   return {
     handleTreeSelection,

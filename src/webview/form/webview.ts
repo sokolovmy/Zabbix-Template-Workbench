@@ -84,7 +84,11 @@ function requestOptions(kind: string, query: string): void {
 /** Обработка изменения контрола (делегирование). */
 function handleChange(e: Event): void {
   const target = e.target as HTMLElement;
-  if (!(target instanceof HTMLInputElement) && !(target instanceof HTMLTextAreaElement) && !(target instanceof HTMLSelectElement)) {
+  if (
+    !(target instanceof HTMLInputElement) &&
+    !(target instanceof HTMLTextAreaElement) &&
+    !(target instanceof HTMLSelectElement)
+  ) {
     return;
   }
   const name = target.getAttribute('name') ?? '';
@@ -169,9 +173,13 @@ function initPickers(container: HTMLElement): void {
 /** Раскрытие строк таблиц (карточки overrides) по кнопке. */
 function initRowToggles(container: HTMLElement): void {
   container.addEventListener('click', (e) => {
-    const button = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-expand-target]');
+    const button = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+      '[data-expand-target]',
+    );
     if (!button) return;
-    const details = container.querySelector<HTMLElement>(`#${CSS.escape(button.dataset.expandTarget ?? '')}`);
+    const details = container.querySelector<HTMLElement>(
+      `#${CSS.escape(button.dataset.expandTarget ?? '')}`,
+    );
     if (!details) return;
     const open = details.hidden;
     details.hidden = !open;
@@ -236,7 +244,11 @@ if (root) {
   root.addEventListener('change', handleChange);
   root.addEventListener('input', (e) => {
     const target = e.target as HTMLElement;
-    if (target instanceof HTMLInputElement && target.type === 'text' && target.closest('.multiselect-control')) {
+    if (
+      target instanceof HTMLInputElement &&
+      target.type === 'text' &&
+      target.closest('.multiselect-control')
+    ) {
       return; // picker обрабатывает отдельно
     }
     handleChange(e);

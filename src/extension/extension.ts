@@ -3,8 +3,10 @@ import { createDiagnosticsProvider } from './diagnostics';
 import { createCompletionProvider } from './completion';
 import { createHoverProvider } from './hover';
 import { createQuickFixProvider } from './quickfix';
+import { createSemanticTokensProvider } from './highlight';
 import { createTreeProvider } from './tree';
 import { createPropertiesProvider } from './properties';
+import { createDeleteProvider } from './delete';
 
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
@@ -30,10 +32,36 @@ export function activate(context: vscode.ExtensionContext): void {
     createCompletionProvider(vscode, extensionPath),
     createHoverProvider(vscode, extensionPath),
     createQuickFixProvider(vscode, extensionPath),
+    createSemanticTokensProvider(vscode),
   );
 
   const tree = createTreeProvider(vscode, extensionPath);
   const properties = createPropertiesProvider(vscode, extensionPath);
+  const deleter = createDeleteProvider(vscode, extensionPath);
+
+  context.subscriptions.push(
+    vscode.workspace.onDidOpenTextDocument((doc) => deleter.handleOpen(doc)),
+    vscode.workspace.onDidChangeTextDocument((e) => deleter.handleChange(e.document)),
+    vscode.workspace.onDidCloseTextDocument((doc) => deleter.handleClose(doc)),
+    vscode.commands.registerCommand('zabbix-template-workbench.delete', async (arg?: unknown) => {
+      if (typeof arg === 'string') {
+        await deleter.deleteNode(arg);
+        return;
+      }
+      if (
+        arg !== null &&
+        typeof arg === 'object' &&
+        typeof (arg as { id?: unknown }).id === 'string'
+      ) {
+        await deleter.deleteNode((arg as { id: string }).id);
+        return;
+      }
+      await deleter.deleteAtCursor();
+    }),
+  );
+  for (const doc of vscode.workspace.textDocuments) {
+    deleter.handleOpen(doc);
+  }
 
   context.subscriptions.push(
     { dispose: () => tree.dispose() },

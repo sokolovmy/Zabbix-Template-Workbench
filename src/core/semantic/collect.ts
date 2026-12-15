@@ -89,8 +89,16 @@ class Collector {
     path: string,
     target: ReferenceTarget,
     parts?: Reference['parts'],
+    hostRange?: RefRange | null,
   ): void {
-    this.references.push({ kind, range, path, target, ...(parts ? { parts } : {}) });
+    this.references.push({
+      kind,
+      range,
+      path,
+      target,
+      ...(parts ? { parts } : {}),
+      ...(hostRange ? { hostRange } : {}),
+    });
   }
 
   /** Ссылки на айтемы из выражения/формулы (path проставляется здесь). */
@@ -377,14 +385,29 @@ class Collector {
       const depExpr = fieldString(dep, 'expression');
       const depRecovery = fieldString(dep, 'recovery_expression') ?? '';
       const nameRange = rangeOf(fieldNode(dep, 'name'));
+      const depPath = listPath(path, 'dependencies', 'dependency', i);
       if (depName !== null && depExpr !== null && nameRange !== null) {
-        this.addRef(
-          'trigger_dependency',
-          nameRange,
-          join(listPath(path, 'dependencies', 'dependency', i), 'name'),
-          { kind: 'trigger', name: depName, expression: depExpr, recovery_expression: depRecovery },
-        );
+        this.addRef('trigger_dependency', nameRange, join(depPath, 'name'), {
+          kind: 'trigger',
+          name: depName,
+          expression: depExpr,
+          recovery_expression: depRecovery,
+        });
       }
+      // Копии expression/recovery_expression – ссылки на айтемы из них: при
+      // переименовании копии остаются синхронными с выражением триггера (F3).
+      // gatherReferences эти выражения не разбирает (зависимость сопоставляется
+      // по name+expression+recovery) – расширение индекса для редактора.
+      this.addExpressionFieldRefs(dep, 'expression', depPath, {
+        host,
+        lldmacros,
+        version: this.version,
+      });
+      this.addExpressionFieldRefs(dep, 'recovery_expression', depPath, {
+        host,
+        lldmacros,
+        version: this.version,
+      });
     }
   }
 
@@ -487,7 +510,14 @@ class Collector {
       const keyRange = rangeOf(fieldNode(item, 'key'));
       if (host !== null && key !== null && keyRange !== null) {
         hosts.add(host);
-        this.addRef('graph_item', keyRange, join(fieldPath, 'key'), { kind: 'item', host, key });
+        this.addRef(
+          'graph_item',
+          keyRange,
+          join(fieldPath, 'key'),
+          { kind: 'item', host, key },
+          undefined,
+          rangeOf(fieldNode(item, 'host')),
+        );
       }
     };
 
@@ -614,22 +644,36 @@ class Collector {
         const key = fieldString(value, 'key');
         const keyRange = rangeOf(fieldNode(value, 'key'));
         if (host !== null && key !== null && keyRange !== null) {
-          this.addRef('dashboard_item', keyRange, join(fieldPath, 'value/key'), {
-            kind: 'item',
-            host,
-            key,
-          });
+          this.addRef(
+            'dashboard_item',
+            keyRange,
+            join(fieldPath, 'value/key'),
+            {
+              kind: 'item',
+              host,
+              key,
+            },
+            undefined,
+            rangeOf(fieldNode(value, 'host')),
+          );
         }
       } else if (WIDGET_GRAPH_FIELDS.has(fieldType)) {
         const host = fieldString(value, 'host');
         const name = fieldString(value, 'name');
         const nameRange = rangeOf(fieldNode(value, 'name'));
         if (host !== null && name !== null && nameRange !== null) {
-          this.addRef('dashboard_graph', nameRange, join(fieldPath, 'value/name'), {
-            kind: 'graph',
-            host,
-            name,
-          });
+          this.addRef(
+            'dashboard_graph',
+            nameRange,
+            join(fieldPath, 'value/name'),
+            {
+              kind: 'graph',
+              host,
+              name,
+            },
+            undefined,
+            rangeOf(fieldNode(value, 'host')),
+          );
         }
       } else if (fieldType === 'GROUP') {
         const name = fieldString(value, 'name');
@@ -682,11 +726,18 @@ class Collector {
           const name = fieldString(resource, 'name');
           const nameRange = rangeOf(fieldNode(resource, 'name'));
           if (host !== null && name !== null && nameRange !== null) {
-            this.addRef('screen_item', nameRange, `${resourcePath}/name`, {
-              kind: 'graph',
-              host,
-              name,
-            });
+            this.addRef(
+              'screen_item',
+              nameRange,
+              `${resourcePath}/name`,
+              {
+                kind: 'graph',
+                host,
+                name,
+              },
+              undefined,
+              rangeOf(fieldNode(resource, 'host')),
+            );
           }
         } else if (
           resourceType === '1' ||
@@ -698,11 +749,18 @@ class Collector {
           const key = fieldString(resource, 'key');
           const keyRange = rangeOf(fieldNode(resource, 'key'));
           if (host !== null && key !== null && keyRange !== null) {
-            this.addRef('screen_item', keyRange, `${resourcePath}/key`, {
-              kind: 'item',
-              host,
-              key,
-            });
+            this.addRef(
+              'screen_item',
+              keyRange,
+              `${resourcePath}/key`,
+              {
+                kind: 'item',
+                host,
+                key,
+              },
+              undefined,
+              rangeOf(fieldNode(resource, 'host')),
+            );
           }
         }
       }
