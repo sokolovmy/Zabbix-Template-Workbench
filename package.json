@@ -135,6 +135,7 @@
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^2.3.9",
     "@vscode/vsce": "^4.1.1",
+    "electron": "^45.7.0",
     "esbuild": "^0.24.0",
     "mocha": "^10.7.3",
     "playwright": "^1.66.0",
