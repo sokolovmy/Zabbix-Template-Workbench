@@ -1,0 +1,765 @@
+[
+    {
+        "c": "{}",
+        "ok": true,
+        "d": {
+            "t": "arr",
+            "v": []
+        }
+    },
+    {
+        "c": "[]",
+        "ok": true,
+        "d": {
+            "t": "arr",
+            "v": []
+        }
+    },
+    {
+        "c": "{\"a\":1}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "i",
+                        "v": 1
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "[1,2,3]",
+        "ok": true,
+        "d": {
+            "t": "arr",
+            "v": [
+                {
+                    "t": "i",
+                    "v": 1
+                },
+                {
+                    "t": "i",
+                    "v": 2
+                },
+                {
+                    "t": "i",
+                    "v": 3
+                }
+            ]
+        }
+    },
+    {
+        "c": "{\"a\":{\"b\":[true,null,\"x\"]}}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "obj",
+                        "v": [
+                            [
+                                {
+                                    "t": "s",
+                                    "v": "b"
+                                },
+                                {
+                                    "t": "arr",
+                                    "v": [
+                                        {
+                                            "t": "b",
+                                            "v": true
+                                        },
+                                        {
+                                            "t": "n"
+                                        },
+                                        {
+                                            "t": "s",
+                                            "v": "x"
+                                        }
+                                    ]
+                                }
+                            ]
+                        ]
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "5",
+        "ok": true,
+        "d": {
+            "t": "i",
+            "v": 5
+        }
+    },
+    {
+        "c": "\"str\"",
+        "ok": true,
+        "d": {
+            "t": "s",
+            "v": "str"
+        }
+    },
+    {
+        "c": "true",
+        "ok": true,
+        "d": {
+            "t": "b",
+            "v": true
+        }
+    },
+    {
+        "c": "false",
+        "ok": true,
+        "d": {
+            "t": "b",
+            "v": false
+        }
+    },
+    {
+        "c": "0",
+        "ok": true,
+        "d": {
+            "t": "i",
+            "v": 0
+        }
+    },
+    {
+        "c": "-0",
+        "ok": true,
+        "d": {
+            "t": "i",
+            "v": 0
+        }
+    },
+    {
+        "c": "1.5",
+        "ok": true,
+        "d": {
+            "t": "d",
+            "v": 1.5
+        }
+    },
+    {
+        "c": "{\"a\":1,\"a\":2}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "i",
+                        "v": 2
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"a\":1,\"b\":2,\"a\":3}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "i",
+                        "v": 3
+                    }
+                ],
+                [
+                    {
+                        "t": "s",
+                        "v": "b"
+                    },
+                    {
+                        "t": "i",
+                        "v": 2
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"0\":\"x\",\"1\":\"y\"}",
+        "ok": true,
+        "d": {
+            "t": "arr",
+            "v": [
+                {
+                    "t": "s",
+                    "v": "x"
+                },
+                {
+                    "t": "s",
+                    "v": "y"
+                }
+            ]
+        }
+    },
+    {
+        "c": "{\"b\":1,\"0\":2,\"a\":3}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "b"
+                    },
+                    {
+                        "t": "i",
+                        "v": 1
+                    }
+                ],
+                [
+                    {
+                        "t": "i",
+                        "v": 0
+                    },
+                    {
+                        "t": "i",
+                        "v": 2
+                    }
+                ],
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "i",
+                        "v": 3
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"2\":\"c\",\"0\":\"a\",\"1\":\"b\"}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "i",
+                        "v": 2
+                    },
+                    {
+                        "t": "s",
+                        "v": "c"
+                    }
+                ],
+                [
+                    {
+                        "t": "i",
+                        "v": 0
+                    },
+                    {
+                        "t": "s",
+                        "v": "a"
+                    }
+                ],
+                [
+                    {
+                        "t": "i",
+                        "v": 1
+                    },
+                    {
+                        "t": "s",
+                        "v": "b"
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"01\":1}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "01"
+                    },
+                    {
+                        "t": "i",
+                        "v": 1
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"-1\":1}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "i",
+                        "v": -1
+                    },
+                    {
+                        "t": "i",
+                        "v": 1
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"1.0\":1}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "1.0"
+                    },
+                    {
+                        "t": "i",
+                        "v": 1
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"4294967296\":1}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "i",
+                        "v": 4294967296
+                    },
+                    {
+                        "t": "i",
+                        "v": 1
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "1e400",
+        "ok": true,
+        "d": {
+            "t": "d",
+            "v": "INF"
+        }
+    },
+    {
+        "c": "-1e400",
+        "ok": true,
+        "d": {
+            "t": "d",
+            "v": "-INF"
+        }
+    },
+    {
+        "c": "9223372036854775807",
+        "ok": true,
+        "d": {
+            "t": "i",
+            "v": 9223372036854775807
+        }
+    },
+    {
+        "c": "99999999999999999999",
+        "ok": true,
+        "d": {
+            "t": "d",
+            "v": 1.0e+20
+        }
+    },
+    {
+        "c": "1.5e3",
+        "ok": true,
+        "d": {
+            "t": "d",
+            "v": 1500
+        }
+    },
+    {
+        "c": "{\"a\":\"\\u0041\"}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "s",
+                        "v": "A"
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"a\":\"\\ud83d\\ude00\"}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "s",
+                        "v": "😀"
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"a\":\"line\\nbreak\"}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "s",
+                        "v": "line\nbreak"
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"a\":\"tab\\there\"}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "s",
+                        "v": "tab\there"
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "{\"a\":\"quote\\\"back\\\\slash\"}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "s",
+                        "v": "quote\"back\\slash"
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "  {\"a\" : 1}  ",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "a"
+                    },
+                    {
+                        "t": "i",
+                        "v": 1
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "\n[\n1,\n2\n]\n",
+        "ok": true,
+        "d": {
+            "t": "arr",
+            "v": [
+                {
+                    "t": "i",
+                    "v": 1
+                },
+                {
+                    "t": "i",
+                    "v": 2
+                }
+            ]
+        }
+    },
+    {
+        "c": "\t{}\n",
+        "ok": true,
+        "d": {
+            "t": "arr",
+            "v": []
+        }
+    },
+    {
+        "c": "{\"zabbix_export\":{\"version\":\"6.0\",\"templates\":[{\"template\":\"T1\",\"name\":\"T1\"}]}}",
+        "ok": true,
+        "d": {
+            "t": "obj",
+            "v": [
+                [
+                    {
+                        "t": "s",
+                        "v": "zabbix_export"
+                    },
+                    {
+                        "t": "obj",
+                        "v": [
+                            [
+                                {
+                                    "t": "s",
+                                    "v": "version"
+                                },
+                                {
+                                    "t": "s",
+                                    "v": "6.0"
+                                }
+                            ],
+                            [
+                                {
+                                    "t": "s",
+                                    "v": "templates"
+                                },
+                                {
+                                    "t": "arr",
+                                    "v": [
+                                        {
+                                            "t": "obj",
+                                            "v": [
+                                                [
+                                                    {
+                                                        "t": "s",
+                                                        "v": "template"
+                                                    },
+                                                    {
+                                                        "t": "s",
+                                                        "v": "T1"
+                                                    }
+                                                ],
+                                                [
+                                                    {
+                                                        "t": "s",
+                                                        "v": "name"
+                                                    },
+                                                    {
+                                                        "t": "s",
+                                                        "v": "T1"
+                                                    }
+                                                ]
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        ]
+                    }
+                ]
+            ]
+        }
+    },
+    {
+        "c": "",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error."
+    },
+    {
+        "c": "   ",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:4."
+    },
+    {
+        "c": "null",
+        "ok": false,
+        "e": "Cannot read JSON: No error."
+    },
+    {
+        "c": "﻿{}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:1."
+    },
+    {
+        "c": "// c",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:1."
+    },
+    {
+        "c": "{} // c",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:4."
+    },
+    {
+        "c": "/* c */{}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:1."
+    },
+    {
+        "c": "[1,2,]",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{\"a\":1,}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:8."
+    },
+    {
+        "c": "{\"a\":\"unterminated}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{}{}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:3."
+    },
+    {
+        "c": "{} x",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:4."
+    },
+    {
+        "c": "[1] [2]",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:5."
+    },
+    {
+        "c": "{\"a\":01}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:7."
+    },
+    {
+        "c": "{\"a\":+1}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{\"a\":.5}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{\"a\":1.}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:7."
+    },
+    {
+        "c": "{\"a\":1e}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:7."
+    },
+    {
+        "c": "{\"a\":NaN}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{\"a\":Infinity}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{\"a\":\"\\ud800\"}",
+        "ok": false,
+        "e": "Cannot read JSON: Single unpaired UTF-16 surrogate in unicode escape near location 1:6."
+    },
+    {
+        "c": "{\"a\":\"\\udc00\"}",
+        "ok": false,
+        "e": "Cannot read JSON: Single unpaired UTF-16 surrogate in unicode escape near location 1:6."
+    },
+    {
+        "c": "{\"a\":\"\\x41\"}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{\"a\":\"\\q\"}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{a:1}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:2."
+    },
+    {
+        "c": "{\"a\"::1}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:6."
+    },
+    {
+        "c": "{:1}",
+        "ok": false,
+        "e": "Cannot read JSON: Syntax error near location 1:2."
+    },
+    {
+        "c": "{\"a\":\"x\ny\"}",
+        "ok": false,
+        "e": "Cannot read JSON: Control character error, possibly incorrectly encoded near location 1:6."
+    },
+    {
+        "c": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+        "ok": false,
+        "e": "Cannot read JSON: Maximum stack depth exceeded near location 1:512."
+    }
+]

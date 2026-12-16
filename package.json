@@ -110,6 +110,9 @@
     "oracle:xml": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/xml-dump.php --corpus test/fixtures/xml",
     "oracle:xmlprobe": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/xml-probe.php",
     "oracle:xmlvalidate": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/oracle.php --corpus test/fixtures/xml",
+    "oracle:json": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/json-dump.php --corpus test/fixtures/json",
+    "oracle:jsonprobe": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/json-probe.php",
+    "oracle:jsonvalidate": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/oracle.php --corpus test/fixtures/json",
     "delete:oracle:build": "npx esbuild scripts/delete-oracle.ts --bundle --platform=node --format=cjs --outfile=dist/delete-oracle.js",
     "delete:oracle": "node dist/delete-oracle.js",
     "format": "prettier --write .",
@@ -141,6 +144,7 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
-    "@lezer/highlight": "^1.2.5"
+    "@lezer/highlight": "^1.2.5",
+    "jsonc-parser": "^3.3.1"
   }
 }
