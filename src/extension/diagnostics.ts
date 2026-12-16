@@ -7,6 +7,7 @@ import type {
 } from '../../docs/contracts/diagnostics';
 import { XML } from '../../docs/contracts/diagnostics';
 import { validateRules } from '../core/rules/engine';
+import { unsetLegacyScreens } from '../core/rules/prepare';
 import { valueFromAst } from '../core/rules/ast';
 import { parseYaml } from '../core/parse/yaml';
 import { isSupportedVersion, detectVersion, isZabbixExport } from '../core/versions';
@@ -76,7 +77,8 @@ export function validateDocumentCore(text: string, schemasDir: string): Contract
     });
   }
   if (parseErrors.length === 0) {
-    const value = valueFromAst(document);
+    // V3: `screens` удаляется из проверки для 5.0/5.2 (порт CImportValidator::validate).
+    const value = unsetLegacyScreens(version, valueFromAst(document));
     const ctx: ValidateContext = {
       format: 'yaml',
       strict: true,

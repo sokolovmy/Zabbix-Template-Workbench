@@ -168,6 +168,8 @@ export type DiagnosticCode =
   | 'unknown-hook'
   /** S2: невалидный формат UUID (порт `validateUuid`/`CUuidV7Validator`). */
   | 'uuid-format'
+  /** V3: невалидный формат даты (порт `validateDateTime`, тег `date` 5.0–6.2). */
+  | 'date-format'
   /** S2: дубликат UUID в файле (порт `validateObjectsUniqueness`). */
   | 'uuid-duplicate'
   /** S2: ссылка не разрешается в пределах файла – предупреждение. */

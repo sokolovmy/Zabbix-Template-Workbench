@@ -40,7 +40,7 @@ const webviewConfig = {
   outfile: 'dist/webview/properties.js',
 };
 
-// Карточка V2: неизвестный $fn в схемах 7.0+ роняет сборку.
+// Карточки V2/V3: неизвестный $fn в схемах 5.0–8.2 роняет сборку.
 const hookCheckConfig = {
   ...shared,
   entryPoints: ['scripts/check-schema-hooks.ts'],

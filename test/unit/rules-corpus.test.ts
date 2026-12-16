@@ -73,7 +73,7 @@ function run(version: string, file: string) {
     format: 'yaml',
     strict: true,
     preview: true,
-    // V2: партии 7.0+ известны реестру; id 5.x–6.x – unknown-hook (info, партия V3).
+    // V2/V3: все id схем известны реестру версии (гейт сборки, check-schema-hooks).
     hooks: schemaHooks(version),
   });
 }
@@ -109,21 +109,19 @@ describe('движок правил на корпусе (эталон oracle.php
         }
       });
 
-      if (version !== '6.0') {
-        it('7.0+: партия V2 покрыта – unknown-hook отсутствует', () => {
-          for (const dir of [srcDir, mutDir]) {
-            for (const file of yamlFiles(dir)) {
-              const unknown = run(version, join(dir, file)).diagnostics.filter(
-                (d) => d.code === 'unknown-hook',
-              );
-              expect(
-                unknown.map((d) => d.fn),
-                file,
-              ).toEqual([]);
-            }
+      it('партии V2/V3 покрыты – unknown-hook отсутствует', () => {
+        for (const dir of [srcDir, mutDir]) {
+          for (const file of yamlFiles(dir)) {
+            const unknown = run(version, join(dir, file)).diagnostics.filter(
+              (d) => d.code === 'unknown-hook',
+            );
+            expect(
+              unknown.map((d) => d.fn),
+              file,
+            ).toEqual([]);
           }
-        });
-      }
+        }
+      });
     });
   }
 });

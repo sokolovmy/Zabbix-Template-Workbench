@@ -1,10 +1,11 @@
 /**
- * Карточка V2: «неизвестный идентификатор роняет сборку для версий 7.0+».
- * Бандлится и запускается из `scripts/build.js`; код 1 – сборка падает.
+ * Карточки V2/V3: «неизвестный идентификатор роняет сборку» – для всех
+ * версий 5.0–8.2. Бандлится и запускается из `scripts/build.js`; код 1 – сборка падает.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { V2_VERSIONS, schemaHookIds } from '../src/core/schema/hooks';
+import { SUPPORTED_VERSIONS } from '../src/core/versions';
+import { schemaHookIds } from '../src/core/schema/hooks';
 
 function fnIdsIn(value: unknown, out: Set<string>): void {
   if (value === null || typeof value !== 'object') return;
@@ -22,7 +23,7 @@ function fnIdsIn(value: unknown, out: Set<string>): void {
 export function checkSchemaHooks(root: string): void {
   const unique = new Set<string>();
   const problems: string[] = [];
-  for (const version of V2_VERSIONS) {
+  for (const version of SUPPORTED_VERSIONS) {
     const raw = readFileSync(join(root, 'schemas', `${version}.json`), 'utf8');
     const ids = new Set<string>();
     fnIdsIn(JSON.parse(raw), ids);
@@ -37,7 +38,9 @@ export function checkSchemaHooks(root: string): void {
     process.exitCode = 1;
     return;
   }
-  console.log(`check-schema-hooks: OK, уникальных идентификаторов в схемах 7.0+: ${unique.size}`);
+  console.log(
+    `check-schema-hooks: OK, уникальных идентификаторов в схемах 5.0–8.2: ${unique.size}`,
+  );
 }
 
 if (require.main === module) {

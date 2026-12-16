@@ -1,7 +1,7 @@
 /**
  * Порт хуков дашбордов C52/C70/C80ImportValidator: `validateWidgetFieldValue`
  * (один id на все версии) и `getWidgetFieldValueExtendedRules` (правила поля
- * `value` различаются 7.0–7.4 и 8.0+ – полем `GROUP`).
+ * `value` различаются 5.2–6.4, 7.0–7.4 и 8.0+ – поля MAP…USER и GROUP).
  */
 import type {
   HookApi,
@@ -18,7 +18,7 @@ export type WidgetFieldRules = (data: ValueMapNode) => Rule;
 const map = (rules: Record<string, Rule>): Rule => ({ type: XML.ARRAY, rules });
 const required = { type: XML.STRING | XML.REQUIRED };
 
-function widgetFieldValueRules(data: ValueMapNode, group: boolean): Rule {
+function widgetFieldValueRules(data: ValueMapNode, level: 52 | 70 | 80): Rule {
   const type = scalarAt(data, 'type');
   const is = (...pairs: [string, number][]): boolean =>
     pairs.some(([name, value]) => eq(type, name) || eq(type, value));
@@ -30,29 +30,35 @@ function widgetFieldValueRules(data: ValueMapNode, group: boolean): Rule {
   if (is([N.GRAPH, V.GRAPH], [N.GRAPH_PROTOTYPE, V.GRAPH_PROTOTYPE])) {
     return map({ host: required, name: required });
   }
-  if (
-    is(
-      ...(group ? [[N.GROUP, V.GROUP] as [string, number]] : []),
-      [N.MAP, V.MAP],
-      [N.SERVICE, V.SERVICE],
-      [N.SLA, V.SLA],
-      [N.ACTION, V.ACTION],
-      [N.MEDIA_TYPE, V.MEDIA_TYPE],
-    )
-  ) {
-    return map({ name: required });
+  if (level >= 70) {
+    if (
+      is(
+        ...(level >= 80 ? [[N.GROUP, V.GROUP] as [string, number]] : []),
+        [N.MAP, V.MAP],
+        [N.SERVICE, V.SERVICE],
+        [N.SLA, V.SLA],
+        [N.ACTION, V.ACTION],
+        [N.MEDIA_TYPE, V.MEDIA_TYPE],
+      )
+    ) {
+      return map({ name: required });
+    }
+    if (is([N.USER, V.USER])) return map({ username: required });
   }
-  if (is([N.USER, V.USER])) return map({ username: required });
   return { type: XML.STRING | XML.REQUIRED };
 }
 
-/** `getWidgetFieldValueExtendedRules` версии 7.0–7.4. */
-export const getWidgetFieldValueExtendedRules70: WidgetFieldRules = (data) =>
-  widgetFieldValueRules(data, false);
+/** `getWidgetFieldValueExtendedRules@fd74ab68` версии 5.2–6.4 (без MAP…USER). */
+export const getWidgetFieldValueExtendedRules52: WidgetFieldRules = (data) =>
+  widgetFieldValueRules(data, 52);
 
-/** `getWidgetFieldValueExtendedRules` версии 8.0+ (добавлен тип GROUP). */
+/** `getWidgetFieldValueExtendedRules@bec0c34e` версии 7.0–7.4. */
+export const getWidgetFieldValueExtendedRules70: WidgetFieldRules = (data) =>
+  widgetFieldValueRules(data, 70);
+
+/** `getWidgetFieldValueExtendedRules@242d0223` версии 8.0+ (добавлен тип GROUP). */
 export const getWidgetFieldValueExtendedRules80: WidgetFieldRules = (data) =>
-  widgetFieldValueRules(data, true);
+  widgetFieldValueRules(data, 80);
 
 /**
  * `validateWidgetFieldValue($data, ?array $parent_data, string $path)` (C52) –

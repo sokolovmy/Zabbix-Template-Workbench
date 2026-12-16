@@ -588,3 +588,35 @@ changes, opts?)` – замены ссылок под переименовани
 - **Стили узлов:** строки – `double` (`valueRange` – контент без кавычек),
   числа/boolean/null – `plain` (`valueRange` == `range`); контейнеры и записи –
   `flow` (JSON – синтаксис с фигурными/квадратными скобками, не block).
+
+## V3 (2026-12-16)
+
+- **Расхождений карточки с кодом нет:** «27 уникальных функций в 5.0–6.4,
+  13 оставшихся» подтверждено обходом `$fn` схем; гейт сборки теперь покрывает
+  все версии 5.0–8.2 (юнион id – 31), корпус 6.0 совпадает с эталоном.
+- **`validateDateTime` не-строку не проверяет:** в PHP проверка `type` бросает
+  раньше хука, коллектор доходит до хука с любым узлом – формат проверяется
+  только для скалярной строки. В контракт добавлен код `date-format`
+  (прецедент `uuid-format` из S2); первый error не меняется.
+- **`validateMasterItem`: сравнение `$parent_data['type'] == ITEM_TYPE_DEPENDENT`
+  портировано дословно** – в файле тип стоит именем `DEPENDENT` (≠ 18 в PHP 8), ветка
+  обязательного `key` срабатывает лишь на числовых данных (после конвертации
+  констант). Движок моделирует первый проход валидации (preview) – поведение
+  совпадает с PHP.
+- **`defaultPreprocErrHandler` (ex_default) движком не зовётся:** `ex_default` –
+  поле конвертера `CDefaultImportConverter` (решение V1). Хук портирован и
+  зарегистрирован (гейт требует id), но не выдаётся через `HookRegistry.call` –
+  стадия R расширит контракт при необходимости.
+- **`validateYMaxItem@c2a0013f`/`validateYMinItem@b28cfd46` (инлайн-код 5.0) –
+  один порт с 6.2** (`validateYMaxItem@3c417e28`): делегирование 6.2 через
+  `get*ExtendedRules` семантически идентично инлайн-проверке 5.0 (включая
+  дефолт `CALCULATED` при отсутствии ключа).
+- **`validateMediaTypeParameters@6a900ba3` и `validateAuthType@3feefadf` – один
+  id, версионный строитель:** метод зовёт переопределяемый в потомках
+  `get*ExtendedRules` (5.0–6.2 и 6.4+ различаются; DIGEST – с 5.2). Строитель
+  передаётся 5-м аргументом – паттерн `validateWidgetFieldValue` из V2;
+  `validateWidgetFieldValue@53163e02` привязан к строителю 5.2 для 5.2–6.4.
+- **Удаление screens – в оркестраторе, не в движке:** `unsetLegacyScreens`
+  (`src/core/rules/prepare.ts`) зовётся из `validateDocumentCore` – порт
+  `unset($data['zabbix_export']['screens'])` из `CImportValidator::validate`
+  для 5.0/5.2 (движок = CImportValidatorGeneral про screens не знает).

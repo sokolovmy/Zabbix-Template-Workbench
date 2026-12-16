@@ -96,4 +96,24 @@ describe('validateDocumentCore', () => {
     expect(result.parseErrors.length).toBeGreaterThan(0);
     expect(result.diagnostics.length).toBeGreaterThan(0);
   });
+
+  it('V3: верхнеуровневый screens удаляется из проверки для 5.0/5.2 (CImportValidator)', () => {
+    const withScreens = (version: string) =>
+      `zabbix_export:\n  version: '${version}'\n  date: '2024-05-13T13:55:05Z'\n  screens:\n    - screenid: '1'\n      name: test\n`;
+    for (const version of ['5.0', '5.2']) {
+      const result = validateDocumentCore(withScreens(version), SCHEMAS);
+      expect(result.version, version).toBe(version);
+      expect(result.diagnostics, version).toEqual([]);
+    }
+  });
+
+  it('V3: для 6.0 screens – обычный тег, unexpected tag (удаление только 5.0/5.2)', () => {
+    const result = validateDocumentCore(
+      "zabbix_export:\n  version: '6.0'\n  date: '2024-05-13T13:55:05Z'\n  screens:\n    - screenid: '1'\n",
+      SCHEMAS,
+    );
+    expect(result.diagnostics.map((d) => d.message)).toEqual([
+      'Invalid tag "/zabbix_export": unexpected tag "screens".',
+    ]);
+  });
 });
