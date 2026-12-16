@@ -44,7 +44,7 @@ describe('D1c: выбор объекта с поиском (multiselect)', () =>
 
   it('master item виден у Dependent, опции items, ширина standard', () => {
     expect(rendered).toContain('data-option-source="items"');
-    expect(rendered).toMatch(/<div class="multiselect" [^>]*style="width: 453px"/);
+    expect(rendered).toMatch(/<div class="multiselect zbx-width-standard"/);
     expect(rendered).toContain('value="vm.memory.size[pavailable]"');
     const passive = renderFormHtml(itemLayout, { ...itemMockD1c, type: 'ZABBIX_PASSIVE' }, D1C);
     expect(passive).not.toContain('data-option-source="items"');
@@ -118,7 +118,12 @@ describe('D1c: шаги препроцессинга – строки, раск�
     expect(step).toContain('<div class="step-action">');
     expect(step).toContain('<div class="on-fail-options">');
     expect(step).toContain('>Custom on fail</label>');
-    expect(step).toContain('value="return (100-value);"');
+    // H2: параметры шага JAVASCRIPT – редактор кода (textarea-фолбэк со
+    // значением; CodeMirror монтируется в webview, editors.ts).
+    expect(step).toContain(
+      '<div class="zbx-code-field zbx-code-field-cell" data-path="parameters" data-lang="javascript">',
+    );
+    expect(step).toContain('>return (100-value);</textarea>');
   });
 
   it('Custom on fail раскрыт, если error_handler != ORIGINAL_ERROR', () => {
@@ -147,7 +152,7 @@ describe('D1c: шаги препроцессинга – строки, раск�
 
   it('0 шагов: шапка скрыта, Add disabled (как в эталоне)', () => {
     const empty = renderFormHtml(itemLayout, itemMock, V82);
-    expect(empty).toContain('<li class="preprocessing-list-head" style="display: none;">');
+    expect(empty).toContain('<li class="preprocessing-list-head preprocessing-list-head-empty">');
     expect(empty).toContain('class="btn-link element-table-add" disabled="">Add</button>');
     expect(empty).not.toContain('preprocessing-list-item');
   });

@@ -14,6 +14,10 @@
  * multiselect master item, на Preprocessing – карточки шагов с раскрытым
  * блоком Custom on fail у второго шага.
  *
+ * H2: сценарий `?scenario=code` (вычисляемый айтем: формула в `params` и
+ * шаг JAVASCRIPT) при строгом CSP страницы →
+ * docs/shots/item-code-<вкладка>-<тема>.png: редакторы кода с подсветкой.
+ *
  * Запуск: npm run shots (собирает и запускает скрипт).
  */
 import { chromium, type Browser, type LaunchOptions } from 'playwright';
@@ -26,6 +30,7 @@ const GALLERY_URL =
 const FORM_URL =
   'file://' + path.resolve(process.cwd(), 'src', 'webview', 'form', 'item-preview.html');
 const FORM_D1C_URL = FORM_URL + '?scenario=d1c';
+const FORM_CODE_URL = FORM_URL + '?scenario=code';
 const THEMES = ['light', 'dark', 'hc-dark'] as const;
 /** Вкладки формы Item (D1b): id панели → имя вкладки для PNG. */
 const FORM_TABS: [string, string][] = [
@@ -35,6 +40,11 @@ const FORM_TABS: [string, string][] = [
 ];
 /** D1c: вкладки сценария с вложенными блоками. */
 const FORM_D1C_TABS: [string, string][] = [
+  ['item-tab', 'Item'],
+  ['processing-tab', 'Preprocessing'],
+];
+/** H2: вкладки сценария с полями кода. */
+const FORM_CODE_TABS: [string, string][] = [
   ['item-tab', 'Item'],
   ['processing-tab', 'Preprocessing'],
 ];
@@ -110,6 +120,23 @@ async function main(): Promise<void> {
         const out = path.join(OUT_DIR, `item-d1c-${tabName}-${theme}.png`);
         await page.screenshot({ path: out, fullPage: true });
         console.log(`item-d1c/${tabName}/${theme} -> ${path.relative(process.cwd(), out)}`);
+      }
+      await page.click('a[href="#item-tab"]');
+    }
+
+    // H2: сценарий с полями кода – формула (Item) и шаг JAVASCRIPT
+    // (Preprocessing); строгий CSP страницы (nonce).
+    await page.goto(FORM_CODE_URL);
+    await page.waitForLoadState('load');
+    for (const theme of THEMES) {
+      await page.click(`[data-theme-btn="${theme}"]`);
+      await page.waitForTimeout(200);
+      for (const [tabId, tabName] of FORM_CODE_TABS) {
+        await page.click(`a[href="#${tabId}"]`);
+        await page.waitForTimeout(100);
+        const out = path.join(OUT_DIR, `item-code-${tabName}-${theme}.png`);
+        await page.screenshot({ path: out, fullPage: true });
+        console.log(`item-code/${tabName}/${theme} -> ${path.relative(process.cwd(), out)}`);
       }
       await page.click('a[href="#item-tab"]');
     }

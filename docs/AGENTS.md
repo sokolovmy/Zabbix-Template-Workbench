@@ -7,6 +7,7 @@
 ## Правила
 
 - Одна сессия выполняет одну подзадачу из `docs/tasks/`.
+- Испольуй Playwright
 - TypeScript `strict`, сборка в CommonJS через esbuild (`format: cjs`, `external: ['vscode']`).
 - Лицензия AGPL-3.0. Никаких `extensionDependencies` и чужих языковых серверов; npm-библиотеки с совместимой лицензией разрешены.
 - Источник истины по структуре – PHP-код Zabbix (коммит в `zabbix.lock`). Не придумывай поля по памяти. PHP нужен только при разработке.

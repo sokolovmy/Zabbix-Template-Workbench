@@ -51,6 +51,15 @@ html[data-theme='light'] {
   --vscode-badge-foreground: #ffffff;
   --vscode-activityWarningBadge-background: #f2c94c;
   --vscode-activityWarningBadge-foreground: #202020;
+  /* H2: цвета токенов подсветки кода (charts.* – реальные цвета темы). */
+  --vscode-charts-purple: #652d90;
+  --vscode-charts-orange: #d18616;
+  --vscode-charts-green: #388a34;
+  --vscode-charts-blue: #1a5cff;
+  --vscode-charts-yellow: #667309;
+  --vscode-charts-red: #ad0707;
+  --vscode-editor-selectionBackground: #0069cc40;
+  --vscode-editorCursor-foreground: #202020;
 }
 
 html[data-theme='dark'] {
@@ -87,6 +96,15 @@ html[data-theme='dark'] {
   --vscode-badge-foreground: #ffffff;
   --vscode-activityWarningBadge-background: #cca700;
   --vscode-activityWarningBadge-foreground: #202020;
+  /* H2: цвета токенов подсветки кода (2026-dark). */
+  --vscode-charts-purple: #ad80d7;
+  --vscode-charts-orange: #cd861a;
+  --vscode-charts-green: #86cf86;
+  --vscode-charts-blue: #57a3f8;
+  --vscode-charts-yellow: #e0b97f;
+  --vscode-charts-red: #ef8773;
+  --vscode-editor-selectionBackground: #276782dd;
+  --vscode-editorCursor-foreground: #bbbebf;
 }
 
 html[data-theme='hc-dark'] {
@@ -126,4 +144,14 @@ html[data-theme='hc-dark'] {
   --vscode-activityWarningBadge-background: #cca700;
   --vscode-activityWarningBadge-foreground: #202020;
   --vscode-selection-background: #008000;
+  /* H2: hc_black не определяет charts.* – приближение по 2026-dark;
+     выделение и курсор – как в hc_black/приближение D1a. */
+  --vscode-charts-purple: #ad80d7;
+  --vscode-charts-orange: #cd861a;
+  --vscode-charts-green: #86cf86;
+  --vscode-charts-blue: #57a3f8;
+  --vscode-charts-yellow: #e0b97f;
+  --vscode-charts-red: #ef8773;
+  --vscode-editor-selectionBackground: #008000;
+  --vscode-editorCursor-foreground: #ffffff;
 }

@@ -8,8 +8,14 @@
  * extension ведёт черновик и применяет его в документ одним `WorkspaceEdit`.
  * Webview не пишет в документ напрямую и не шлёт `edit` в ответ на `state`
  * (только перерисовка) – циклов синхронизации нет.
+ *
+ * H2: поля с вложенным кодом – редакторы CodeMirror (`editors.ts`).
+ * Сообщения `state` при том же узле, раскладке и наборе видимых строк
+ * обрабатываются мягко: значения контролов и документы редакторов
+ * обновляются на месте (программно, без `edit`); иначе – полная
+ * перерисовка с монтажом редакторов заново.
  */
-import { renderFormHtml } from './render';
+import { renderFormHtml, scalarOf, visibleRowIds } from './render';
 import type {
   ExtensionMessage,
   FormLayout,
@@ -19,6 +25,16 @@ import type {
   OptionSource,
   WebviewMessage,
 } from '../../../docs/contracts/view';
+import {
+  bindEnlargeButtons,
+  closeEnlargeOverlays,
+  destroyCodeEditors,
+  mountCodeEditors,
+  syncCodeEditors,
+  syncOverlayEditors,
+  type CodeEditorOptions,
+} from './editors';
+import type { EditorView } from '@codemirror/view';
 
 type OptionSourceKind = OptionSource['kind'];
 import { layoutRows } from '../../core/form/locate';
@@ -39,11 +55,28 @@ const vscode = window.acquireVsCodeApi();
 let currentNode: string | null = null;
 let currentLayout: FormLayout | null = null;
 let currentValues: Record<string, FormValue> = {};
+let currentVersion: string | null = null;
 let rowsById: Map<string, FormRow> = new Map();
 let pendingOptions: Map<number, (opts: FormOption[]) => void> = new Map();
 let optionsSeq = 1;
+/** H2: редакторы кода по путям полей (мягкая синхронизация `state`). */
+let codeEditors: Map<string, EditorView> = new Map();
 
 const root = document.getElementById('form-root');
+
+/** Nonce для style-тегов CodeMirror (строгий CSP; кладёт extension). */
+function cspNonce(): string {
+  return document.querySelector<HTMLMetaElement>('meta[name="zbx-csp-nonce"]')?.content ?? '';
+}
+
+/** Опции монтажа редакторов: правка пользователя → сообщение `edit`. */
+function codeEditorOptions(): CodeEditorOptions {
+  return {
+    nonce: cspNonce(),
+    version: currentVersion,
+    onEdit: (path, value) => sendEdit(path, value),
+  };
+}
 
 function post(msg: WebviewMessage): void {
   vscode.postMessage(msg);
@@ -187,16 +220,95 @@ function initRowToggles(container: HTMLElement): void {
   });
 }
 
-/** Перерисовать форму по `state`. */
+/** H2: одинаковый набор id строк (порядок – как в раскладке). */
+const sameIds = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
+/**
+ * H2: мягкое обновление – если узел, раскладка и версия не изменились и
+ * набор видимых строк тот же, значения контролов и документы редакторов
+ * обновляются на месте (программно, без `edit`); иначе – полная перерисовка
+ * с монтажом редакторов заново.
+ */
 function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
+  const prevNode = currentNode;
+  const prevLayout = currentLayout;
+  const prevVersion = currentVersion;
+  const prevValues = currentValues;
   currentNode = msg.nodeId;
   currentLayout = msg.layout;
-  currentValues = msg.values;
+  currentVersion = msg.version;
   rowsById = new Map(layoutRows(msg.layout).map((r) => [r.id, r]));
+
+  const renderOpts = { version: msg.version ?? undefined };
+  const soft =
+    root !== null &&
+    prevNode === msg.nodeId &&
+    prevLayout !== null &&
+    prevVersion === msg.version &&
+    JSON.stringify(prevLayout) === JSON.stringify(msg.layout) &&
+    sameIds(
+      visibleRowIds(prevLayout, prevValues, { version: prevVersion ?? undefined }),
+      visibleRowIds(msg.layout, msg.values, renderOpts),
+    );
+  if (soft && root !== null) {
+    currentValues = msg.values;
+    applyValuesInPlace(root, msg.values);
+    syncCodeEditors(codeEditors, msg.values);
+    syncOverlayEditors(msg.values);
+    return;
+  }
+
+  currentValues = msg.values;
   if (!root) return;
-  root.innerHTML = renderFormHtml(msg.layout, msg.values, { version: msg.version ?? undefined });
+  destroyCodeEditors(codeEditors);
+  closeEnlargeOverlays();
+  root.innerHTML = renderFormHtml(msg.layout, msg.values, renderOpts);
   initPickers(root);
   initRowToggles(root);
+  codeEditors = mountCodeEditors(root, codeEditorOptions());
+}
+
+/** H2: обновление значений контролов на месте (мягкое обновление `state`). */
+function applyValuesInPlace(root: HTMLElement, values: Record<string, FormValue>): void {
+  root.querySelectorAll<HTMLElement>('[name]').forEach((el) => {
+    const name = el.getAttribute('name') ?? '';
+    if (name === '') return;
+    if (el.closest('.zbx-code-field') !== null) return; // значение – у редактора
+    const value = values[name];
+    if (el instanceof HTMLInputElement) {
+      if (el.type === 'checkbox') {
+        const row = rowsById.get(el.id);
+        el.checked = value !== undefined && scalarOf(value) === (row?.checkedValue ?? '1');
+      } else if (el.type === 'radio') {
+        el.checked = value !== undefined && scalarOf(value) === el.value;
+      } else if (el.type === 'hidden') {
+        const next = scalarOf(value);
+        if (el.value !== next) el.value = next;
+        const control = el.closest('.multiselect-control');
+        if (control !== null) {
+          const search = control.querySelector<HTMLInputElement>('input[type="text"]');
+          if (search !== null) {
+            let label = next;
+            const options = Array.from(control.querySelectorAll<HTMLElement>('[role="option"]'));
+            for (const option of options) {
+              if ((option.dataset.value ?? '') === next) {
+                label = option.textContent ?? next;
+                break;
+              }
+            }
+            search.value = label;
+          }
+        }
+      } else {
+        const next = scalarOf(value);
+        if (el.value !== next) el.value = next;
+      }
+    } else if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) {
+      const next = scalarOf(value);
+      if (el.value !== next) el.value = next;
+    }
+  });
 }
 
 function applyOptionsResult(msg: Extract<ExtensionMessage, { type: 'options-result' }>): void {
@@ -210,8 +322,10 @@ function applyOptionsResult(msg: Extract<ExtensionMessage, { type: 'options-resu
 function applyDiagnostics(msg: Extract<ExtensionMessage, { type: 'diagnostics' }>): void {
   if (!root) return;
   const byPath = new Map(msg.entries.map((e) => [e.path, e]));
-  root.querySelectorAll<HTMLElement>('[name]').forEach((el) => {
-    const name = el.getAttribute('name') ?? '';
+  // H2: у полей-редакторов значение носит textarea-фолбэк (скрыт), поэтому
+  // класс ошибки получаем и на контейнере `.zbx-code-field` (видимая рамка).
+  root.querySelectorAll<HTMLElement>('[name], .zbx-code-field[data-path]').forEach((el) => {
+    const name = el.getAttribute('name') ?? el.dataset.path ?? '';
     const entry = byPath.get(name);
     if (entry) {
       el.classList.add('zbx-form-error');
@@ -253,6 +367,14 @@ if (root) {
     }
     handleChange(e);
   });
+  // H2: «Открыть крупно» – оверлей с большим редактором того же поля
+  // (слушатель на корне живёт между перерисовками, вешается один раз).
+  bindEnlargeButtons(root, () => ({
+    nonce: cspNonce(),
+    version: currentVersion,
+    onEdit: (path, value) => sendEdit(path, value),
+    getValue: (path) => scalarOf(currentValues[path]),
+  }));
 }
 
 post({ type: 'ready' });

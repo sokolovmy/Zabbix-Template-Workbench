@@ -115,6 +115,8 @@
     "reference:build": "npx esbuild scripts/reference/capture.ts --bundle --platform=node --format=cjs --outfile=dist/reference-capture.js --external:playwright",
     "shots": "npm run shots:build && npm run preview:build && node dist/shots.js",
     "shots:build": "npx esbuild scripts/shots.ts --bundle --platform=node --format=cjs --outfile=dist/shots.js --external:playwright",
+    "check:editor": "npm run check:editor:build && npm run preview:build && node dist/check-editor.js",
+    "check:editor:build": "npx esbuild scripts/check-editor.ts --bundle --platform=node --format=cjs --outfile=dist/check-editor.js --external:playwright",
     "preview:build": "npx esbuild src/webview/form/preview.ts --bundle --platform=browser --format=iife --outfile=dist/form-preview.js"
   },
   "devDependencies": {
@@ -128,5 +130,14 @@
     "prettier": "^3.3.3",
     "typescript": "^5.6.3",
     "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5"
   }
 }

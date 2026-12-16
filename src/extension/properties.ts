@@ -450,11 +450,15 @@ export function createPropertiesProvider(
     const base = webview.asWebviewUri(vscode.Uri.file(path.join(extensionPath, 'dist', 'webview')));
     const css = (name: string): string =>
       `<link rel="stylesheet" href="${webview.asWebviewUri(vscode.Uri.file(path.join(extensionPath, 'src', 'webview', 'styles', name)))}" />`;
+    // H2: строгий CSP – стили только по nonce (CodeMirror монтирует свои
+    // style-теги с этим nonce, `EditorView.cspNonce`; webview читает его из
+    // meta и передаёт редакторам).
     return `<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${base} 'unsafe-inline'; font-src ${base}; img-src ${base} data:; script-src 'nonce-${nonce}';" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${base} 'nonce-${nonce}'; font-src ${base}; img-src ${base} data:; script-src 'nonce-${nonce}';" />
+<meta name="zbx-csp-nonce" content="${nonce}" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 ${css('themes.css')}
 ${css('zbx-form.css')}

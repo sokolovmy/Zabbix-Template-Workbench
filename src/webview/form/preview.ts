@@ -3,10 +3,13 @@
  * D1b: точка входа страницы предпросмотра формы Item (`item-preview.html`).
  * D1c: сценарий `?scenario=d1c` – мок с вложенными блоками (`item.mock-d1c.ts`):
  * multiselect'ы с поиском и шаги препроцессинга.
+ * H2: сценарий `?scenario=code` – вычисляемый айтем (`item.mock-code.ts`):
+ * редакторы кода (формула + шаг JAVASCRIPT) при строгом CSP страницы.
  *
  * Рендерит `itemLayout` с моками через `renderFormHtml` и включает кнопки тем,
  * переключение вкладок (как галерея D1a), поведение D1c: поиск в списках
- * multiselect и раскрытие строк таблиц по кнопке. Бандл собирается
+ * multiselect и раскрытие строк таблиц по кнопке; H2: монтаж редакторов кода
+ * (`editors.ts`, nonce из `<meta name="zbx-csp-nonce">`). Бандл собирается
  * `npm run preview:build` в `dist/form-preview.js` (file://).
  * Данные – только моки; значения из файла подставит webview (F2) через
  * сообщение `state` (контракт `view.ts`).
@@ -14,7 +17,9 @@
 import { itemLayout } from '../../core/forms/item.layout';
 import { itemMock, itemMockOptions } from './item.mock';
 import { itemMockD1c, itemMockD1cOptions } from './item.mock-d1c';
-import { renderFormHtml } from './render';
+import { itemMockCode } from './item.mock-code';
+import { renderFormHtml, scalarOf } from './render';
+import { bindEnlargeButtons, mountCodeEditors } from './editors';
 
 /**
  * D1c: multiselect с поиском – фильтр списка `.multiselect-available` по
@@ -115,7 +120,7 @@ function main(): void {
     return;
   }
   const scenario = new URLSearchParams(window.location.search).get('scenario');
-  const mock = scenario === 'd1c' ? itemMockD1c : itemMock;
+  const mock = scenario === 'd1c' ? itemMockD1c : scenario === 'code' ? itemMockCode : itemMock;
   const options = scenario === 'd1c' ? itemMockD1cOptions : itemMockOptions;
   root.innerHTML = renderFormHtml(itemLayout, mock, { options, version: '8.2' });
 
@@ -152,6 +157,18 @@ function main(): void {
 
   initPickers(root);
   initRowToggles(root);
+
+  // H2: редакторы кода при строгом CSP страницы (nonce из meta). vscode API
+  // нет – правки никуда не отправляются, документ меняется только локально.
+  const nonce =
+    document.querySelector<HTMLMetaElement>('meta[name="zbx-csp-nonce"]')?.content ?? '';
+  mountCodeEditors(root, { nonce, version: '8.2', onEdit: () => {} });
+  bindEnlargeButtons(root, () => ({
+    nonce,
+    version: '8.2',
+    onEdit: () => {},
+    getValue: (path) => scalarOf(mock[path]),
+  }));
 }
 
 main();

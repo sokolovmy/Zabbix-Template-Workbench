@@ -901,3 +901,212 @@
     grid-column: 1;
   }
 }
+
+/* --- H2: поля с вложенным кодом (CodeMirror 6). Плейсхолдер
+   .zbx-code-field: тулбар с кнопкой «Открыть крупно», textarea-фолбэк
+   (скрыт после монтажа редактора) и контейнер .zbx-code-editor. Цвета
+   только из темы; базовую тему CodeMirror переопределяет EditorView.theme
+   (editors.ts), токены – классы .zbx-tok-* (общие для полей формы и
+   оверлея «Открыть крупно»). --- */
+
+.zbx-form .zbx-code-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.zbx-form .zbx-code-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.zbx-form .zbx-code-toolbar .zbx-code-enlarge {
+  height: auto;
+  min-height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.zbx-form .zbx-code-field .zbx-code-editor {
+  width: 100%;
+  min-width: 0;
+}
+
+.zbx-form .zbx-code-field .cm-editor {
+  border: 1px solid var(--vscode-input-border);
+  border-radius: 2px;
+  font-size: 13px;
+}
+
+.zbx-form .zbx-code-field .cm-editor.cm-focused {
+  border-color: var(--vscode-focusBorder);
+  outline: none;
+}
+
+.zbx-form .zbx-code-field-cell .cm-editor {
+  font-size: 12px;
+}
+
+/* textarea-фолбэк скрыт, пока редактор смонтирован. */
+.zbx-form .zbx-code-mounted > .zbx-code-fallback {
+  display: none;
+}
+
+/* Диагностика по полю: рамка редактора – цвет ошибки. */
+.zbx-form .zbx-code-field.zbx-form-error .cm-editor {
+  border-color: var(--vscode-errorForeground);
+}
+
+/* Токены подсветки (JS/JSON – готовые режимы, выражения/формулы –
+   exprTokens.ts). Без привязки к .zbx-form: оверлей «Открыть крупно»
+   вне формы. */
+.zbx-tok-keyword {
+  color: var(--vscode-charts-purple);
+}
+
+.zbx-tok-string {
+  color: var(--vscode-charts-orange);
+}
+
+.zbx-tok-number {
+  color: var(--vscode-charts-green);
+}
+
+.zbx-tok-comment {
+  color: var(--vscode-descriptionForeground);
+  font-style: italic;
+}
+
+.zbx-tok-operator {
+  color: var(--vscode-editor-foreground);
+}
+
+.zbx-tok-function {
+  color: var(--vscode-textLink-foreground);
+}
+
+.zbx-tok-variable {
+  color: var(--vscode-charts-blue);
+}
+
+.zbx-tok-property {
+  color: var(--vscode-charts-blue);
+}
+
+.zbx-tok-macro {
+  color: var(--vscode-charts-yellow);
+}
+
+.zbx-tok-regexp {
+  color: var(--vscode-charts-red);
+}
+
+.zbx-tok-error {
+  text-decoration: underline wavy var(--vscode-errorForeground);
+}
+
+/* --- H2: «Открыть крупно» – оверлей с большим редактором того же поля
+   (вне .zbx-form: монтируется в body, перерисовка формы его не снимает). --- */
+
+.zbx-code-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zbx-code-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: var(--vscode-editor-background);
+  opacity: 0.7;
+}
+
+.zbx-code-overlay-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(860px, 90vw);
+  height: min(600px, 80vh);
+  padding: 10px;
+  background-color: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border);
+  border-radius: 4px;
+}
+
+.zbx-code-overlay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zbx-code-overlay-title {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zbx-code-overlay-close {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 11px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--vscode-textLink-foreground);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.zbx-code-overlay-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+.zbx-code-overlay-editor .cm-editor {
+  height: 100%;
+  font-size: 14px;
+  border: 1px solid var(--vscode-input-border);
+  border-radius: 2px;
+}
+
+.zbx-code-overlay-editor .cm-editor.cm-focused {
+  border-color: var(--vscode-focusBorder);
+  outline: none;
+}
+
+/* --- H2: ширины полей и колонки – классами вместо инлайн-стилей
+   (строгий CSP блокирует атрибуты style). Ширины как в Zabbix
+   (ZBX_TEXTAREA_*_WIDTH, решение D1a). --- */
+
+.zbx-form .zbx-width-small {
+  width: 150px;
+}
+
+.zbx-form .zbx-width-medium {
+  width: 270px;
+}
+
+.zbx-form .zbx-width-standard {
+  width: 453px;
+}
+
+.zbx-form .zbx-width-full {
+  width: 100%;
+}
+
+.zbx-form .zbx-col-drag {
+  width: 20px;
+}
+
+/* Шапка списка шагов при 0 шагов (как в эталоне – display: none). */
+.zbx-form .preprocessing-list-head-empty {
+  display: none;
+}

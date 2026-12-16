@@ -17,11 +17,16 @@
  * вставки в webview (правило D1: никакого `innerHTML` с данными файла –
  * рендерер не подставляет данные без экранирования).
  *
- * Не часть D1c (записано в `docs/handoff/D1c.md`): `control: code` рисуется
- * textarea (multilineinput Zabbix – задача правок); опции select'ов берутся
+ * Не часть D1c (записано в `docs/handoff/D1c.md`): опции select'ов берутся
  * только из раскладки/`opts.options` (пустые опции – запрос в
  * `docs/handoff/D1-requests.md`); подключение раскрывающихся карточек
  * overrides ждёт раскладку discovery-rule (F1).
+ *
+ * H2: поля с вложенным кодом (`control: code`, `posts` при `post_type:
+ * JSON`, `parameters` шагов JAVASCRIPT) рисуются плейсхолдером
+ * `.zbx-code-field` (textarea-фолбэк + контейнер редактора + кнопка
+ * «Открыть крупно»); CodeMirror монтируется в webview (`editors.ts`),
+ * язык поля – `codeLang.ts`.
  */
 import type {
   FormLayout,
@@ -32,6 +37,7 @@ import type {
   TableColumn,
 } from '../../../docs/contracts/view';
 import { evaluateVisible } from '../../core/forms/visibility';
+import { codeLanguageFor, stepCodeLanguage, type CodeLanguage } from './codeLang';
 
 export interface RenderOptions {
   /** Разрешённые опции строк с `optionSource` (id строки → список). */
@@ -40,13 +46,17 @@ export interface RenderOptions {
   version?: string;
 }
 
-/** Ширины полей как в Zabbix (`ZBX_TEXTAREA_*_WIDTH`, решение D1a). */
-const WIDTH_PX: Record<string, string> = {
-  small: '150px',
-  medium: '270px',
-  standard: '453px',
-  full: '100%',
-};
+/**
+ * H2: ширины полей – классами, а не инлайн-стилями: строгий CSP
+ * (properties.ts) блокирует атрибуты `style`. Ширины те же, что в Zabbix
+ * (`ZBX_TEXTAREA_*_WIDTH`, решение D1a) – значения в `zbx-form.css`.
+ */
+const widthClass = (row: FormRow): string =>
+  row.width === undefined ? '' : ` zbx-width-${row.width}`;
+
+/** Ширина отдельным атрибутом class (для элементов без своего class). */
+const widthAttr = (row: FormRow): string =>
+  row.width === undefined ? '' : ` class="zbx-width-${row.width}"`;
 
 /**
  * D1c: `optionSource`-строки, которые Zabbix рисует multiselect'ом с поиском
@@ -108,7 +118,8 @@ const escapeHtml = (value: string): string =>
 
 const esc = (value: string | null | undefined): string => escapeHtml(value ?? '');
 
-const scalarOf = (value: FormValue | undefined | null): string =>
+/** Скаляр значения формы → текст (webview синхронизирует контролы тем же). */
+export const scalarOf = (value: FormValue | undefined | null): string =>
   value === undefined || value === null ? '' : typeof value === 'string' ? value : String(value);
 
 /** Версия `version` не старше `since` (сравнение major.minor). */
@@ -131,11 +142,6 @@ const rowVisible = (
     return false;
   }
   return row.visibleIf === undefined || evaluateVisible(row.visibleIf, values);
-};
-
-const widthStyle = (row: FormRow): string => {
-  const width = row.width === undefined ? undefined : WIDTH_PX[row.width];
-  return width === undefined ? '' : ` style="width: ${width}"`;
 };
 
 const optionsOf = (row: FormRow, opts: RenderOptions): FormOption[] =>
@@ -173,9 +179,9 @@ function renderPicker(
       : `<input type="hidden" name="${esc(row.path)}" value="${esc(current)}" />`;
   return (
     `<div class="multiselect-control">` +
-    `<div class="multiselect" role="application" data-field-type="multiselect" data-option-source="${esc(
+    `<div class="multiselect${widthClass(row)}" role="application" data-field-type="multiselect" data-option-source="${esc(
       row.optionSource?.kind ?? '',
-    )}"${widthStyle(row)}>` +
+    )}">` +
     hidden +
     `<input type="text" class="input" id="${esc(row.id)}" autocomplete="off" placeholder="type here to search" value="${esc(
       currentLabel,
@@ -205,7 +211,7 @@ function renderSelect(
     )
     .join('');
   const required = row.required === true ? ' aria-required="true"' : '';
-  return `<select id="${esc(row.id)}" name="${esc(row.path ?? row.id)}"${required}${widthStyle(
+  return `<select id="${esc(row.id)}" name="${esc(row.path ?? row.id)}"${required}${widthAttr(
     row,
   )}>${options}</select>`;
 }
@@ -239,11 +245,11 @@ function renderTextLike(row: FormRow, values: Record<string, FormValue>, tag: st
   const value = esc(scalarOf(row.path === null ? undefined : values[row.path]));
   const required = row.required === true ? ' aria-required="true"' : '';
   if (tag === 'textarea') {
-    return `<textarea id="${esc(row.id)}" name="${esc(row.path ?? row.id)}" rows="7"${required}${widthStyle(
+    return `<textarea id="${esc(row.id)}" name="${esc(row.path ?? row.id)}" rows="7"${required}${widthAttr(
       row,
     )}>${value}</textarea>`;
   }
-  return `<input type="${tag}" id="${esc(row.id)}" name="${esc(row.path ?? row.id)}" value="${value}"${required}${widthStyle(
+  return `<input type="${tag}" id="${esc(row.id)}" name="${esc(row.path ?? row.id)}" value="${value}"${required}${widthAttr(
     row,
   )} />`;
 }
@@ -280,7 +286,7 @@ function renderCellControl(
     default:
       return `<input type="text" name="${esc(column.path ?? '')}"${idAttr} value="${esc(
         value,
-      )}"${required} style="width: 100%" />`;
+      )}"${required} class="zbx-width-full" />`;
   }
 }
 
@@ -316,7 +322,7 @@ function renderNestedTable(group: TableColumn, record: Record<string, FormValue>
   const cols = columns.map(() => '<col />').join('');
   return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
     group.path ?? '',
-  )}"><colgroup><col style="width: 20px" />${cols}<col /></colgroup><thead><tr><th></th>${head}<th></th></tr></thead><tbody>${body}<tr><td colspan="${
+  )}"><colgroup><col class="zbx-col-drag" />${cols}<col /></colgroup><thead><tr><th></th>${head}<th></th></tr></thead><tbody>${body}<tr><td colspan="${
     columns.length + 2
   }"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
 }
@@ -365,7 +371,7 @@ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
   const cols = columns.map(() => '<col />').join('');
   return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
     row.path ?? row.id,
-  )}"><colgroup><col style="width: 20px" />${cols}${expandable ? '<col />' : ''}<col /></colgroup><thead><tr><th></th>${head}${
+  )}"><colgroup><col class="zbx-col-drag" />${cols}${expandable ? '<col />' : ''}<col /></colgroup><thead><tr><th></th>${head}${
     expandable ? '<th></th>' : ''
   }<th></th></tr></thead><tbody>${body}<tr><td colspan="${detailsColspan}"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
 }
@@ -403,8 +409,15 @@ function renderStepList(row: FormRow, values: Record<string, FormValue>): string
         failColumn === undefined ? undefined : record[failColumn.path ?? ''],
       );
       const onFail = failValue !== '' && failValue !== '0' && failValue !== 'ORIGINAL_ERROR';
-      const cell = (column: TableColumn | undefined, id?: string): string =>
-        column === undefined ? '' : renderCellControl(column, record, id);
+      const cell = (column: TableColumn | undefined, id?: string): string => {
+        if (column === undefined) return '';
+        // H2: параметры шага JAVASCRIPT – редактор кода (как H1)
+        if (column === parametersColumn) {
+          const lang = stepCodeLanguage(record);
+          if (lang !== null) return renderStepCellCode(column, record, lang);
+        }
+        return renderCellControl(column, record, id);
+      };
       return (
         `<li class="preprocessing-list-item" data-step="${index}">` +
         `<div class="preprocessing-step">` +
@@ -430,9 +443,8 @@ function renderStepList(row: FormRow, values: Record<string, FormValue>): string
     .join('');
 
   const head =
-    '<li class="preprocessing-list-head"' +
-    (records.length === 0 ? ' style="display: none;"' : '') +
-    '><div class="step-name">Name</div><div class="step-parameters">Parameters</div>' +
+    `<li class="preprocessing-list-head${records.length === 0 ? ' preprocessing-list-head-empty' : ''}">` +
+    '<div class="step-name">Name</div><div class="step-parameters">Parameters</div>' +
     '<div class="step-on-fail" title="Custom on fail">Custom on fail</div>' +
     '<div class="step-action">Actions</div></li>';
   const foot =
@@ -445,14 +457,62 @@ function renderStepList(row: FormRow, values: Record<string, FormValue>): string
   )}">${head}${steps}${foot}</ul>`;
 }
 
+/**
+ * H2: плейсхолдер редактора кода (webview монтирует CodeMirror в
+ * `.zbx-code-editor`, `editors.ts`). textarea – фолбэк без JS и носитель
+ * значения для рендерера; кнопка «Открыть крупно» – оверлей с большим
+ * редактором того же поля. Ширина – как у остальных полей строки.
+ */
+function renderCodeField(
+  row: FormRow,
+  values: Record<string, FormValue>,
+  lang: CodeLanguage,
+): string {
+  const value = esc(scalarOf(row.path === null ? undefined : values[row.path]));
+  const required = row.required === true ? ' aria-required="true"' : '';
+  const path = row.path ?? row.id;
+  return (
+    `<div class="zbx-code-field${widthClass(row)}" data-path="${esc(path)}" data-lang="${lang}" data-row="${esc(
+      row.id,
+    )}">` +
+    `<div class="zbx-code-toolbar"><button type="button" class="btn-link zbx-code-enlarge" data-path="${esc(
+      path,
+    )}" data-lang="${lang}" title="Открыть крупно">Открыть крупно</button></div>` +
+    `<textarea class="zbx-code-fallback" id="${esc(row.id)}" name="${esc(path)}" rows="7"${required}>${value}</textarea>` +
+    `<div class="zbx-code-editor"></div>` +
+    `</div>`
+  );
+}
+
+/** H2: плейсхолдер редактора в ячейке шага препроцессинга (без кнопки). */
+function renderStepCellCode(
+  column: TableColumn,
+  record: Record<string, FormValue>,
+  lang: CodeLanguage,
+): string {
+  const value = esc(scalarOf(column.path === null ? undefined : record[column.path]));
+  return (
+    `<div class="zbx-code-field zbx-code-field-cell" data-path="${esc(
+      column.path ?? '',
+    )}" data-lang="${lang}">` +
+    `<textarea class="zbx-code-fallback" name="${esc(column.path ?? '')}" rows="3">${value}</textarea>` +
+    `<div class="zbx-code-editor"></div>` +
+    `</div>`
+  );
+}
+
 function renderControl(
   row: FormRow,
   values: Record<string, FormValue>,
   opts: RenderOptions,
 ): string {
   switch (row.control) {
-    case 'textarea':
-      return renderTextLike(row, values, 'textarea');
+    case 'textarea': {
+      const lang = codeLanguageFor(row, values);
+      return lang === null
+        ? renderTextLike(row, values, 'textarea')
+        : renderCodeField(row, values, lang);
+    }
     case 'select':
       return renderSelect(row, values, opts);
     case 'radio':
@@ -463,8 +523,12 @@ function renderControl(
       return renderTextLike(row, values, 'number');
     case 'table':
       return isStepListRow(row) ? renderStepList(row, values) : renderTable(row, values);
-    case 'code':
-      return renderTextLike(row, values, 'textarea');
+    case 'code': {
+      const lang = codeLanguageFor(row, values);
+      return lang === null
+        ? renderTextLike(row, values, 'textarea')
+        : renderCodeField(row, values, lang);
+    }
     default:
       return renderTextLike(row, values, 'text');
   }
@@ -484,6 +548,27 @@ function renderRow(row: FormRow, values: Record<string, FormValue>, opts: Render
     values,
     opts,
   )}</div>`;
+}
+
+/**
+ * H2: id видимых строк (те же условия, что у `renderFormHtml`) – webview
+ * сравнивает их между сообщениями `state`: совпал набор – мягкое обновление
+ * значений на месте, иначе полная перерисовка.
+ */
+export function visibleRowIds(
+  layout: FormLayout,
+  values: Record<string, FormValue>,
+  opts: RenderOptions = {},
+): string[] {
+  const ids: string[] = [];
+  for (const tab of layout.tabs) {
+    for (const section of tab.sections) {
+      for (const row of section.rows) {
+        if (rowVisible(row, values, opts)) ids.push(row.id);
+      }
+    }
+  }
+  return ids;
 }
 
 /**

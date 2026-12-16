@@ -2,11 +2,19 @@
 <html lang="ru" data-theme="light">
   <head>
     <meta charset="utf-8" />
+    <!-- H2: строгий CSP страницы предпросмотра – тот же механизм, что у
+         webview (properties.ts): стили и скрипты только по nonce; CodeMirror
+         монтирует свои style-теги с этим nonce (EditorView.cspNonce). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'nonce-preview'; script-src 'self' 'nonce-preview'; img-src 'self' data:; font-src 'self'"
+    />
+    <meta name="zbx-csp-nonce" content="preview" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>D1b. Предпросмотр формы Item</title>
     <link rel="stylesheet" href="../styles/themes.css" />
     <link rel="stylesheet" href="../styles/zbx-form.css" />
-    <style>
+    <style nonce="preview">
       /* Стили страницы предпросмотра (не примитивы): тулбар тем и естественная
        высота формы без рамки и ползунка, как в карточке D1. */
       body {
@@ -74,6 +82,6 @@
 
     <main class="zbx-form preview-main" id="form-root"></main>
 
-    <script src="../../../dist/form-preview.js"></script>
+    <script nonce="preview" src="../../../dist/form-preview.js"></script>
   </body>
 </html>
