@@ -123,13 +123,18 @@
     "shots:build": "npx esbuild scripts/shots.ts --bundle --platform=node --format=cjs --outfile=dist/shots.js --external:playwright",
     "check:editor": "npm run check:editor:build && npm run preview:build && node dist/check-editor.js",
     "check:editor:build": "npx esbuild scripts/check-editor.ts --bundle --platform=node --format=cjs --outfile=dist/check-editor.js --external:playwright",
-    "preview:build": "npx esbuild src/webview/form/preview.ts --bundle --platform=browser --format=iife --outfile=dist/form-preview.js"
+    "preview:build": "npx esbuild src/webview/form/preview.ts --bundle --platform=browser --format=iife --outfile=dist/form-preview.js",
+    "package": "vsce package",
+    "check:vsix": "npm run check:vsix:build && node dist/check-vsix.js",
+    "check:vsix:build": "npx esbuild scripts/check-vsix.ts --bundle --platform=node --format=cjs --outfile=dist/check-vsix.js",
+    "zabbix-updates": "node scripts/zabbix-updates.js"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.6",
     "@types/node": "^18.19.0",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^2.3.9",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.24.0",
     "mocha": "^10.7.3",
     "playwright": "^1.66.0",

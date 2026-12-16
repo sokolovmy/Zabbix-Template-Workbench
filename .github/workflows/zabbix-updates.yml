@@ -1,0 +1,27 @@
+name: Zabbix updates
+
+# Еженедельная проверка новых функций в Zabbix (карточка R1):
+# новые ветки/теги upstream и коммиты master после zabbix.lock,
+# затрагивающие код схем. Находки – в GitHub-задачу с меткой zabbix-updates.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  check:
+    name: Проверка upstream
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/zabbix-updates.js --issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -77,6 +77,10 @@ async function main(): Promise<void> {
       launchArgs: [
         workspacePath,
         '--disable-extensions',
+        // CI (GitHub Actions): песочница Electron требует user namespaces,
+        // которых в контейнере runner'а нет. Профиль одноразовый, поэтому
+        // --no-sandbox добавляется только под CI.
+        ...(process.env['CI'] ? ['--no-sandbox'] : []),
         `--user-data-dir=${path.join(profileRoot, 'data')}`,
         `--extensions-dir=${path.join(profileRoot, 'extensions')}`,
       ],

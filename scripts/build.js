@@ -5,6 +5,9 @@ const shared = {
   platform: 'node',
   target: 'node18',
   format: 'cjs',
+  // jsonc-parser: main – UMD-сборка с ленивым require("./impl/format"),
+  // который esbuild не разрешает (карточка P3); module – ESM, бандлится целиком.
+  mainFields: ['module', 'main'],
   sourcemap: true,
   logLevel: 'info',
 };

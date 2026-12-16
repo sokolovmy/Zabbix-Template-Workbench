@@ -37,6 +37,8 @@ test/            unit, integration, fixtures
 - `npm run typecheck` – `tsc --noEmit`.
 - `npm run test:unit` – vitest; `npm run test:integration` – mocha в `@vscode/test-electron` (VS Code из engines и stable); `npm test` – оба.
 - `npm run format` / `npm run format:check` – Prettier (обязателен в критериях готовности).
+- `npm run package` – `.vsix` через vsce; `npm run check:vsix` – упаковка, проверка состава и smoke-require бандла.
+- `npm run zabbix-updates [--issue]` – еженедельная проверка upstream Zabbix (CI-воркфлоу `Zabbix updates`).
 
 ## Workflow подзадачи
 

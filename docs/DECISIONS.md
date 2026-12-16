@@ -651,3 +651,42 @@ changes, opts?)` – замены ссылок под переименовани
   `{`/`[` → JSON, иначе YAML): контракт W1 не содержит поля формата, а текст
   документа – единственная модель данных (AGENTS). Шаблоны Zabbix различимы:
   YAML – `zabbix_export:`, XML – `<`, JSON – `{`.
+
+## R1 (2026-12-16)
+
+- **Publisher остаётся `holse`** (решение пользователя): заменить при появлении
+  реального аккаунта Marketplace; `.vsix` распространяется файлом, установка от
+  publisher не зависит.
+- **CI (`.github/workflows/ci.yml`)** – три джоба: формат/типы/сборка/unit;
+  интеграция (xvfb, `--no-sandbox` только под `CI` – песочница Electron в
+  контейнере runner'а без user namespaces, профиль одноразовый; кэш скачанных
+  VS Code в `.vscode-test`); схемы без diff (клон `zabbix/zabbix` на коммит
+  `zabbix.lock`: GitHub разрешает fetch произвольного SHA – проверено; PHP 8.3
+  по `ui/composer.json` `>=8.2 <8.6`; `composer install` в `ui`;
+  `npm run schemas` + `git diff --exit-code -- schemas/`).
+- **Еженедельная проверка (`scripts/zabbix-updates.js`, воркфлоу `Zabbix
+updates`, cron пн 06:00 + workflow_dispatch):** `git ls-remote` – новые ветки
+  и теги (новые версии вне поддерживаемых); GitHub compare API – коммиты master
+  после lock и файлы `ui/include/classes/import/` (код схем). Находки – одна
+  задача с меткой `zabbix-updates` (тело заменяется, дубли не плодятся); без
+  находок задача не создаётся. Задача только при находках – еженедельное
+  «без изменений» было бы шумом.
+- **`.vscodeignore` и семантика vsce v4:** паттерны – minimatch по файлам,
+  отрицания независимы от порядка, каталожный паттерн с `/` на конце раскрывается
+  в `/**`; `dist/*` НЕ исключает подкаталоги – нужен `dist/**` + отрицания.
+  Рантайм в пакете: `dist/extension.js`, `dist/webview/properties.js`,
+  `src/webview/styles/*.css` (properties.ts читает их из `src/`), `schemas/`,
+  `metadata/fields.json`, `media/`. Артефакты предпросмотра в `dist/webview`
+  (preview/host/form.css) в пакет не входят.
+- **vsce v4 имена файлов:** лицензия → `LICENSE.txt`, README → `readme.md`
+  (регистр важен только на case-sensitive ФС) – `check:vsix` учитывает оба.
+- **`mainFields: ['module', 'main']` в esbuild (build.js):** у jsonc-parser
+  `main` – UMD-сборка с ленивым `require("./impl/format")`, который esbuild не
+  разрешает: бандл падал бы на первом JSON-шаблоне (латентный баг – интеграция
+  не запускалась с P3). Решение предписано handoff P3 самого.
+- **`check:vsix`:** упаковка + проверка состава + smoke-require бандла с
+  заглушкой `vscode` – настоящий модуль в `node_modules` рядом с бандлом
+  (Node 26: `Module._load` – геттер, патчить нельзя).
+- **Чистый профиль:** установка `.vsix` из песочницы агента невозможна
+  (Electron abort в `HIServices _RegisterApplication`, A0/E1/H1) – команды
+  установки в README, финальная проверка человеком из обычного терминала.

@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    name: Формат, типы, unit-тесты
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:unit
+
+  integration:
+    name: Интеграционные тесты (VS Code)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Скачанные VS Code (engines-minimum + stable) кэшируются между прогонами.
+      - name: Кэш VS Code
+        uses: actions/cache@v4
+        with:
+          path: .vscode-test
+          key: vscode-test-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: xvfb
+        run: command -v xvfb-run >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - run: xvfb-run -a npm run test:integration
+
+  schemas:
+    name: Схемы без diff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      # Клон Zabbix ровно на коммите zabbix.lock (GitHub разрешает fetch SHA).
+      - name: Клон Zabbix на zabbix.lock
+        run: |
+          git init .zabbix
+          git -C .zabbix remote add origin https://github.com/zabbix/zabbix.git
+          git -C .zabbix fetch --depth 1 origin "$(cat zabbix.lock)"
+          git -C .zabbix checkout --force FETCH_HEAD
+      - name: composer install (ui)
+        run: composer install --working-dir=.zabbix/ui --no-interaction --no-progress --prefer-dist
+      - name: Пересборка схем
+        run: npm run schemas
+      - name: Схемы совпадают с закоммиченными
+        run: git diff --exit-code --stat -- schemas/

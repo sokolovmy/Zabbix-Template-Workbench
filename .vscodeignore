@@ -1,0 +1,35 @@
+# Артефакты разработки – не входят в .vsix (карточка R1).
+# Семантика vsce: паттерны – minimatch по файлам; каталоги с `/` на конце
+# раскрываются в `/**`, отрицания (`!`) независимы от порядка.
+.github/
+.gitignore
+.DS_Store
+.kilo/
+.kilocodeignore
+.prettierignore
+.prettierrc
+.vscode/
+.vscode-test/
+.zabbix/
+docs/
+scripts/
+test/
+node_modules/
+tsconfig.json
+vitest.config.ts
+package-lock.json
+zabbix.lock
+*.vsix
+
+# dist: только рантайм-бандлы (extension + webview панели «Свойства»).
+# В dist/webview лежат и артефакты предпросмотра (preview/host/form.css) –
+# рантайм их не читает, в пакет не берём.
+dist/**
+!dist/extension.js
+!dist/extension.js.map
+!dist/webview/properties.js
+!dist/webview/properties.js.map
+
+# src: только стили webview (properties.ts читает их по пути src/webview/styles).
+src/**
+!src/webview/styles/**
