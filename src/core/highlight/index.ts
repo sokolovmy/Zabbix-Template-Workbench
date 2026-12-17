@@ -26,7 +26,7 @@ import type {
 } from '../../../docs/contracts/highlight';
 import type { ExprToken, LegacyToken } from '../../../docs/contracts/lang';
 import { parseExpression, parseLegacyExpression } from '../lang';
-import { parseYaml } from '../parse/yaml';
+import { parseDocument } from '../document';
 import { lexJavaScript } from './js';
 import { lexJson } from './json';
 import { buildValueOffsets } from './valueMap';
@@ -243,9 +243,10 @@ function addFieldTokens(
   scalar: AstScalarNode,
   kind: 'js' | 'json' | 'expression' | 'formula',
   version: string,
+  format: 'yaml' | 'xml' | 'json',
   out: HighlightToken[],
 ): void {
-  const offsets = buildValueOffsets(text, scalar);
+  const offsets = buildValueOffsets(text, scalar, format);
   if (offsets === null) return;
   const value = scalar.value as string;
   if (kind === 'js') {
@@ -267,6 +268,7 @@ function processMapping(
   node: AstMappingNode,
   text: string,
   version: string,
+  format: 'yaml' | 'xml' | 'json',
   skipExpressions: boolean,
   out: HighlightToken[],
 ): void {
@@ -282,9 +284,9 @@ function processMapping(
   const params = stringScalar(entries.get('params'));
   if (params !== null && typeName !== undefined) {
     if (typeName === 'SCRIPT' || typeName === 'BROWSER') {
-      addFieldTokens(text, params, 'js', version, out);
+      addFieldTokens(text, params, 'js', version, format, out);
     } else if (typeName === 'CALCULATED') {
-      addFieldTokens(text, params, 'formula', version, out);
+      addFieldTokens(text, params, 'formula', version, format, out);
     }
   }
 
@@ -294,7 +296,7 @@ function processMapping(
     if (parameters !== undefined && parameters.kind === 'sequence') {
       for (const item of parameters.items) {
         const scalar = stringScalar(item);
-        if (scalar !== null) addFieldTokens(text, scalar, 'js', version, out);
+        if (scalar !== null) addFieldTokens(text, scalar, 'js', version, format, out);
       }
     }
   }
@@ -302,14 +304,14 @@ function processMapping(
   // тело HTTP-запроса при post_type: JSON
   if (stringScalar(entries.get('post_type'))?.value === 'JSON') {
     const posts = stringScalar(entries.get('posts'));
-    if (posts !== null) addFieldTokens(text, posts, 'json', version, out);
+    if (posts !== null) addFieldTokens(text, posts, 'json', version, format, out);
   }
 
   // выражения триггеров/прототипов/зависимостей (не global_regex)
   if (!skipExpressions) {
     for (const key of ['expression', 'recovery_expression'] as const) {
       const value = stringScalar(entries.get(key));
-      if (value !== null) addFieldTokens(text, value, 'expression', version, out);
+      if (value !== null) addFieldTokens(text, value, 'expression', version, format, out);
     }
   }
 }
@@ -318,26 +320,27 @@ function walk(
   node: AstNode,
   text: string,
   version: string,
+  format: 'yaml' | 'xml' | 'json',
   skipExpressions: boolean,
   out: HighlightToken[],
 ): void {
   switch (node.kind) {
     case 'document':
-      walk(node.root, text, version, skipExpressions, out);
+      walk(node.root, text, version, format, skipExpressions, out);
       break;
     case 'entry': {
       const key = String(node.key.value);
-      walk(node.value, text, version, skipExpressions || key.includes('global_regex'), out);
+      walk(node.value, text, version, format, skipExpressions || key.includes('global_regex'), out);
       break;
     }
     case 'sequence':
-      for (const item of node.items) walk(item, text, version, skipExpressions, out);
+      for (const item of node.items) walk(item, text, version, format, skipExpressions, out);
       break;
     case 'mapping':
-      processMapping(node, text, version, skipExpressions, out);
+      processMapping(node, text, version, format, skipExpressions, out);
       for (const entry of node.entries) {
         // через entry: ключ обновляет флаг пропуска (global_regex)
-        walk(entry, text, version, skipExpressions, out);
+        walk(entry, text, version, format, skipExpressions, out);
       }
       break;
     case 'scalar':
@@ -350,10 +353,14 @@ function walk(
  * `core/lang` и лексерми JS/JSON, перевод позиций через карту экранирования.
  * Токены отсортированы по `start` и не пересекаются.
  */
-export function collectSemanticTokens(text: string, version: string): HighlightToken[] {
-  const { document } = parseYaml(text);
+export function collectSemanticTokens(
+  text: string,
+  version: string,
+  format: 'yaml' | 'xml' | 'json' = 'yaml',
+): HighlightToken[] {
+  const { document } = parseDocument(text, format);
   const tokens: HighlightToken[] = [];
-  walk(document, text, version, false, tokens);
+  walk(document, text, version, format, false, tokens);
   tokens.sort((a, b) => a.start - b.start);
   return tokens;
 }

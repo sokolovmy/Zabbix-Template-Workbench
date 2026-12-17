@@ -493,11 +493,19 @@ function buildFoldedOffsets(
 }
 
 /**
- * Карта экранирования значения YAML-скаляра: документальный offset каждого
+ * Карта экранирования значения скаляра: документальный offset каждого
  * символа значения + позиция сразу за последним символом. Null – значение не
  * воспроизводится из `valueRange` (не-string значение, implicit, рассогласование).
+ * Формат (X2b): XML – сущности (`&amp;`, `&#dd;`, `&#xhh;`), JSON –
+ * экранирование строк (`\n`, `\"`, `\uXXXX`), иначе – YAML (свёртка + кавычки).
  */
-export function buildValueOffsets(text: string, node: AstScalarNode): ValueOffsets | null {
+export function buildValueOffsets(
+  text: string,
+  node: AstScalarNode,
+  format: 'yaml' | 'xml' | 'json' = 'yaml',
+): ValueOffsets | null {
+  if (format === 'xml') return buildXmlOffsets(text, node);
+  if (format === 'json') return buildJsonOffsets(text, node);
   if (node.implicit || node.valueRange === null) return null;
   if (typeof node.value !== 'string') return null;
   const value = node.value;
@@ -540,4 +548,119 @@ export function buildValueOffsets(text: string, node: AstScalarNode): ValueOffse
     case 'folded':
       return buildFoldedOffsets(text, node, value, lineStarts);
   }
+}
+
+/** Именованные сущности XML. */
+const XML_NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as const;
+
+/** Сущность XML → символ (null – неизвестная сущность). */
+function decodeXmlEntity(entity: string): string | null {
+  const m = /^&(amp|lt|gt|quot|apos|#(\d+)|#[xX]([0-9a-fA-F]+));$/.exec(entity);
+  if (!m) return null;
+  if (m[2] === undefined && m[3] === undefined) return XML_NAMED[m[1] as keyof typeof XML_NAMED];
+  const code = m[2] !== undefined ? Number(m[2]) : parseInt(m[3], 16);
+  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return null;
+  try {
+    return String.fromCodePoint(code);
+  } catch {
+    return null;
+  }
+}
+
+/** XML: пересканирование `valueRange` с раскрытием сущностей (X2b). */
+function buildXmlOffsets(text: string, node: AstScalarNode): ValueOffsets | null {
+  if (node.implicit || node.valueRange === null) return null;
+  if (typeof node.value !== 'string') return null;
+  const value = node.value;
+  if (value === '') return [node.valueRange.end];
+  const offsets: number[] = [];
+  let out = '';
+  let d = node.valueRange.start;
+  const end = node.valueRange.end;
+  while (d < end) {
+    if (text[d] === '&') {
+      const m = /^&(amp|lt|gt|quot|apos|#\d+|#[xX][0-9a-fA-F]+);/.exec(text.slice(d, end));
+      if (m) {
+        const decoded = decodeXmlEntity(m[0]);
+        if (decoded === null) return null;
+        out += decoded;
+        offsets.push(d);
+        d += m[0].length;
+        continue;
+      }
+    }
+    out += text[d];
+    offsets.push(d);
+    d++;
+  }
+  if (out !== value || offsets.length !== value.length) return null;
+  offsets.push(end);
+  return offsets;
+}
+
+/** JSON: пересканирование `valueRange` строки со снятием экранирования (X2b). */
+function buildJsonOffsets(text: string, node: AstScalarNode): ValueOffsets | null {
+  if (node.implicit || node.valueRange === null) return null;
+  if (typeof node.value !== 'string') return null;
+  const value = node.value;
+  if (value === '') return [node.valueRange.end];
+  const offsets: number[] = [];
+  let out = '';
+  let d = node.valueRange.start;
+  const end = node.valueRange.end;
+  while (d < end) {
+    if (text[d] === '\\') {
+      const n = text[d + 1];
+      let decoded: string;
+      let len: number;
+      switch (n) {
+        case 'n':
+          decoded = '\n';
+          len = 2;
+          break;
+        case 't':
+          decoded = '\t';
+          len = 2;
+          break;
+        case 'r':
+          decoded = '\r';
+          len = 2;
+          break;
+        case 'b':
+          decoded = '\b';
+          len = 2;
+          break;
+        case 'f':
+          decoded = '\f';
+          len = 2;
+          break;
+        case '"':
+        case '\\':
+        case '/':
+          decoded = n;
+          len = 2;
+          break;
+        case 'u': {
+          const hex = text.slice(d + 2, d + 6);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) return null;
+          const code = parseInt(hex, 16);
+          decoded = String.fromCharCode(code);
+          len = 6;
+          break;
+        }
+        default:
+          return null;
+      }
+      out += decoded;
+      offsets.push(d);
+      d += len;
+      continue;
+    }
+    out += text[d];
+    offsets.push(d);
+    d++;
+  }
+  if (out !== value || offsets.length !== value.length) return null;
+  offsets.push(end);
+  return offsets;
 }

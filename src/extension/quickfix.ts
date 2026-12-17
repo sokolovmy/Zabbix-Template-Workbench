@@ -5,8 +5,7 @@
 import * as path from 'node:path';
 import type { QuickFixResult } from '../../docs/contracts/complete';
 import { generateQuickFixes } from '../core/complete';
-import { DOCUMENT_SELECTOR } from '../core/document';
-import { detectVersion, isZabbixExport, validateDocumentCore } from './diagnostics';
+import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
 
 /**
  * Создание VS Code code actions provider.
@@ -25,7 +24,8 @@ export function createQuickFixProvider(
       _token: import('vscode').CancellationToken,
     ): import('vscode').ProviderResult<import('vscode').CodeAction[]> {
       const text = document.getText();
-      if (!isZabbixExport(text)) return [];
+      const info = parseDocument(text, document.languageId);
+      if (!info.version) return [];
 
       const actions: import('vscode').CodeAction[] = [];
 
@@ -43,6 +43,7 @@ export function createQuickFixProvider(
           },
           text,
           offset,
+          info.format,
         );
 
         for (const fix of quickFixes) {

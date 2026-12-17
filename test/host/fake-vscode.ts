@@ -143,6 +143,12 @@ export class CompletionItem {
 }
 export class MarkdownString {
   constructor(public value = '') {}
+  appendMarkdown(s: string): void {
+    this.value += s;
+  }
+}
+export class SemanticTokens {
+  constructor(public data: number[] = []) {}
 }
 export class Hover {
   constructor(public contents: unknown) {}
@@ -174,6 +180,15 @@ export class FakeDocument {
   positionAt(o: number): Position {
     const before = this.text.slice(0, o).split('\n');
     return new Position(before.length - 1, before[before.length - 1].length);
+  }
+  getWordRangeAtPosition(p: Position): Range {
+    const line = this.text.split('\n')[p.line] ?? '';
+    const isWord = (c: string) => /[\w.-]/.test(c);
+    let s = p.character;
+    let e = p.character;
+    while (s > 0 && isWord(line[s - 1])) s--;
+    while (e < line.length && isWord(line[e])) e++;
+    return new Range(new Position(p.line, s), new Position(p.line, e));
   }
   get lineCount(): number {
     return this.text.split('\n').length;

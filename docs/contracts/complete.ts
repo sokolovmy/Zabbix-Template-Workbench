@@ -4,7 +4,7 @@
  * Ядро (`src/core/complete/`) не зависит от vscode API.
  * Позиция – смещение UTF-16 в тексте (как `AstRange`).
  */
-import type { Rule, ValueMapNode, ValueNode } from './diagnostics';
+import type { Rule, SourceFormat, ValueMapNode, ValueNode } from './diagnostics';
 
 /** Тип подсказки. */
 export type CompletionKind = 'key' | 'constant' | 'snippet' | 'reference';
@@ -51,6 +51,12 @@ export interface CompletionContext {
   text: string;
   /** Позиция курсора (смещение UTF-16). */
   position: number;
+  /**
+   * Формат источника (X2b): контекст позиции и текст вставки – для YAML
+   * (`key: `), XML (пара тегов) и JSON (кавычки и запятые). По умолчанию
+   * `yaml`.
+   */
+  format?: SourceFormat;
 }
 
 /**

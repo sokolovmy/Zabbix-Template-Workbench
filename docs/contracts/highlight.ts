@@ -15,6 +15,7 @@
  * в delta-формат `SemanticTokens` и регистрирует provider.
  */
 import type { AstScalarNode } from './ast';
+import type { SourceFormat } from './diagnostics';
 
 /** Типы токенов подсветки (стандартные типы LSP/VS Code semantic tokens). */
 export type HighlightTokenType =
@@ -48,22 +49,32 @@ export type ValueOffsets = number[];
 /**
  * Реализация: `src/core/highlight/valueMap.ts`.
  *
- * `buildValueOffsets(text, node)` – пересканирует диапазон `valueRange`
- * документа: для plain/quoted сворачивает строки (как Parser.php: обрезка
+ * `buildValueOffsets(text, node, format)` – пересканирует диапазон `valueRange`
+ * документа: для YAML plain/quoted сворачивает строки (как Parser.php: обрезка
  * строк-продолжений, пустые строки → '\n', остальные → ' '), для quoted
  * снимает экранирование (`''`, `\x`/`\u`/`\U`/`\n`…); для literal/folded
- * восстанавливает значение из строк блока с отступом. Если результат не
- * совпадает со значением узла – null.
+ * восстанавливает значение из строк блока с отступом; для XML раскрывает
+ * сущности (`&amp;`, `&#dd;`, `&#xhh;`); для JSON снимает экранирование строк
+ * (`\n`, `\"`, `\uXXXX`…). Если результат не совпадает со значением узла –
+ * null.
  */
-export type BuildValueOffsets = (text: string, node: AstScalarNode) => ValueOffsets | null;
+export type BuildValueOffsets = (
+  text: string,
+  node: AstScalarNode,
+  format?: SourceFormat,
+) => ValueOffsets | null;
 
 /**
  * Реализация: `src/core/highlight/index.ts`.
  *
- * `collectSemanticTokens(text, version)` – обход AST (`parseYaml`), поиск
- * полей с вложенным кодом, разбор парсерами `core/lang`/лексерми JS/JSON и
- * перевод позиций через карту экранирования. Токены отсортированы по
+ * `collectSemanticTokens(text, version, format)` – обход AST (`parseDocument`),
+ * поиск полей с вложенным кодом, разбор парсерами `core/lang`/лексерми JS/JSON
+ * и перевод позиций через карту экранирования. Токены отсортированы по
  * `start` и не пересекаются; ошибки разбора языка не скрывают токены
  * (восстановление парсеров S1 – инкрементальное).
  */
-export type CollectSemanticTokens = (text: string, version: string) => HighlightToken[];
+export type CollectSemanticTokens = (
+  text: string,
+  version: string,
+  format?: SourceFormat,
+) => HighlightToken[];

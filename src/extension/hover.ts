@@ -6,8 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { FieldMetadata, LoadFieldMetadata } from '../../docs/contracts/complete';
 import { loadFieldMetadata } from '../core/complete';
-import { DOCUMENT_SELECTOR } from '../core/document';
-import { detectVersion, isZabbixExport } from './diagnostics';
+import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
 
 let metadataCache: Map<string, FieldMetadata> | null = null;
 
@@ -24,9 +23,31 @@ function getMetadata(extensionPath: string): Map<string, FieldMetadata> {
 }
 
 /**
- * Определение текущего поля по позиции.
+ * Определение текущего поля по позиции (X2b: по формату).
  */
-function getCurrentField(text: string, position: number): string | null {
+function getCurrentField(
+  text: string,
+  position: number,
+  format: 'yaml' | 'xml' | 'json',
+): string | null {
+  if (format === 'xml') {
+    for (let i = position - 1; i >= 0; i--) {
+      if (text[i] !== '<') continue;
+      const next = text[i + 1];
+      if (next === '/' || next === '?' || next === '!') continue;
+      const m = /^<([A-Za-z_][\w.-]*)/.exec(text.slice(i, position));
+      if (m) return m[1];
+    }
+    return null;
+  }
+  if (format === 'json') {
+    const slice = text.slice(0, position);
+    const re = /"((?:[^"\\]|\\.)*)"\s*:\s*/g;
+    let last: RegExpExecArray | null = null;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(slice)) !== null) last = m;
+    return last ? last[1] : null;
+  }
   let lineStart = 0;
   for (let i = position - 1; i >= 0; i--) {
     if (text[i] === '\n') {
@@ -44,27 +65,12 @@ function getCurrentField(text: string, position: number): string | null {
 /**
  * Определение пути к полю для поиска в метаданных.
  */
-function getFieldPath(text: string, position: number): string {
-  const lineStart = findLineStart(text, position);
-  const line = text.slice(lineStart, position);
-  const indent = line.length - line.trimStart().length;
-
-  // Упрощённая навигация: indent / 2 = глубина
-  const depth = Math.floor(indent / 2);
+function getFieldPath(text: string, position: number, format: 'yaml' | 'xml' | 'json'): string {
+  // Упрощённая навигация: корень и имя поля.
   const parts: string[] = ['zabbix_export'];
-
-  // Для упрощения: возвращаем только имя поля
-  const field = getCurrentField(text, position);
+  const field = getCurrentField(text, position, format);
   if (field) parts.push(field);
-
   return parts.join('.');
-}
-
-function findLineStart(text: string, position: number): number {
-  for (let i = position - 1; i >= 0; i--) {
-    if (text[i] === '\n') return i + 1;
-  }
-  return 0;
 }
 
 /**
@@ -81,13 +87,11 @@ export function createHoverProvider(
       _token: import('vscode').CancellationToken,
     ): import('vscode').ProviderResult<import('vscode').Hover> {
       const text = document.getText();
-      if (!isZabbixExport(text)) return null;
-
-      const version = detectVersion(text);
-      if (!version) return null;
+      const info = parseDocument(text, document.languageId);
+      if (!info.version) return null;
 
       const offset = document.offsetAt(position);
-      const fieldPath = getFieldPath(text, offset);
+      const fieldPath = getFieldPath(text, offset, info.format);
       const metadata = getMetadata(extensionPath);
 
       // Ищем метаданные по пути

@@ -1,14 +1,14 @@
 /**
  * H1: VS Code DocumentSemanticTokensProvider для Zabbix-шаблонов (карточка H1).
  * Ядро – `src/core/highlight/` (обход AST, карта экранирования, лексеры);
- * здесь только легенда и delta-кодирование. Пока реализован формат YAML (P1);
- * XML/JSON – задача P2/P3. Кэша нет: пересчёт на вызов (корпус 22k строк –
- * ~65 мс), иначе риск устаревших токенов при reopen документа.
+ * здесь только легенда и delta-кодирование. Форматы yaml/xml/json – через
+ * `parseDocument` и карту экранирования по формату (X2b). Кэша нет: пересчёт
+ * на вызов (корпус 22k строк – ~65 мс), иначе риск устаревших токенов при
+ * reopen документа.
  */
 import type { HighlightTokenType } from '../../docs/contracts/highlight';
 import { collectSemanticTokens, encodeSemanticTokens } from '../core/highlight';
-import { DOCUMENT_SELECTOR } from '../core/document';
-import { detectVersion, isZabbixExport } from './diagnostics';
+import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
 
 /** Порядок типов – индекс в `SemanticTokens.data`; стандартные типы LSP. */
 const TOKEN_TYPES: readonly HighlightTokenType[] = [
@@ -35,10 +35,9 @@ export function createSemanticTokensProvider(
       _token: import('vscode').CancellationToken,
     ): import('vscode').SemanticTokens | undefined {
       const text = document.getText();
-      if (!isZabbixExport(text)) return undefined;
-      const version = detectVersion(text);
-      if (version === null) return undefined;
-      const tokens = collectSemanticTokens(text, version);
+      const info = parseDocument(text, document.languageId);
+      if (info.version === null) return undefined;
+      const tokens = collectSemanticTokens(text, info.version, info.format);
       const data = encodeSemanticTokens(text, tokens, TOKEN_TYPES);
       return new vscode.SemanticTokens(data);
     },

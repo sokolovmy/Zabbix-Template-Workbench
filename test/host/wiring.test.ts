@@ -72,3 +72,66 @@ describe('проводка расширения (без Electron)', () => {
     });
   }
 });
+
+const FIX = path.join(root, 'test', 'fixtures', 'document');
+const read = (file: string) => fs.readFileSync(path.join(FIX, file), 'utf8');
+
+describe('X2b: провайдеры в xml и json', () => {
+  beforeEach(() => {
+    fake.calls.length = 0;
+    fake.providers.length = 0;
+    fake.handlers.clear();
+    fake.diagnostics.clear();
+    fake.documents.length = 0;
+  });
+
+  for (const [lang, file] of [
+    ['xml', 'base.xml'],
+    ['json', 'base.json'],
+  ] as const) {
+    it(`completion ${lang}: вставки формата`, () => {
+      const text = read(file);
+      const doc = new fake.FakeDocument(lang, text);
+      fake.documents.push(doc);
+      activate(context as never);
+      const offset = lang === 'xml' ? text.lastIndexOf('</template>') : text.indexOf('"groups"');
+      const provider = fake.handlers.get('completion')?.[0] as
+        { provideCompletionItems(d: unknown, p: unknown): unknown[] } | undefined;
+      expect(provider, 'completion provider').toBeDefined();
+      const items = provider!.provideCompletionItems(doc, doc.positionAt(offset));
+      expect(items.length, 'подсказок нет').toBeGreaterThan(0);
+      const inserts = items.map((i) => String((i as { insertText?: unknown }).insertText));
+      if (lang === 'xml') expect(inserts.some((s) => s.startsWith('<'))).toBe(true);
+      else expect(inserts.some((s) => s.includes('"'))).toBe(true);
+    });
+
+    it(`hover ${lang}: метаданные поля`, () => {
+      const text = read(file);
+      const doc = new fake.FakeDocument(lang, text);
+      fake.documents.push(doc);
+      activate(context as never);
+      const offset = lang === 'xml' ? text.indexOf('T</name>') + 1 : text.indexOf('"T"') + 1;
+      const provider = fake.handlers.get('hover')?.[0] as
+        { provideHover(d: unknown, p: unknown): unknown } | undefined;
+      expect(provider, 'hover provider').toBeDefined();
+      expect(provider!.provideHover(doc, doc.positionAt(offset)), 'hover нет').not.toBeNull();
+    });
+  }
+
+  it('semantic tokens xml и json: вложенный код подсвечен', () => {
+    for (const [lang, file] of [
+      ['xml', 'nested-code.xml'],
+      ['json', 'nested-code.json'],
+    ] as const) {
+      const text = read(file);
+      const doc = new fake.FakeDocument(lang, text);
+      fake.documents.push(doc);
+      activate(context as never);
+      const provider = fake.handlers.get('semanticTokens')?.[0] as
+        { provideDocumentSemanticTokens(d: unknown): { data: number[] } | undefined } | undefined;
+      expect(provider, 'semanticTokens provider').toBeDefined();
+      const tokens = provider!.provideDocumentSemanticTokens(doc);
+      expect(tokens?.data.length, `${lang}: токенов нет`).toBeGreaterThan(0);
+    }
+  });
+});

@@ -120,6 +120,9 @@ export interface ValueListNode extends ValueNodeBase {
 
 export type ValueNode = ValueScalarNode | ValueMapNode | ValueListNode;
 
+/** Формат источника документа (X2a/X2b): влияет на карту экранирования и вставки. */
+export type SourceFormat = 'yaml' | 'xml' | 'json';
+
 /** Режимы движка; для диагностики по открытому файлу – `{ strict:true, preview:true }` (как oracle). */
 export interface ValidateContext {
   /** Формат источника – влияет на проверку ключей INDEXED_ARRAY в strict. */
