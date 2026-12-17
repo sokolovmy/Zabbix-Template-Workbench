@@ -61,20 +61,43 @@ function joinPath(path: string, tag: string): string {
 class WorkingMap {
   readonly entries: Map<string, ValueNode>;
   readonly keys: string[];
+  /** Охват исходного узла в тексте (null – синтезирован); диапазон fallback. */
+  readonly range: ValueNode['range'];
+  /** Диапазон ключа записи, из которой получен исходный узел (X1). */
+  readonly keyRange: ValueNode['range'];
+  /** Диапазоны ключей записей исходного map (null – недоступен). */
+  readonly keyRanges: Map<string, ValueNode['range']> | null;
 
-  private constructor(entries: Map<string, ValueNode>, keys: string[]) {
+  private constructor(
+    entries: Map<string, ValueNode>,
+    keys: string[],
+    range: ValueNode['range'],
+    keyRange: ValueNode['range'],
+    keyRanges: Map<string, ValueNode['range']> | null,
+  ) {
     this.entries = entries;
     this.keys = keys;
+    this.range = range;
+    this.keyRange = keyRange;
+    this.keyRanges = keyRanges;
   }
 
   static from(node: ValueNode): WorkingMap | null {
-    if (node.kind === 'map') return new WorkingMap(new Map(node.entries), [...node.keys]);
+    if (node.kind === 'map')
+      return new WorkingMap(
+        new Map(node.entries),
+        [...node.keys],
+        node.range,
+        node.keyRange ?? null,
+        node.keyRanges ?? null,
+      );
     if (node.kind === 'list') {
       const entries = new Map<string, ValueNode>();
       node.items.forEach((item, i) => entries.set(String(i), item));
-      return new WorkingMap(entries, [...entries.keys()]);
+      return new WorkingMap(entries, [...entries.keys()], node.range, node.keyRange ?? null, null);
     }
-    if (node.value === '') return new WorkingMap(new Map(), []); // PHP: `''` → `[]`
+    if (node.value === '')
+      return new WorkingMap(new Map(), [], node.range, node.keyRange ?? null, null); // PHP: `''` → `[]`
     return null;
   }
 
@@ -102,6 +125,8 @@ class Engine {
   private readonly ctx: ValidateContext;
   private readonly diagnostics: Diagnostic[] = [];
   private complete = true;
+  /** Охват узла, на котором сейчас стоит хук; диапазон для `api.error` (X1). */
+  private currentRange: ValueNode['range'] = null;
 
   /** Сервис для хуков (контракт `HookApi`): doValidate из хука и throw-ошибки. */
   private readonly api: HookApi = {
@@ -109,7 +134,7 @@ class Engine {
       this.validate(rule, data, null, path, 0);
     },
     error: (path, inner, code, tag) => {
-      this.fail(code, path, inner, tag ?? null);
+      this.fail(code, path, inner, tag ?? null, this.currentRange);
     },
   };
 
@@ -131,6 +156,7 @@ class Engine {
     message: string,
     path: string,
     tag: string | null,
+    range: ValueNode['range'],
     fn?: string,
   ): void {
     if (this.diagnostics.length >= MAX_DIAGNOSTICS) {
@@ -147,19 +173,25 @@ class Engine {
       message,
       path,
       tag,
-      range: null,
+      range,
       ...(fn ? { fn } : {}),
     });
   }
 
   /** Сообщение `Invalid tag "path": ….` как у `throw new Exception(_s(...))`. */
-  private fail(code: DiagnosticCode, path: string, inner: string, tag: string | null): void {
-    this.report(code, fmt(MSG.invalidTag, path, inner), path, tag);
+  private fail(
+    code: DiagnosticCode,
+    path: string,
+    inner: string,
+    tag: string | null,
+    range: ValueNode['range'],
+  ): void {
+    this.report(code, fmt(MSG.invalidTag, path, inner), path, tag, range);
   }
 
-  private internal(path: string): void {
+  private internal(path: string, range: ValueNode['range']): void {
     this.complete = false;
-    this.report('internal-error', MSG.internalError, path, null);
+    this.report('internal-error', MSG.internalError, path, null, range);
   }
 
   /**
@@ -175,7 +207,7 @@ class Engine {
     depth: number,
   ): ValueNode {
     if (depth > MAX_DEPTH) {
-      this.internal(path);
+      this.internal(path, data.range);
       return data;
     }
     let node = data;
@@ -186,9 +218,9 @@ class Engine {
     if (rules.type & XML.STRING) {
       // validateString: в PHP проходит только is_string.
       if (node.kind !== 'scalar' || typeof node.value !== 'string') {
-        this.fail('scalar-expected', path, MSG.scalarExpected, null);
+        this.fail('scalar-expected', path, MSG.scalarExpected, null, node.range);
       } else {
-        this.validateConstant(node.value, rules, path);
+        this.validateConstant(node.value, rules, path, node.range);
       }
     } else if (rules.type & XML.ARRAY) {
       this.validateArray(rules, node, path, depth);
@@ -203,9 +235,14 @@ class Engine {
   }
 
   /** Порт `validateConstant`: значение файла сверяется с именами (`array_values`). */
-  private validateConstant(value: string, rules: Rule, path: string): void {
+  private validateConstant(
+    value: string,
+    rules: Rule,
+    path: string,
+    range: ValueNode['range'],
+  ): void {
     if (rules.in && !Object.values(rules.in).includes(value)) {
-      this.fail('unexpected-constant', path, fmt(MSG.unexpectedConstant, value), null);
+      this.fail('unexpected-constant', path, fmt(MSG.unexpectedConstant, value), null, range);
     }
   }
 
@@ -213,7 +250,7 @@ class Engine {
   private validateArray(rules: Rule, data: ValueNode, path: string, depth: number): void {
     const map = WorkingMap.from(data);
     if (!map) {
-      this.fail('array-expected', path, MSG.arrayExpected, null);
+      this.fail('array-expected', path, MSG.arrayExpected, null, data.range);
       return;
     }
     const tagRules = (rules.rules ?? {}) as Record<string, Rule>;
@@ -221,7 +258,14 @@ class Engine {
     if (rules.check_unexpected !== false) {
       for (const tag of map.keys) {
         if (!hasOwn(tagRules, tag)) {
-          this.fail('unexpected-tag', path, fmt(MSG.unexpectedTag, tag), tag);
+          // Лишний тег – диапазон ключа записи (X1).
+          this.fail(
+            'unexpected-tag',
+            path,
+            fmt(MSG.unexpectedTag, tag),
+            tag,
+            map.keyRanges?.get(tag) ?? map.get(tag)?.range ?? null,
+          );
         }
       }
     }
@@ -261,7 +305,8 @@ class Engine {
       required = this.callPredicate(tagRules.ex_required, data, path) === true;
     }
     if (required) {
-      this.fail('missing-tag', path, fmt(MSG.missingTag, tag), tag);
+      // Нет обязательного тега – ключ родителя (X1), иначе охват родителя.
+      this.fail('missing-tag', path, fmt(MSG.missingTag, tag), tag, data.keyRange ?? data.range);
     }
   }
 
@@ -269,21 +314,27 @@ class Engine {
   private validateIndexedArray(rules: Rule, data: ValueNode, path: string, depth: number): void {
     const map = WorkingMap.from(data);
     if (!map) {
-      this.fail('array-expected', path, MSG.arrayExpected, null);
+      this.fail('array-expected', path, MSG.arrayExpected, null, data.range);
       return;
     }
     const set = (rules.rules ?? {}) as Record<string, Rule>;
     const prefix = rules.prefix ?? '';
     const itemRule = own(set, prefix);
     if (!itemRule) {
-      this.internal(path);
+      this.internal(path, data.range);
       return;
     }
 
     // Проверка обязательного extra-тега – до обхода элементов, как в PHP.
     if (rules.extra !== undefined) {
       if (!map.has(rules.extra) && (own(set, rules.extra)?.type ?? 0) & XML.REQUIRED) {
-        this.fail('missing-tag', path, fmt(MSG.missingTag, rules.extra), rules.extra);
+        this.fail(
+          'missing-tag',
+          path,
+          fmt(MSG.missingTag, rules.extra),
+          rules.extra,
+          data.keyRange ?? data.range,
+        );
       }
     }
 
@@ -299,7 +350,13 @@ class Engine {
       }
 
       if (this.ctx.strict && !this.isIndexedKeyValid(map, tag, prefix, index)) {
-        this.fail('unexpected-tag', path, fmt(MSG.unexpectedTag, tag), tag);
+        this.fail(
+          'unexpected-tag',
+          path,
+          fmt(MSG.unexpectedTag, tag),
+          tag,
+          map.keyRanges?.get(tag) ?? value.range,
+        );
         continue;
       }
 
@@ -339,7 +396,7 @@ class Engine {
       const branches = Array.isArray(current.rules) ? current.rules : null;
       if (!branches) {
         this.complete = false;
-        this.report('incorrect-multiple-rule', MSG.incorrectMultiple, path, null);
+        this.report('incorrect-multiple-rule', MSG.incorrectMultiple, path, null, data.range);
         return null;
       }
       let matched: Rule | null = null;
@@ -359,7 +416,7 @@ class Engine {
       if (!matched) {
         // Сообщение разработчику, не переводится (как в PHP).
         this.complete = false;
-        this.report('incorrect-multiple-rule', MSG.incorrectMultiple, path, null);
+        this.report('incorrect-multiple-rule', MSG.incorrectMultiple, path, null, data.range);
         return null;
       }
       current = matched;
@@ -394,7 +451,7 @@ class Engine {
 
     const fieldRule = own(parentRules, fieldName);
     if (!fieldRule) {
-      this.internal(path);
+      this.internal(path, data.range);
       return false;
     }
     const tagRules = this.getResultRule(fieldRule, data, parentRules, path);
@@ -416,9 +473,9 @@ class Engine {
     return rules.in ? (own(rules.in, key) ?? key) : key;
   }
 
-  private hookKnown(fn: RuleFn, path: string): boolean {
+  private hookKnown(fn: RuleFn, path: string, range: ValueNode['range']): boolean {
     if (this.ctx.hooks && this.ctx.hooks.has(fn.$fn)) return true;
-    this.report('unknown-hook', fmt(MSG.unknownHook, fn.$fn), path, null, fn.$fn);
+    this.report('unknown-hook', fmt(MSG.unknownHook, fn.$fn), path, null, range, fn.$fn);
     return false;
   }
 
@@ -428,19 +485,31 @@ class Engine {
     parent: WorkingMap | null,
     path: string,
   ): ValueNode | null {
-    if (!this.hookKnown(fn, path)) return null;
-    return this.ctx.hooks!.call(
-      fn.$fn,
-      value,
-      parent ? this.snapshot(parent) : null,
-      path,
-      this.api,
-    );
+    if (!this.hookKnown(fn, path, value.range)) return null;
+    const prev = this.currentRange;
+    this.currentRange = value.range;
+    try {
+      return this.ctx.hooks!.call(
+        fn.$fn,
+        value,
+        parent ? this.snapshot(parent) : null,
+        path,
+        this.api,
+      );
+    } finally {
+      this.currentRange = prev;
+    }
   }
 
   private callPredicate(fn: RuleFn, data: WorkingMap, path: string): boolean | null {
-    if (!this.hookKnown(fn, path)) return null;
-    return this.ctx.hooks!.predicate(fn.$fn, this.snapshot(data), null, path, this.api);
+    if (!this.hookKnown(fn, path, data.range)) return null;
+    const prev = this.currentRange;
+    this.currentRange = data.range;
+    try {
+      return this.ctx.hooks!.predicate(fn.$fn, this.snapshot(data), null, path, this.api);
+    } finally {
+      this.currentRange = prev;
+    }
   }
 
   private snapshot(map: WorkingMap): ValueMapNode {

@@ -10,7 +10,14 @@ import { validateRules } from '../core/rules/engine';
 import { unsetLegacyScreens } from '../core/rules/prepare';
 import { valueFromAst } from '../core/rules/ast';
 import { parseYaml } from '../core/parse/yaml';
-import { isSupportedVersion, detectVersion, isZabbixExport } from '../core/versions';
+import {
+  isSupportedVersion,
+  detectVersion,
+  isZabbixExport,
+  isZabbixExportFile,
+  zabbixExportKeyRange,
+  versionRange,
+} from '../core/versions';
 import { schemaHooks } from '../core/schema/hooks';
 
 export { detectVersion, isZabbixExport };
@@ -46,7 +53,25 @@ export interface ContractDiagnosticsResult {
 export function validateDocumentCore(text: string, schemasDir: string): ContractDiagnosticsResult {
   const version = detectVersion(text);
   if (!version) {
-    return { diagnostics: [], version: null, parseErrors: [] };
+    // X1: zabbix_export без версии – схема не выбирается, но файл всё равно
+    // zabbix-шаблон: диагностику «нет версии» с позицией ключа показываем.
+    if (!isZabbixExportFile(text)) {
+      return { diagnostics: [], version: null, parseErrors: [] };
+    }
+    return {
+      diagnostics: [
+        {
+          code: 'missing-version',
+          severity: 'error',
+          message: 'Invalid tag "/zabbix_export": the tag "version" is missing.',
+          path: '/zabbix_export',
+          tag: 'version',
+          range: zabbixExportKeyRange(text),
+        },
+      ],
+      version: null,
+      parseErrors: [],
+    };
   }
   if (!isSupportedVersion(version)) {
     return {
@@ -57,7 +82,7 @@ export function validateDocumentCore(text: string, schemasDir: string): Contract
           message: `Unsupported Zabbix version "${version}". Supported: 5.0, 5.2, 5.4, 6.0, 6.2, 6.4, 7.0, 7.2, 7.4, 8.0, 8.2.`,
           path: '/',
           tag: null,
-          range: null,
+          range: versionRange(text),
         },
       ],
       version,
@@ -73,7 +98,7 @@ export function validateDocumentCore(text: string, schemasDir: string): Contract
       message: err.message,
       path: '/',
       tag: null,
-      range: null,
+      range: err.range,
     });
   }
   if (parseErrors.length === 0) {
@@ -111,12 +136,18 @@ export function createDiagnosticsProvider(
   const collection = vscode.languages.createDiagnosticCollection('zabbix');
   const timers = new Map<string, Timer>();
 
-  function toVscodeDiagnostic(diag: ContractDiagnostic): import('vscode').Diagnostic {
+  function toVscodeDiagnostic(
+    diag: ContractDiagnostic,
+    document: import('vscode').TextDocument,
+  ): import('vscode').Diagnostic {
     const severity =
       diag.severity === 'error'
         ? vscode.DiagnosticSeverity.Error
         : vscode.DiagnosticSeverity.Information;
-    const range = new vscode.Range(0, 0, 0, 0);
+    // X1: смещения UTF-16 из контракта – в позиции документа.
+    const range = diag.range
+      ? new vscode.Range(document.positionAt(diag.range.start), document.positionAt(diag.range.end))
+      : new vscode.Range(0, 0, 0, 0);
     const d = new vscode.Diagnostic(range, diag.message, severity);
     d.source = SOURCE;
     d.code = diag.code;
@@ -132,7 +163,10 @@ export function createDiagnosticsProvider(
       timers.delete(key);
       if (document.version !== version) return;
       const result = validateDocumentCore(document.getText(), schemasDir);
-      collection.set(document.uri, result.diagnostics.map(toVscodeDiagnostic));
+      collection.set(
+        document.uri,
+        result.diagnostics.map((d) => toVscodeDiagnostic(d, document)),
+      );
     }, DEBOUNCE_MS);
     timers.set(key, timer);
   }
@@ -149,11 +183,11 @@ export function createDiagnosticsProvider(
   return {
     collection,
     handleOpen: (doc) => {
-      if (!isZabbixExport(doc.getText())) return;
+      if (!isZabbixExportFile(doc.getText())) return;
       schedule(doc);
     },
     handleChange: (doc) => {
-      if (!isZabbixExport(doc.getText())) {
+      if (!isZabbixExportFile(doc.getText())) {
         cancel(doc);
         collection.delete(doc.uri);
         return;

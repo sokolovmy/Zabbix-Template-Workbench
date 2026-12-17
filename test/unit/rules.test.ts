@@ -464,7 +464,7 @@ describe('неизменяемость входа', () => {
 });
 
 describe('привязка к AST', () => {
-  it('диагностики носят путь; range – из контракта (V1 отдаёт null)', () => {
+  it('диагностики носят путь; range null только у синтезированных узлов (X1)', () => {
     const rule: Rule = { type: XML.ARRAY, rules: { v: { type: XML.STRING } } };
     const r = validateRules(rule, map(['q', s('1')]), '/p', ctx());
     expect(errors(r)[0]).toMatchObject({ path: '/p', tag: 'q', range: null });

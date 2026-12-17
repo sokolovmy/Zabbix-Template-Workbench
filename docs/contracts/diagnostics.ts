@@ -71,6 +71,12 @@ export type ValueScalar = string | number | boolean | null;
 interface ValueNodeBase {
   /** Диапазон в тексте (UTF-16); null – узел синтезирован (implicit/дефолт). */
   range: { start: number; end: number } | null;
+  /**
+   * Диапазон ключа записи, из которой получен узел (YAML mapping); null/
+   * отсутствует – элемент последовательности, корень или синтезированный
+   * узел. Нужен движку для диапазонов `unexpected-tag`/`missing-tag` (X1).
+   */
+  keyRange?: { start: number; end: number } | null;
 }
 
 export interface ValueScalarNode extends ValueNodeBase {
@@ -94,6 +100,12 @@ export interface ValueMapNode extends ValueNodeBase {
   entries: Map<string, ValueNode>;
   /** Порядок ключей исходного контейнера; пустой массив ≙ PHP-пустой массив. */
   keys: string[];
+  /**
+   * Диапазоны ключей записей этого map (X1); null/отсутствует – недоступен
+   * (синтезированный map или list). Движок берёт отсюда диапазон для
+   * `unexpected-tag`.
+   */
+  keyRanges?: Map<string, { start: number; end: number }> | null;
 }
 
 /**
@@ -172,6 +184,8 @@ export type DiagnosticCode =
   | 'date-format'
   /** S2: дубликат UUID в файле (порт `validateObjectsUniqueness`). */
   | 'uuid-duplicate'
+  /** X1: `zabbix_export` без `version` – схема не выбирается, валидация невозможна. */
+  | 'missing-version'
   /** S2: ссылка не разрешается в пределах файла – предупреждение. */
   | 'reference-unresolved';
 
