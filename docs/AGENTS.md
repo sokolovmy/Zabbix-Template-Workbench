@@ -28,14 +28,15 @@ docs/tasks/      карточки подзадач
 src/core/        не зависит от vscode API (parse, schema, lang, semantic, model, edit, complete)
 src/extension/   diagnostics, completion, hover, tree, подсветка, панель
 src/webview/     форма свойств и её оформление
-test/            unit, integration, fixtures
+test/            unit, host, integration, fixtures
 ```
 
 ## Команды
 
 - `npm run build` – esbuild в `dist/`; `npm run watch` – в режиме наблюдения.
 - `npm run typecheck` – `tsc --noEmit`.
-- `npm run test:unit` – vitest; `npm run test:integration` – mocha в `@vscode/test-electron` (VS Code из engines и stable); `npm test` – оба.
+- `npm run test:unit` – vitest; `npm run test:host` – проводка без Electron (поддельный `vscode`); `npm run test:integration` – mocha в `@vscode/test-electron` (VS Code из engines и stable); `npm test` – все три.
+- `npm run test:integration:docker` – интеграционные тесты в Linux-контейнере (Xvfb); на macOS Electron в песочнице не стартует. В песочнице агента: `DOCKER_CONFIG="$PWD/.docker-tmp"` и симлинки compose/buildx в `.docker-tmp/cli-plugins` – песочница блокирует запись в `~/.docker`, а плагины лежат там же.
 - `npm run format` / `npm run format:check` – Prettier (обязателен в критериях готовности).
 - `npm run package` – `.vsix` через vsce; `npm run check:vsix` – упаковка, проверка состава и smoke-require бандла.
 - `npm run zabbix-updates [--issue]` – еженедельная проверка upstream Zabbix (CI-воркфлоу `Zabbix updates`).

@@ -12,7 +12,26 @@ function waitForDiagnostics(
   timeoutMs = 5000,
 ): Promise<readonly vscode.Diagnostic[]> {
   return new Promise((resolve, reject) => {
+    // Опрос + событие: состояние может уже соответствовать до регистрации
+    // слушателя, а событие прихода пустой коллекции не гарантировано.
+    const check = (): boolean => {
+      const current = vscode.languages.getDiagnostics(uri);
+      if (predicate(current)) {
+        cleanup();
+        resolve(current);
+        return true;
+      }
+      return false;
+    };
+
+    const cleanup = (): void => {
+      clearTimeout(timer);
+      clearInterval(poll);
+      disposable.dispose();
+    };
+
     const timer = setTimeout(() => {
+      cleanup();
       const current = vscode.languages.getDiagnostics(uri);
       reject(
         new Error(
@@ -23,15 +42,14 @@ function waitForDiagnostics(
       );
     }, timeoutMs);
 
+    const poll = setInterval(check, 100);
+
     const disposable = vscode.languages.onDidChangeDiagnostics((e) => {
       if (!e.uris.includes(uri)) return;
-      const current = vscode.languages.getDiagnostics(uri);
-      if (predicate(current)) {
-        clearTimeout(timer);
-        disposable.dispose();
-        resolve(current);
-      }
+      check();
     });
+
+    check();
   });
 }
 
@@ -76,7 +94,7 @@ describe('Diagnostics integration', () => {
   it('shows no diagnostics for a valid template', async function () {
     this.timeout(15000);
     const doc = await openDocument(
-      "zabbix_export:\n  version: '8.2'\n  template_groups:\n    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6\n      name: Templates\n  templates:\n    - uuid: c5fd214cdd0d4b3b8272e73b022ba5c2\n      template: Test\n      name: Test\n",
+      "zabbix_export:\n  version: '8.2'\n  template_groups:\n    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6\n      name: Templates\n  templates:\n    - uuid: c5fd214cdd0d4b3b8272e73b022ba5c2\n      template: Test\n      name: Test\n      groups:\n        - name: Templates\n",
     );
     await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 300));
     const diags = vscode.languages.getDiagnostics(doc.uri);
