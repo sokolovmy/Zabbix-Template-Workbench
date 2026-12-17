@@ -5,6 +5,7 @@
 import * as path from 'node:path';
 import type { QuickFixResult } from '../../docs/contracts/complete';
 import { generateQuickFixes } from '../core/complete';
+import { DOCUMENT_SELECTOR } from '../core/document';
 import { detectVersion, isZabbixExport, validateDocumentCore } from './diagnostics';
 
 /**
@@ -62,7 +63,7 @@ export function createQuickFixProvider(
     },
   };
 
-  const selector = { language: 'yaml', scheme: 'file' };
+  const selector = DOCUMENT_SELECTOR;
   return vscode.languages.registerCodeActionsProvider(selector, provider, {
     providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
   });

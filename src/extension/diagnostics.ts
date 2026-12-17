@@ -5,19 +5,13 @@ import type {
   Rule,
   ValidateContext,
 } from '../../docs/contracts/diagnostics';
+import type { AstDocumentNode, AstEntryNode, AstNode } from '../../docs/contracts/ast';
 import { XML } from '../../docs/contracts/diagnostics';
 import { validateRules } from '../core/rules/engine';
 import { unsetLegacyScreens } from '../core/rules/prepare';
 import { valueFromAst } from '../core/rules/ast';
-import { parseYaml } from '../core/parse/yaml';
-import {
-  isSupportedVersion,
-  detectVersion,
-  isZabbixExport,
-  isZabbixExportFile,
-  zabbixExportKeyRange,
-  versionRange,
-} from '../core/versions';
+import { isSupportedVersion, detectVersion, isZabbixExport } from '../core/versions';
+import { parseDocument, isZabbixDocument } from '../core/document';
 import { schemaHooks } from '../core/schema/hooks';
 
 export { detectVersion, isZabbixExport };
@@ -50,14 +44,20 @@ export interface ContractDiagnosticsResult {
   parseErrors: { message: string; line: number }[];
 }
 
-export function validateDocumentCore(text: string, schemasDir: string): ContractDiagnosticsResult {
-  const version = detectVersion(text);
-  if (!version) {
+export function validateDocumentCore(
+  text: string,
+  schemasDir: string,
+  languageId?: string,
+): ContractDiagnosticsResult {
+  // X2a: единый слой «формат документа» – yaml/xml/json.
+  const info = parseDocument(text, languageId);
+  const root = zabbixExportEntry(info.document);
+  if (!root) {
+    return { diagnostics: [], version: info.version, parseErrors: [] };
+  }
+  if (!info.version) {
     // X1: zabbix_export без версии – схема не выбирается, но файл всё равно
     // zabbix-шаблон: диагностику «нет версии» с позицией ключа показываем.
-    if (!isZabbixExportFile(text)) {
-      return { diagnostics: [], version: null, parseErrors: [] };
-    }
     return {
       diagnostics: [
         {
@@ -66,32 +66,31 @@ export function validateDocumentCore(text: string, schemasDir: string): Contract
           message: 'Invalid tag "/zabbix_export": the tag "version" is missing.',
           path: '/zabbix_export',
           tag: 'version',
-          range: zabbixExportKeyRange(text),
+          range: root.keyRange,
         },
       ],
       version: null,
       parseErrors: [],
     };
   }
-  if (!isSupportedVersion(version)) {
+  if (!isSupportedVersion(info.version)) {
     return {
       diagnostics: [
         {
           code: 'internal-error',
           severity: 'error',
-          message: `Unsupported Zabbix version "${version}". Supported: 5.0, 5.2, 5.4, 6.0, 6.2, 6.4, 7.0, 7.2, 7.4, 8.0, 8.2.`,
+          message: `Unsupported Zabbix version "${info.version}". Supported: 5.0, 5.2, 5.4, 6.0, 6.2, 6.4, 7.0, 7.2, 7.4, 8.0, 8.2.`,
           path: '/',
           tag: null,
-          range: versionRange(text),
+          range: childValueRange(root.value, 'version'),
         },
       ],
-      version,
+      version: info.version,
       parseErrors: [],
     };
   }
-  const { document, errors: parseErrors } = parseYaml(text);
   const diagnostics: ContractDiagnostic[] = [];
-  for (const err of parseErrors) {
+  for (const err of info.errors) {
     diagnostics.push({
       code: 'internal-error',
       severity: 'error',
@@ -101,23 +100,44 @@ export function validateDocumentCore(text: string, schemasDir: string): Contract
       range: err.range,
     });
   }
-  if (parseErrors.length === 0) {
+  if (info.errors.length === 0) {
     // V3: `screens` удаляется из проверки для 5.0/5.2 (порт CImportValidator::validate).
-    const value = unsetLegacyScreens(version, valueFromAst(document));
+    const value = unsetLegacyScreens(info.version, valueFromAst(info.document));
     const ctx: ValidateContext = {
-      format: 'yaml',
+      format: info.format,
       strict: true,
       preview: true,
-      hooks: schemaHooks(version),
+      hooks: schemaHooks(info.version),
     };
-    const result = validateRules(rootRule(version, schemasDir), value, '/', ctx);
+    const result = validateRules(rootRule(info.version, schemasDir), value, '/', ctx);
     diagnostics.push(...result.diagnostics);
   }
   return {
     diagnostics,
-    version,
-    parseErrors: parseErrors.map((e) => ({ message: e.message, line: e.line })),
+    version: info.version,
+    parseErrors: info.errors.map((e) => ({ message: e.message, line: e.line })),
   };
+}
+
+/** Запись `zabbix_export` в корне документа (null – файл не zabbix). */
+function zabbixExportEntry(document: AstDocumentNode): AstEntryNode | null {
+  const root = document.root;
+  if (root.kind !== 'mapping') return null;
+  for (const entry of root.entries) {
+    if (String(entry.key.value) === 'zabbix_export') return entry;
+  }
+  return null;
+}
+
+/** Диапазон значения тега `tag` внутри map-узла (null – тега нет). */
+function childValueRange(node: AstNode, tag: string): { start: number; end: number } | null {
+  if (node.kind !== 'mapping') return null;
+  for (const entry of node.entries) {
+    if (String(entry.key.value) === tag) {
+      return entry.value.valueRange ?? entry.value.range;
+    }
+  }
+  return null;
 }
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -162,7 +182,7 @@ export function createDiagnosticsProvider(
     const timer = setTimeout(() => {
       timers.delete(key);
       if (document.version !== version) return;
-      const result = validateDocumentCore(document.getText(), schemasDir);
+      const result = validateDocumentCore(document.getText(), schemasDir, document.languageId);
       collection.set(
         document.uri,
         result.diagnostics.map((d) => toVscodeDiagnostic(d, document)),
@@ -183,11 +203,11 @@ export function createDiagnosticsProvider(
   return {
     collection,
     handleOpen: (doc) => {
-      if (!isZabbixExportFile(doc.getText())) return;
+      if (!isZabbixDocument(doc.getText())) return;
       schedule(doc);
     },
     handleChange: (doc) => {
-      if (!isZabbixExportFile(doc.getText())) {
+      if (!isZabbixDocument(doc.getText())) {
         cancel(doc);
         collection.delete(doc.uri);
         return;

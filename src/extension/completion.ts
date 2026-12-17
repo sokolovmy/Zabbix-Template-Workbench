@@ -9,7 +9,7 @@ import type {
   CompletionItem as ContractCompletionItem,
 } from '../../docs/contracts/complete';
 import { completeAt } from '../core/complete';
-import { parseYaml } from '../core/parse/yaml';
+import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
 import { valueFromAst } from '../core/rules/ast';
 import { detectVersion, isZabbixExport } from './diagnostics';
 import { XML } from '../../docs/contracts/diagnostics';
@@ -43,7 +43,7 @@ function getCompletionContext(
   version: string,
   schemasDir: string,
 ): CompletionContext | null {
-  const { document } = parseYaml(text);
+  const { document } = parseDocument(text);
   const value = valueFromAst(document);
 
   // Навигация по схеме и данным
@@ -122,7 +122,7 @@ export function createCompletionProvider(
     },
   };
 
-  const selector = { language: 'yaml', scheme: 'file' };
+  const selector = DOCUMENT_SELECTOR;
   return vscode.languages.registerCompletionItemProvider(selector, provider);
 }
 

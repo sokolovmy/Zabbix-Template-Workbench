@@ -12,7 +12,11 @@
     "Programming Languages"
   ],
   "main": "./dist/extension.js",
-  "activationEvents": [],
+  "activationEvents": [
+    "onLanguage:yaml",
+    "onLanguage:xml",
+    "onLanguage:json"
+  ],
   "contributes": {
     "commands": [
       {

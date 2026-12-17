@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zabbix_export>
+    <version>8.2</version>
+    <templates>
+        <template>
+            <uuid>0123456789ab4def8123456789abcdef</uuid>
+            <template>T</template>
+            <name>T</name>
+            <groups>
+                <group>
+                    <name>Templates</name>
+                </group>
+            </groups>
+            <unexpected_tag>x</unexpected_tag>
+        </template>
+    </templates>
+</zabbix_export>

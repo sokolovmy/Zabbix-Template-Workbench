@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zabbix_export>
+    <version>8.2</version>
+    <templates>
+        <template>
+            <uuid>
+                <y>2026</y>
+            </uuid>
+            <template>T</template>
+            <name>T</name>
+            <groups>
+                <group>
+                    <name>Templates</name>
+                </group>
+            </groups>
+        </template>
+    </templates>
+</zabbix_export>

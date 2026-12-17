@@ -1,0 +1,7 @@
+zabbix_export:
+  templates:
+    - uuid: 0123456789ab4def8123456789abcdef
+      template: T
+      name: T
+      groups:
+        - name: Templates

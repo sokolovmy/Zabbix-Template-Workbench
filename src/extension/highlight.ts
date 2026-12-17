@@ -7,6 +7,7 @@
  */
 import type { HighlightTokenType } from '../../docs/contracts/highlight';
 import { collectSemanticTokens, encodeSemanticTokens } from '../core/highlight';
+import { DOCUMENT_SELECTOR } from '../core/document';
 import { detectVersion, isZabbixExport } from './diagnostics';
 
 /** Порядок типов – индекс в `SemanticTokens.data`; стандартные типы LSP. */
@@ -43,6 +44,6 @@ export function createSemanticTokensProvider(
     },
   };
 
-  const selector: import('vscode').DocumentSelector = { language: 'yaml', scheme: 'file' };
+  const selector: import('vscode').DocumentSelector = DOCUMENT_SELECTOR;
   return vscode.languages.registerDocumentSemanticTokensProvider(selector, provider, legend);
 }

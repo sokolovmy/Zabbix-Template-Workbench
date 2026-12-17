@@ -6,6 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { FieldMetadata, LoadFieldMetadata } from '../../docs/contracts/complete';
 import { loadFieldMetadata } from '../core/complete';
+import { DOCUMENT_SELECTOR } from '../core/document';
 import { detectVersion, isZabbixExport } from './diagnostics';
 
 let metadataCache: Map<string, FieldMetadata> | null = null;
@@ -117,6 +118,6 @@ export function createHoverProvider(
     },
   };
 
-  const selector = { language: 'yaml', scheme: 'file' };
+  const selector = DOCUMENT_SELECTOR;
   return vscode.languages.registerHoverProvider(selector, provider);
 }
