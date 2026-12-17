@@ -16,7 +16,8 @@ import {
 import type * as vscodeNs from 'vscode';
 import type { ModelNode, TemplateModel } from '../../docs/contracts/model';
 import { buildModel, attachDiagnostics } from '../core/model/model';
-import { detectVersion, validateDocumentCore } from './diagnostics';
+import { validateDocumentCore } from './diagnostics';
+import { parseDocument, formatForLanguage } from '../core/document';
 
 /** Иконки по типу узла (Codicon-имена). */
 const KIND_ICON: Record<string, string> = {
@@ -113,7 +114,7 @@ export function createTreeProvider(
 
   function rebuild(doc: vscodeNs.TextDocument): void {
     const text = doc.getText();
-    const m = buildModel(text, schemasDir);
+    const m = buildModel(text, schemasDir, formatForLanguage(doc.languageId));
     const { diagnostics } = validateDocumentCore(text, schemasDir);
     attachDiagnostics(m, diagnostics);
     const stillExpanded = new Set<string>();
@@ -151,14 +152,14 @@ export function createTreeProvider(
   });
 
   function handleOpen(doc: vscodeNs.TextDocument): void {
-    if (detectVersion(doc.getText()) === null) return;
+    if (parseDocument(doc.getText(), doc.languageId).version === null) return;
     activeDoc = doc;
     rebuild(doc);
   }
 
   function handleChange(doc: vscodeNs.TextDocument): void {
     if (activeDoc !== doc) return;
-    if (detectVersion(doc.getText()) === null) {
+    if (parseDocument(doc.getText(), doc.languageId).version === null) {
       model = null;
       dataChanged.fire(undefined);
       return;

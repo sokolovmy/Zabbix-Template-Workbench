@@ -25,7 +25,7 @@ import type {
 import type { EditOp, EditPath } from '../../../docs/contracts/edit';
 import type { RefRange } from '../../../docs/contracts/refs';
 import type { ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
-import { parseYaml } from '../parse/yaml';
+import { parseDocument } from '../document';
 import { valueFromAst } from '../rules/ast';
 import { asMap, fieldList, fieldNode, fieldString, rangeOf } from '../semantic/node';
 import { extractExpressionRefs } from '../semantic/expressions';
@@ -1003,7 +1003,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
     notFound: true,
     ops: [],
   };
-  const { document, errors } = parseYaml(text);
+  const { document, errors } = parseDocument(text);
   if (errors.length > 0) {
     return empty;
   }

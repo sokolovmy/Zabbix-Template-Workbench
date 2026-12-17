@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as fake from './fake-vscode';
 import { activate } from '../../src/extension/extension';
+import { buildModel } from '../../src/core/model/model';
 
 const root = path.resolve(__dirname, '../..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -134,4 +135,62 @@ describe('X2b: провайдеры в xml и json', () => {
       expect(tokens?.data.length, `${lang}: токенов нет`).toBeGreaterThan(0);
     }
   });
+});
+
+describe('X2c: дерево, форма и применение в xml и json', () => {
+  beforeEach(() => {
+    fake.calls.length = 0;
+    fake.providers.length = 0;
+    fake.handlers.clear();
+    fake.diagnostics.clear();
+    fake.documents.length = 0;
+    fake.webviews.length = 0;
+    fake.appliedEdits.length = 0;
+  });
+
+  for (const [lang, file] of [
+    ['xml', 'nested-code.xml'],
+    ['json', 'nested-code.json'],
+  ] as const) {
+    it(`${lang}: выбор узла показывает свойства`, () => {
+      const text = read(file);
+      const doc = new fake.FakeDocument(lang, text);
+      fake.documents.push(doc);
+      activate(context as never);
+      for (const h of fake.handlers.get('open') ?? []) h(doc);
+      const model = buildModel(text, path.join(root, 'schemas'), lang);
+      const item = [...model.nodes.values()].find((n) => n.kind === 'item');
+      expect(item, 'айтем в модели').toBeDefined();
+      for (const h of fake.handlers.get('treeSelection') ?? []) {
+        h({ selection: [{ id: item!.id }] });
+      }
+      const view = fake.webviews[0];
+      expect(view, 'webview не зарегистрирован').toBeDefined();
+      const state = view.messages.find((m) => (m as { type?: string }).type === 'state') as
+        { values?: Record<string, unknown> } | undefined;
+      expect(state, 'сообщения state нет').toBeDefined();
+      expect(Object.keys(state!.values ?? {}).length).toBeGreaterThan(0);
+    });
+
+    it(`${lang}: «Применить» вызывает applyEdit с правкой`, async () => {
+      const text = read(file);
+      const doc = new fake.FakeDocument(lang, text);
+      fake.documents.push(doc);
+      activate(context as never);
+      for (const h of fake.handlers.get('open') ?? []) h(doc);
+      const model = buildModel(text, path.join(root, 'schemas'), lang);
+      const item = [...model.nodes.values()].find((n) => n.kind === 'item');
+      expect(item).toBeDefined();
+      for (const h of fake.handlers.get('treeSelection') ?? []) {
+        h({ selection: [{ id: item!.id }] });
+      }
+      const view = fake.webviews[0];
+      expect(view?.messageHandler, 'обработчик сообщений').toBeDefined();
+      view!.messageHandler!({ type: 'edit', nodeId: item!.id, path: 'name', value: 'T2' });
+      view!.messageHandler!({ type: 'apply' });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(fake.appliedEdits.length, 'applyEdit не вызван').toBeGreaterThan(0);
+      expect(fake.appliedEdits[0].ops.length).toBeGreaterThan(0);
+    });
+  }
 });

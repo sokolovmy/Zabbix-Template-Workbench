@@ -119,6 +119,31 @@ export class WorkspaceEdit {
     this.ops.push(['delete', ...a]);
   }
 }
+
+/** Webview-представление (X2c): сообщения формы и обработчик сообщений. */
+export class FakeWebviewView {
+  messages: unknown[] = [];
+  messageHandler: ((m: unknown) => unknown) | null = null;
+  webview = {
+    options: undefined as unknown,
+    html: '',
+    postMessage: (m: unknown): boolean => {
+      this.messages.push(m);
+      return true;
+    },
+    onDidReceiveMessage: (cb: (m: unknown) => unknown): Disposable => {
+      this.messageHandler = cb;
+      return new Disposable();
+    },
+    asWebviewUri: (u: unknown): unknown => u,
+  };
+  onDidDispose(_cb: () => void): Disposable {
+    return new Disposable();
+  }
+}
+
+export const webviews: FakeWebviewView[] = [];
+export const appliedEdits: WorkspaceEdit[] = [];
 export class SemanticTokensLegend {
   constructor(
     public tokenTypes: string[],
@@ -253,7 +278,10 @@ export const workspace = {
   onDidCloseTextDocument: event('close'),
   onDidChangeConfiguration: event('config'),
   getConfiguration: () => ({ get: (_k: string, d?: unknown) => d }),
-  applyEdit: async () => true,
+  applyEdit: async (edit: WorkspaceEdit) => {
+    appliedEdits.push(edit);
+    return true;
+  },
 };
 
 export const window = new Proxy(
@@ -270,7 +298,12 @@ export const window = new Proxy(
       visible: true,
     }),
     registerTreeDataProvider: () => new Disposable(),
-    registerWebviewViewProvider: () => new Disposable(),
+    registerWebviewViewProvider: (id: string, provider: unknown) => {
+      const view = new FakeWebviewView();
+      webviews.push(view);
+      (provider as { resolveWebviewView(v: FakeWebviewView): void }).resolveWebviewView(view);
+      return new Disposable();
+    },
     showInformationMessage: async () => undefined,
     showWarningMessage: async () => undefined,
     showErrorMessage: async () => undefined,

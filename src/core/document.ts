@@ -41,6 +41,13 @@ export function detectFormat(text: string, languageId?: string): DocFormat {
   return 'yaml';
 }
 
+/** Язык документа → формат (undefined – детект по содержимому). */
+export function formatForLanguage(languageId?: string): DocFormat | undefined {
+  return languageId === 'yaml' || languageId === 'xml' || languageId === 'json'
+    ? languageId
+    : undefined;
+}
+
 /** true ⇔ текст содержит zabbix_export в любом из трёх форматов. */
 export function isZabbixDocument(text: string): boolean {
   return (

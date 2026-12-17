@@ -19,8 +19,7 @@ import type {
 } from '../../../docs/contracts/ast';
 import type { EditOp, EditPath } from '../../../docs/contracts/edit';
 import type { FormLayout, FormRow, FormValue } from '../../../docs/contracts/view';
-import { parseYaml } from '../parse/yaml';
-import { detectVersion } from '../versions';
+import { parseDocument } from '../document';
 
 function isMapping(node: AstNode): node is AstMappingNode {
   return node.kind === 'mapping';
@@ -50,12 +49,20 @@ function findEntryValue(mapping: AstMappingNode, key: string): AstNode | null {
   return null;
 }
 
-/** Последовательность по ключу: элементы sequence или значения mapping. */
-function findSequence(mapping: AstMappingNode, key: string): AstNode[] {
+/**
+ * Последовательность по ключу с сегментами пути (X2c): sequence – индекс
+ * (YAML/JSON), mapping – ключ записи (XML: `item`, `item1`, …).
+ */
+interface SeqEntry {
+  node: AstNode;
+  seg: string | number;
+}
+
+function findSequenceEntries(mapping: AstMappingNode, key: string): SeqEntry[] {
   const ref = findEntryValue(mapping, key);
   if (!ref) return [];
-  if (isSequence(ref)) return ref.items;
-  if (isMapping(ref)) return ref.entries.map((e) => e.value);
+  if (isSequence(ref)) return ref.items.map((node, i) => ({ node, seg: i }));
+  if (isMapping(ref)) return ref.entries.map((e) => ({ node: e.value, seg: entryKeyString(e) }));
   return [];
 }
 
@@ -144,25 +151,23 @@ function walkLld(
     ['host_prototypes', 'host-prototype', 'Host prototypes'],
   ];
   for (const [key, kind] of sections) {
-    const refs = findSequence(lldRef, key);
-    for (let m = 0; m < refs.length; m++) {
-      const ref = refs[m];
+    const refs = findSequenceEntries(lldRef, key);
+    for (const { node: ref, seg } of refs) {
       const id = objectId(kind, tplId, ref);
       if (added.has(id)) continue;
       added.add(id);
-      push(id, kind, [...lldPath, key, m], ref);
+      push(id, kind, [...lldPath, key, seg], ref);
     }
   }
 
-  const discRefs = findSequence(lldRef, 'discovery_prototypes');
-  for (let m = 0; m < discRefs.length; m++) {
-    const ref = discRefs[m];
+  const discRefs = findSequenceEntries(lldRef, 'discovery_prototypes');
+  for (const { node: ref, seg } of discRefs) {
     const discId = objectId('discovery-prototype', tplId, ref);
     if (!added.has(discId)) {
       added.add(discId);
-      push(discId, 'discovery-prototype', [...lldPath, 'discovery_prototypes', m], ref);
+      push(discId, 'discovery-prototype', [...lldPath, 'discovery_prototypes', seg], ref);
     }
-    walkLld(ref, [...lldPath, 'discovery_prototypes', m], tplId, push, added);
+    walkLld(ref, [...lldPath, 'discovery_prototypes', seg], tplId, push, added);
   }
 }
 
@@ -172,10 +177,10 @@ function walkLld(
  * (корневые триггеры – в `zabbix_export.triggers`, триггеры шаблона – в его
  * `triggers`).
  */
-export function locateObjects(text: string): LocatedObject[] {
-  const { document } = parseYaml(text);
-  const version = detectVersion(text);
-  const root = document.root;
+export function locateObjects(text: string, format?: 'yaml' | 'xml' | 'json'): LocatedObject[] {
+  const info = parseDocument(text, format);
+  const version = info.version;
+  const root = info.document.root;
   const out: LocatedObject[] = [];
   const added = new Set<string>();
 
@@ -193,11 +198,10 @@ export function locateObjects(text: string): LocatedObject[] {
   };
 
   const templates: { id: string; names: string[] }[] = [];
-  const tplRefs = findSequence(exportNode, 'templates');
-  for (let i = 0; i < tplRefs.length; i++) {
-    const tplRef = tplRefs[i];
+  const tplRefs = findSequenceEntries(exportNode, 'templates');
+  for (const { node: tplRef, seg } of tplRefs) {
     const tplId = objectId('template', '', tplRef);
-    const tplPath: EditPath = ['zabbix_export', 'templates', i];
+    const tplPath: EditPath = ['zabbix_export', 'templates', seg];
     if (!added.has(tplId)) {
       added.add(tplId);
       push(tplId, 'template', tplPath, tplRef);
@@ -213,61 +217,56 @@ export function locateObjects(text: string): LocatedObject[] {
     if (!isMapping(tplRef)) continue;
 
     // Items + триггеры айтемов
-    const itemsRefs = findSequence(tplRef, 'items');
-    for (let j = 0; j < itemsRefs.length; j++) {
-      const itemRef = itemsRefs[j];
+    const itemsRefs = findSequenceEntries(tplRef, 'items');
+    for (const { node: itemRef, seg: itemSeg } of itemsRefs) {
       const itemId = objectId('item', tplId, itemRef);
       if (!added.has(itemId)) {
         added.add(itemId);
-        push(itemId, 'item', [...tplPath, 'items', j], itemRef);
+        push(itemId, 'item', [...tplPath, 'items', itemSeg], itemRef);
       }
       if (!isMapping(itemRef)) continue;
-      const itemTriggers = findSequence(itemRef, 'triggers');
-      for (let k = 0; k < itemTriggers.length; k++) {
-        const trigRef = itemTriggers[k];
+      const itemTriggers = findSequenceEntries(itemRef, 'triggers');
+      for (const { node: trigRef, seg: trigSeg } of itemTriggers) {
         const trigId = objectId('trigger', tplId, trigRef);
         if (added.has(trigId)) continue;
         added.add(trigId);
-        push(trigId, 'trigger', [...tplPath, 'items', j, 'triggers', k], trigRef);
+        push(trigId, 'trigger', [...tplPath, 'items', itemSeg, 'triggers', trigSeg], trigRef);
       }
     }
 
     // Триггеры самого шаблона (ключ `triggers` в mapping шаблона)
-    const tplTriggers = findSequence(tplRef, 'triggers');
-    for (let k = 0; k < tplTriggers.length; k++) {
-      const trigRef = tplTriggers[k];
+    const tplTriggers = findSequenceEntries(tplRef, 'triggers');
+    for (const { node: trigRef, seg: trigSeg } of tplTriggers) {
       const trigId = objectId('trigger', tplId, trigRef);
       if (added.has(trigId)) continue;
       added.add(trigId);
-      push(trigId, 'trigger', [...tplPath, 'triggers', k], trigRef);
+      push(trigId, 'trigger', [...tplPath, 'triggers', trigSeg], trigRef);
     }
 
     // LLD
-    const lldRefs = findSequence(tplRef, 'discovery_rules');
-    for (let l = 0; l < lldRefs.length; l++) {
-      walkLld(lldRefs[l], [...tplPath, 'discovery_rules', l], tplId, push, added);
+    const lldRefs = findSequenceEntries(tplRef, 'discovery_rules');
+    for (const { node: lldRef, seg: lldSeg } of lldRefs) {
+      walkLld(lldRef, [...tplPath, 'discovery_rules', lldSeg], tplId, push, added);
     }
   }
 
   // Корневые triggers файла (фактически в `zabbix_export.triggers`)
-  const rootTriggers = findSequence(exportNode, 'triggers');
-  for (let k = 0; k < rootTriggers.length; k++) {
-    const trigRef = rootTriggers[k];
+  const rootTriggers = findSequenceEntries(exportNode, 'triggers');
+  for (const { node: trigRef, seg: trigSeg } of rootTriggers) {
     const trigId = objectId('trigger', '', trigRef);
     if (added.has(trigId)) continue;
     added.add(trigId);
-    push(trigId, 'trigger', ['zabbix_export', 'triggers', k], trigRef);
+    push(trigId, 'trigger', ['zabbix_export', 'triggers', trigSeg], trigRef);
   }
 
   // Value maps (только 5.0/5.2, где глобальные)
   if (version === '5.0' || version === '5.2') {
-    const vmRefs = findSequence(exportNode, 'value_maps');
-    for (let k = 0; k < vmRefs.length; k++) {
-      const vmRef = vmRefs[k];
+    const vmRefs = findSequenceEntries(exportNode, 'value_maps');
+    for (const { node: vmRef, seg: vmSeg } of vmRefs) {
       const vmId = objectId('valuemap', '', vmRef);
       if (added.has(vmId)) continue;
       added.add(vmId);
-      push(vmId, 'valuemap', ['zabbix_export', 'value_maps', k], vmRef);
+      push(vmId, 'valuemap', ['zabbix_export', 'value_maps', vmSeg], vmRef);
     }
   }
 
@@ -275,17 +274,25 @@ export function locateObjects(text: string): LocatedObject[] {
 }
 
 /** Объект по ID модели (null – не найден, например после правок). */
-export function locateObject(text: string, nodeId: string): LocatedObject | null {
-  return locateObjects(text).find((o) => o.nodeId === nodeId) ?? null;
+export function locateObject(
+  text: string,
+  nodeId: string,
+  format?: 'yaml' | 'xml' | 'json',
+): LocatedObject | null {
+  return locateObjects(text, format).find((o) => o.nodeId === nodeId) ?? null;
 }
 
 /**
  * Внутренний объект, чей полный охват содержит смещение (для выбора узла по
  * курсору). Возвращает `nodeId` объекта с наименьшим охватом; null – вне объектов.
  */
-export function nodeAtOffset(text: string, offset: number): string | null {
+export function nodeAtOffset(
+  text: string,
+  offset: number,
+  format?: 'yaml' | 'xml' | 'json',
+): string | null {
   let best: LocatedObject | null = null;
-  for (const o of locateObjects(text)) {
+  for (const o of locateObjects(text, format)) {
     if (o.range.start <= offset && offset < o.range.end) {
       if (best === null || o.range.end - o.range.start < best.range.end - best.range.start) {
         best = o;

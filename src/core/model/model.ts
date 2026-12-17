@@ -26,8 +26,7 @@ import type {
   RevealRange,
   TemplateModel,
 } from '../../../docs/contracts/model';
-import { parseYaml } from '../parse/yaml';
-import { detectVersion } from '../versions';
+import { parseDocument } from '../document';
 
 /** Ссылка на AST-узел с его охватом в тексте. */
 interface AstRef {
@@ -380,14 +379,13 @@ function buildLld(lldRef: AstRef, lldRootId: string, tplId: string, b: Builder):
 }
 
 /**
- * `buildModel`: парсинг + модель. Диагностики (значки) подключает
- * `src/extension/tree.ts` через `attachDiagnostics`.
+ * `buildModel`: парсинг (формат – из документа) + модель. Диагностики
+ * (значки) подключает `src/extension/tree.ts` через `attachDiagnostics`.
  */
-export const buildModel: BuildModel = (text, schemasDir) => {
-  const { document, errors: parseErrors } = parseYaml(text);
-  const version = detectVersion(text);
-  const model = buildFromAst(document, version);
-  model.parseErrors = parseErrors.map((e) => ({ message: e.message, line: e.line }));
+export const buildModel: BuildModel = (text, schemasDir, format) => {
+  const info = parseDocument(text, format);
+  const model = buildFromAst(info.document, info.version);
+  model.parseErrors = info.errors.map((e) => ({ message: e.message, line: e.line }));
   return model;
 };
 

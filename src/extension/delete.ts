@@ -13,7 +13,7 @@ import type { DeletePlan } from '../../docs/contracts/delete';
 import { planDeletion } from '../core/delete';
 import { applyEdits } from '../core/edit';
 import { nodeAtOffset } from '../core/form/locate';
-import { detectVersion } from './diagnostics';
+import { parseDocument } from '../core/document';
 
 /** Вид объекта в плане → подпись в диалоге. */
 const KIND_LABEL: Record<string, string> = {
@@ -87,13 +87,13 @@ export function createDeleteProvider(
   let activeDoc: vscodeNs.TextDocument | null = null;
 
   function handleOpen(doc: vscodeNs.TextDocument): void {
-    if (detectVersion(doc.getText()) !== null) {
+    if (parseDocument(doc.getText(), doc.languageId).version !== null) {
       activeDoc = doc;
     }
   }
 
   function handleChange(doc: vscodeNs.TextDocument): void {
-    if (activeDoc === doc && detectVersion(doc.getText()) === null) {
+    if (activeDoc === doc && parseDocument(doc.getText(), doc.languageId).version === null) {
       activeDoc = null;
     }
   }
@@ -110,7 +110,7 @@ export function createDeleteProvider(
       return;
     }
     const text = target.getText();
-    const version = detectVersion(text);
+    const version = parseDocument(text, target.languageId).version;
     if (version === null) {
       return;
     }

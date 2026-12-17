@@ -40,7 +40,7 @@ import {
 } from '../core/form/draft';
 import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
 import { resolveOptions } from '../core/form/options';
-import { detectVersion, isZabbixExport } from './diagnostics';
+import { parseDocument, formatForLanguage } from '../core/document';
 
 const CONTEXT_DRAFT = 'zabbixTemplateWorkbench.draft';
 
@@ -122,7 +122,7 @@ function planRenameUpdates(
   ops: EditOp[],
   occupied: EditReplacement[],
 ): RenamePlan {
-  const version = detectVersion(text);
+  const version = parseDocument(text).version;
   if (version === null) return EMPTY_PLAN;
   const changes = renameChangesFor(located, ops, locateObjects(text));
   if (changes.length === 0) return EMPTY_PLAN;
@@ -161,7 +161,7 @@ export function createPropertiesProvider(
   }
 
   function currentVersion(): string | null {
-    return activeDoc ? detectVersion(activeDoc.getText()) : null;
+    return activeDoc ? parseDocument(activeDoc.getText(), activeDoc.languageId).version : null;
   }
 
   function layoutFor(nodeId: string): {
@@ -289,7 +289,7 @@ export function createPropertiesProvider(
 
   function handleCursor(doc: vscodeNs.TextDocument, offset: number): void {
     if (activeDoc !== doc) return;
-    if (!isZabbixExport(doc.getText())) return;
+    if (parseDocument(doc.getText(), doc.languageId).version === null) return;
     const nodeId = nodeAtOffset(doc.getText(), offset);
     if (nodeId !== selectedNode) {
       selectNode(nodeId);
@@ -297,10 +297,11 @@ export function createPropertiesProvider(
   }
 
   function handleOpen(doc: vscodeNs.TextDocument): void {
-    if (!isZabbixExport(doc.getText())) return;
+    if (parseDocument(doc.getText(), doc.languageId).version === null) return;
     activeDoc = doc;
     if (selectedNode === null) {
-      const first = buildModel(doc.getText(), schemasDir).roots[0];
+      const first = buildModel(doc.getText(), schemasDir, formatForLanguage(doc.languageId))
+        .roots[0];
       if (first) selectNode(first);
     } else {
       pushState();
@@ -309,7 +310,7 @@ export function createPropertiesProvider(
 
   function handleChange(doc: vscodeNs.TextDocument): void {
     if (activeDoc !== doc) return;
-    if (!isZabbixExport(doc.getText())) {
+    if (parseDocument(doc.getText(), doc.languageId).version === null) {
       drafts.clear();
       pushState();
       updateContext();

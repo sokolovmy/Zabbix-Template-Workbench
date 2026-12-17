@@ -11,7 +11,7 @@ import type {
   ReferenceIndex,
   SemanticResult,
 } from '../../../docs/contracts/refs';
-import { parseYaml } from '../parse/yaml';
+import { parseDocument } from '../document';
 import { valueFromAst } from '../rules/ast';
 import { collect } from './collect';
 import { checkUuids, validateUuidFormat } from './uuid';
@@ -22,7 +22,7 @@ export const buildReferenceIndex: BuildReferenceIndex = (
   text: string,
   version: string,
 ): ReferenceIndex => {
-  const { document } = parseYaml(text);
+  const { document } = parseDocument(text);
   const { objects, references } = collect(valueFromAst(document), version, text);
   return { objects, references };
 };
@@ -36,7 +36,7 @@ export const analyzeSemantics: AnalyzeSemantics = (
   text: string,
   version: string,
 ): SemanticResult => {
-  const { document } = parseYaml(text);
+  const { document } = parseDocument(text);
   const { objects, references, uuids } = collect(valueFromAst(document), version, text);
   const diagnostics = [...checkUuids(uuids), ...resolveReferences(references, objects)];
   return { index: { objects, references }, diagnostics };

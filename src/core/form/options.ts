@@ -7,7 +7,7 @@
  * статические списки Zabbix.
  */
 import type { FormOption, OptionSource } from '../../../docs/contracts/view';
-import { parseYaml } from '../parse/yaml';
+import { parseDocument } from '../document';
 import { locateObjects } from './locate';
 
 /** Поля inventory Zabbix (статический список, как в форме). */
@@ -103,7 +103,7 @@ export function resolveOptions(text: string, source: OptionSource, query?: strin
     }
     case 'host-groups': {
       // template_groups в корне документа.
-      const { document } = parseYaml(text);
+      const { document } = parseDocument(text);
       const root = document.root;
       const groups: unknown[] = [];
       if (root.kind === 'mapping') {

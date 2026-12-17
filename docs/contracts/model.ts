@@ -85,13 +85,18 @@ export interface TemplateModel {
 /**
  * Реализация контракта: `src/core/model/model.ts`.
  *
- * `buildModel(text, schemasDir)` – единственный вход: парсит YAML (контракт P1),
- * строит модель и находит ошибки валидатора (контракт V1) для значков.
+ * `buildModel(text, schemasDir, format?)` – единственный вход: парсит
+ * документ (формат – из текста или явный, X2c), строит модель и находит
+ * ошибки валидатора (контракт V1) для значков.
  * `findNode(model, predicate)` – поиск по имени (регистронезависимый,
  * подстрока), возвращает `id` первого совпадения в порядке обхода.
  * `revealRange(model, id)` – диапазон для перехода к тексту (у контейнеров –
  * начало секции, у объектов – строка имени).
  */
-export type BuildModel = (text: string, schemasDir: string) => TemplateModel;
+export type BuildModel = (
+  text: string,
+  schemasDir: string,
+  format?: 'yaml' | 'xml' | 'json',
+) => TemplateModel;
 export type FindNode = (model: TemplateModel, query: string) => string | null;
 export type RevealRange = (model: TemplateModel, id: string) => ModelRange | null;
