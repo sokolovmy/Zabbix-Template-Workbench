@@ -1,10 +1,10 @@
 # X2c. Дерево, свойства, правка и удаление в XML и JSON
 
-Этап: M6. Зависимости: X2a, X2b, T1, W1, W2, F2, F3, F4.
+Этап: M6. Зависимости: X0, X2a, X2b, T1, W1, W2, F2, F3, F4.
 
 ## Читать
 
-`src/extension/tree.ts`, `properties.ts`, `delete.ts`, `src/core/model/`, `src/core/edit/yaml.ts`, `xml.ts`, `json.ts`, `docs/handoff/W1.md`, `W2.md`, `F2.md`, `F3.md`, `F4.md`.
+`src/extension/tree.ts`, `properties.ts`, `delete.ts`, `src/core/model/`, `src/core/edit/yaml.ts`, `xml.ts`, `json.ts`, `docs/handoff/W1.md`, `W2.md`, `F2.md`, `F3.md`, `F4.md`, файлы из `test/host/`.
 
 ## Сделать
 
@@ -14,6 +14,10 @@
 ## Тесты
 
 Round-trip для каждого формата: изменить поле, применить, провалидировать, вернуть значение, файл совпадает побайтно.
+
+## Правило (из X0)
+
+Сначала добавить в `test/host/` падающий тест на дефект (например, «выбор узла показывает свойства», «Применить» вызывает `applyEdit` с правкой), потом исправлять. Поддельный `vscode` (`test/host/fake-vscode.ts`) дополнять по мере надобности.
 
 ## Готово, когда
 

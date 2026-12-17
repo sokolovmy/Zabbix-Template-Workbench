@@ -1,10 +1,10 @@
 # X2a. Слой «формат документа» и активация
 
-Этап: M6. Зависимости: X1, P2, P3.
+Этап: M6. Зависимости: X0, X1, P2, P3.
 
 ## Читать
 
-Публичные API `src/core/parse/yaml.ts`, `xml.ts`, `json.ts`, `src/core/versions.ts`, `src/extension/extension.ts`, `src/extension/diagnostics.ts`, `package.json`.
+Публичные API `src/core/parse/yaml.ts`, `xml.ts`, `json.ts`, `src/core/versions.ts`, `src/extension/extension.ts`, `src/extension/diagnostics.ts`, `package.json`, файлы из `test/host/`.
 
 ## Проблема
 
@@ -21,6 +21,10 @@
 ## Тесты
 
 Один и тот же шаблон в трёх форматах даёт одинаковый набор диагностик по путям, для каждой мутации из X1.
+
+## Правило (из X0)
+
+Сначала добавить в `test/host/` падающий тест на дефект (например, «расширение активируется при открытии xml и json»), потом исправлять. Поддельный `vscode` (`test/host/fake-vscode.ts`) дополнять по мере надобности.
 
 ## Готово, когда
 

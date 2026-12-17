@@ -1,10 +1,10 @@
 # X2b. Дополнение, подсказки, подсветка во всех форматах
 
-Этап: M6. Зависимости: X2a, E2, H1, P2, P3.
+Этап: M6. Зависимости: X0, X2a, E2, H1, P2, P3.
 
 ## Читать
 
-`src/extension/completion.ts`, `hover.ts`, `quickfix.ts`, `highlight.ts`, `src/core/complete/`, `docs/handoff/E2.md`, `H1.md`, `P2.md`, `P3.md`.
+`src/extension/completion.ts`, `hover.ts`, `quickfix.ts`, `highlight.ts`, `src/core/complete/`, `docs/handoff/E2.md`, `H1.md`, `P2.md`, `P3.md`, файлы из `test/host/`.
 
 ## Сделать
 
@@ -16,6 +16,10 @@
 ## Тесты
 
 Позиции токенов и вставок на фикстурах всех трёх форматов.
+
+## Правило (из X0)
+
+Сначала добавить в `test/host/` падающий тест на дефект, потом исправлять. Поддельный `vscode` (`test/host/fake-vscode.ts`) дополнять по мере надобности.
 
 ## Готово, когда
 
