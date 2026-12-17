@@ -1,5 +1,8 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 const DEBOUNCE_MS = 250;
 
@@ -33,10 +36,12 @@ function waitForDiagnostics(
 }
 
 async function openDocument(content: string): Promise<vscode.TextDocument> {
-  const uri = vscode.Uri.file(
-    `/tmp/zabbix-test-${Date.now()}-${Math.random().toString(36).slice(2)}.yaml`,
+  const file = path.join(
+    os.tmpdir(),
+    `zabbix-test-${Date.now()}-${Math.random().toString(36).slice(2)}.yaml`,
   );
-  const doc = await vscode.workspace.openTextDocument(uri);
+  fs.writeFileSync(file, '');
+  const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
   const editor = await vscode.window.showTextDocument(doc);
   await editor.edit((editBuilder) => {
     editBuilder.replace(

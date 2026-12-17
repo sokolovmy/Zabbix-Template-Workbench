@@ -1,0 +1,282 @@
+// Минимальный поддельный модуль `vscode` для проверки проводки расширения без Electron.
+// Записывает обращения к API; неизвестные части API возвращают заглушки.
+export interface Call {
+  path: string;
+  args: unknown[];
+}
+export const calls: Call[] = [];
+export const handlers = new Map<string, Array<(...a: unknown[]) => unknown>>();
+export const diagnostics = new Map<string, unknown[]>();
+export const documents: FakeDocument[] = [];
+
+function stub(path: string): any {
+  const f = function () {};
+  return new Proxy(f, {
+    get(_t, p) {
+      if (p === 'then') return undefined;
+      if (p === Symbol.toPrimitive) return () => path;
+      if (p === 'dispose') return () => {};
+      return stub(`${path}.${String(p)}`);
+    },
+    apply(_t, _this, args) {
+      calls.push({ path, args });
+      return stub(`${path}()`);
+    },
+    construct(_t, args) {
+      calls.push({ path: `new ${path}`, args });
+      return stub(`${path}()`);
+    },
+  });
+}
+
+export class Position {
+  constructor(
+    public line: number,
+    public character: number,
+  ) {}
+}
+export class Range {
+  start: Position;
+  end: Position;
+  constructor(a: Position | number, b: Position | number, c?: number, d?: number) {
+    if (typeof a === 'number') {
+      this.start = new Position(a, b as number);
+      this.end = new Position(c ?? 0, d ?? 0);
+    } else {
+      this.start = a;
+      this.end = b as Position;
+    }
+  }
+}
+export class Selection extends Range {
+  active = this.start;
+}
+export class Uri {
+  constructor(
+    public scheme: string,
+    public fsPath: string,
+  ) {}
+  static file(p: string): Uri {
+    return new Uri('file', p);
+  }
+  toString(): string {
+    return `${this.scheme}://${this.fsPath}`;
+  }
+}
+export class Disposable {
+  constructor(private fn: () => void = () => {}) {}
+  dispose(): void {
+    this.fn();
+  }
+  static from(...d: Array<{ dispose(): void }>): Disposable {
+    return new Disposable(() => d.forEach((x) => x.dispose()));
+  }
+}
+export class EventEmitter<T> {
+  private ls: Array<(e: T) => void> = [];
+  event = (l: (e: T) => void) => {
+    this.ls.push(l);
+    return new Disposable();
+  };
+  fire(e: T): void {
+    this.ls.forEach((l) => l(e));
+  }
+  dispose(): void {}
+}
+export class Diagnostic {
+  source?: string;
+  code?: unknown;
+  constructor(
+    public range: Range,
+    public message: string,
+    public severity: number = 0,
+  ) {}
+}
+export class TreeItem {
+  constructor(
+    public label: unknown,
+    public collapsibleState?: number,
+  ) {}
+}
+export class CodeAction {
+  edit?: unknown;
+  diagnostics?: unknown[];
+  isPreferred?: boolean;
+  constructor(
+    public title: string,
+    public kind?: unknown,
+  ) {}
+}
+export class WorkspaceEdit {
+  ops: unknown[] = [];
+  replace(...a: unknown[]): void {
+    this.ops.push(['replace', ...a]);
+  }
+  insert(...a: unknown[]): void {
+    this.ops.push(['insert', ...a]);
+  }
+  delete(...a: unknown[]): void {
+    this.ops.push(['delete', ...a]);
+  }
+}
+export class SemanticTokensLegend {
+  constructor(
+    public tokenTypes: string[],
+    public tokenModifiers: string[] = [],
+  ) {}
+}
+export class SemanticTokensBuilder {
+  tokens: number[][] = [];
+  constructor(public legend?: unknown) {}
+  push(...a: number[]): void {
+    this.tokens.push(a);
+  }
+  build(): { data: number[] } {
+    return { data: this.tokens.flat() };
+  }
+}
+export class CompletionItem {
+  constructor(
+    public label: unknown,
+    public kind?: number,
+  ) {}
+}
+export class MarkdownString {
+  constructor(public value = '') {}
+}
+export class Hover {
+  constructor(public contents: unknown) {}
+}
+export class ThemeIcon {
+  constructor(public id: string) {}
+}
+
+export class FakeDocument {
+  version = 1;
+  constructor(
+    public languageId: string,
+    public text: string,
+    public scheme = 'file',
+    public name = 'doc',
+  ) {
+    this.uri = new Uri(scheme, `/tmp/${name}.${languageId}`);
+  }
+  uri: Uri;
+  getText(): string {
+    return this.text;
+  }
+  offsetAt(p: Position): number {
+    const lines = this.text.split('\n');
+    let o = 0;
+    for (let i = 0; i < p.line; i++) o += lines[i].length + 1;
+    return o + p.character;
+  }
+  positionAt(o: number): Position {
+    const before = this.text.slice(0, o).split('\n');
+    return new Position(before.length - 1, before[before.length - 1].length);
+  }
+  get lineCount(): number {
+    return this.text.split('\n').length;
+  }
+}
+
+function event(name: string) {
+  return (l: (...a: unknown[]) => unknown) => {
+    const list = handlers.get(name) ?? [];
+    list.push(l);
+    handlers.set(name, list);
+    return new Disposable();
+  };
+}
+
+export const providers: Array<{ kind: string; selector: unknown }> = [];
+
+export const languages = {
+  createDiagnosticCollection: (name?: string) => ({
+    name,
+    set: (uri: Uri, d: unknown[]) => diagnostics.set(uri.toString(), d),
+    delete: (uri: Uri) => diagnostics.delete(uri.toString()),
+    clear: () => diagnostics.clear(),
+    dispose: () => {},
+  }),
+  registerCompletionItemProvider: (selector: unknown, p: unknown) => {
+    providers.push({ kind: 'completion', selector });
+    handlers.set('completion', [p as never]);
+    return new Disposable();
+  },
+  registerHoverProvider: (selector: unknown, p: unknown) => {
+    providers.push({ kind: 'hover', selector });
+    handlers.set('hover', [p as never]);
+    return new Disposable();
+  },
+  registerCodeActionsProvider: (selector: unknown, p: unknown) => {
+    providers.push({ kind: 'codeAction', selector });
+    handlers.set('codeAction', [p as never]);
+    return new Disposable();
+  },
+  registerDocumentSemanticTokensProvider: (selector: unknown, p: unknown) => {
+    providers.push({ kind: 'semanticTokens', selector });
+    handlers.set('semanticTokens', [p as never]);
+    return new Disposable();
+  },
+};
+
+export const commands = {
+  registerCommand: (id: string, fn: (...a: unknown[]) => unknown) => {
+    handlers.set(`command:${id}`, [fn]);
+    return new Disposable();
+  },
+  executeCommand: async () => undefined,
+};
+
+export const workspace = {
+  get textDocuments() {
+    return documents;
+  },
+  onDidOpenTextDocument: event('open'),
+  onDidChangeTextDocument: event('change'),
+  onDidCloseTextDocument: event('close'),
+  onDidChangeConfiguration: event('config'),
+  getConfiguration: () => ({ get: (_k: string, d?: unknown) => d }),
+  applyEdit: async () => true,
+};
+
+export const window = new Proxy(
+  {
+    onDidChangeActiveTextEditor: event('activeEditor'),
+    onDidChangeTextEditorSelection: event('selection'),
+    createTreeView: () => ({
+      onDidChangeSelection: event('treeSelection'),
+      onDidExpandElement: event('treeExpand'),
+      onDidCollapseElement: event('treeCollapse'),
+      reveal: async () => {},
+      dispose: () => {},
+      selection: [],
+      visible: true,
+    }),
+    registerTreeDataProvider: () => new Disposable(),
+    registerWebviewViewProvider: () => new Disposable(),
+    showInformationMessage: async () => undefined,
+    showWarningMessage: async () => undefined,
+    showErrorMessage: async () => undefined,
+    get activeTextEditor() {
+      return undefined;
+    },
+    visibleTextEditors: [],
+  } as Record<string, unknown>,
+  {
+    get(t, p: string) {
+      return p in t ? t[p] : stub(`window.${p}`);
+    },
+  },
+);
+
+export const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 };
+export const TreeItemCollapsibleState = { None: 0, Collapsed: 1, Expanded: 2 };
+export const CompletionItemKind = new Proxy({}, { get: (_t, p) => String(p).length });
+export const CodeActionKind = { QuickFix: 'quickfix', Empty: '' };
+export const ViewColumn = { One: 1, Two: 2, Beside: -2 };
+export const TextEditorRevealType = { InCenter: 2, Default: 0 };
+export const StatusBarAlignment = { Left: 1, Right: 2 };
+
+export default stub('vscode');

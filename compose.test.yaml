@@ -1,0 +1,28 @@
+# Интеграционные тесты расширения в Linux-контейнере.
+# Запуск:  npm run test:integration:docker
+#          (то же: docker compose -f compose.test.yaml run --rm --build vscode-test)
+#
+# Исходники монтируются из проекта. node_modules и .vscode-test лежат в томах,
+# чтобы бинарники macOS с хоста не смешивались с Linux-бинарниками контейнера.
+
+name: workbench-vscode-test
+
+services:
+  vscode-test:
+    build:
+      context: ./docker
+      dockerfile: vscode-test.Dockerfile
+    working_dir: /work
+    shm_size: 1gb
+    volumes:
+      - .:/work
+      - node_modules:/work/node_modules
+      - vscode-test-cache:/work/.vscode-test
+    command:
+      - sh
+      - -c
+      - npm ci --no-audit --no-fund && xvfb-run -a --server-args='-screen 0 1280x1024x24' npm run test:integration
+
+volumes:
+  node_modules:
+  vscode-test-cache:

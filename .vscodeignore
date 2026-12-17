@@ -33,3 +33,4 @@ dist/**
 # src: только стили webview (properties.ts читает их по пути src/webview/styles).
 src/**
 !src/webview/styles/**
+.vscode-test/
