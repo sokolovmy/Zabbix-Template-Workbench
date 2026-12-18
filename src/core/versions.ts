@@ -23,18 +23,18 @@ export function isSupportedVersion(version: string): version is ZabbixVersion {
  * версией внутри блока). Не zabbix_export или нет версии – null.
  */
 export function detectVersion(text: string): string | null {
-  const lines = text.split('\n');
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
   let inZabbixExport = false;
   for (const line of lines) {
     if (!inZabbixExport) {
-      if (line.startsWith('zabbix_export:')) {
+      if (/^zabbix_export\s*:/.test(line)) {
         inZabbixExport = true;
       }
       continue;
     }
     if (/^\S/.test(line)) break;
-    const m = line.match(/^\s+version:\s*'?(\d+\.\d+)'?\s*$/);
-    if (m) return m[1];
+    const m = line.match(/^\s+version\s*:\s*(['"]?)(\d+\.\d+)\1\s*(#.*)?$/);
+    if (m) return m[2];
   }
   return null;
 }

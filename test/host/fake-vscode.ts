@@ -8,6 +8,8 @@ export const calls: Call[] = [];
 export const handlers = new Map<string, Array<(...a: unknown[]) => unknown>>();
 export const diagnostics = new Map<string, unknown[]>();
 export const documents: FakeDocument[] = [];
+export const treeReveals: Array<{ element: any; options: any }> = [];
+export const shown: Array<{ doc: FakeDocument; options: any }> = [];
 
 function stub(path: string): any {
   const f = function () {};
@@ -135,7 +137,11 @@ export class FakeWebviewView {
       this.messageHandler = cb;
       return new Disposable();
     },
-    asWebviewUri: (u: unknown): unknown => u,
+    cspSource: 'https://*.vscode-cdn.net',
+    asWebviewUri: (u: unknown): unknown => ({
+      toString: () =>
+        `https://file%2B.vscode-resource.vscode-cdn.net${(u as { fsPath: string }).fsPath}`,
+    }),
   };
   onDidDispose(_cb: () => void): Disposable {
     return new Disposable();
@@ -292,11 +298,18 @@ export const window = new Proxy(
       onDidChangeSelection: event('treeSelection'),
       onDidExpandElement: event('treeExpand'),
       onDidCollapseElement: event('treeCollapse'),
-      reveal: async () => {},
+      onDidChangeVisibility: event('treeVisibility'),
+      reveal: async (element: unknown, options: unknown) => {
+        treeReveals.push({ element, options });
+      },
       dispose: () => {},
       selection: [],
       visible: true,
     }),
+    showTextDocument: async (doc: FakeDocument, options: unknown) => {
+      shown.push({ doc, options });
+      return { document: doc };
+    },
     registerTreeDataProvider: () => new Disposable(),
     registerWebviewViewProvider: (id: string, provider: unknown) => {
       const view = new FakeWebviewView();

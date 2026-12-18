@@ -60,7 +60,7 @@ export function contextFromInfo(
 ): CompletionContext | null {
   const value = valueFromAst(info.document);
   const root = rootRule(version, schemasDir);
-  const found = contextFromAst(info.document, value, root, position);
+  const found = contextFromAst(info.document, value, root, position, text, info.format);
   if (!found) return null;
   return {
     version,
@@ -80,6 +80,52 @@ interface SchemaContext {
 }
 
 /**
+ * YAML: ключ дописывают на новой строке после последнего ключа объекта, то есть
+ * позиция лежит за концом диапазона mapping. Объект определяется по отступу
+ * строки: ближайший предыдущий mapping, у которого первый ключ стоит в той же
+ * колонке, если между его концом и строкой курсора только пустые строки и
+ * комментарии.
+ */
+function mappingByIndentation(
+  document: AstDocumentNode,
+  text: string,
+  position: number,
+): AstMappingNode | null {
+  const lineStart = text.lastIndexOf('\n', position - 1) + 1;
+  const prefix = text.slice(lineStart, position);
+  if (!/^\s*[\w.-]*(:\s*[\w.-]*)?$/.test(prefix)) return null;
+  const indent = (/^\s*/.exec(prefix) as RegExpExecArray)[0].length;
+  let found: AstMappingNode | null = null;
+  const visit = (node: AstNode): void => {
+    if (node.kind === 'mapping') {
+      const first = node.entries[0];
+      if (first !== undefined && node.range.start < lineStart) {
+        const keyStart = first.key.range.start;
+        const column = keyStart - (text.lastIndexOf('\n', keyStart - 1) + 1);
+        const between = text.slice(node.range.end, lineStart);
+        if (
+          column === indent &&
+          (position > node.range.end || position === node.range.end) &&
+          /^(\s|#[^\n]*)*$/.test(between) &&
+          (found === null || node.range.start > found.range.start)
+        ) {
+          found = node;
+        }
+      }
+      for (const entry of node.entries) visit(entry.value);
+    } else if (node.kind === 'sequence') {
+      for (const item of node.items) visit(item);
+    } else if (node.kind === 'entry') {
+      visit(node.value);
+    } else if (node.kind === 'document') {
+      visit(node.root);
+    }
+  };
+  visit(document);
+  return found;
+}
+
+/**
  * Контекст схемы в позиции: самый вложенный mapping, чей диапазон содержит
  * позицию; путь к нему по родителям – ключи для спуска по схеме.
  */
@@ -88,6 +134,8 @@ function contextFromAst(
   value: ValueNode,
   root: Rule,
   position: number,
+  text: string,
+  format: DocumentInfo['format'],
 ): SchemaContext | null {
   const holder: { node: AstMappingNode | null } = { node: null };
   const visit = (node: AstNode): void => {
@@ -111,7 +159,11 @@ function contextFromAst(
     }
   };
   visit(document);
-  const best = holder.node;
+  let best = holder.node;
+  if (format === 'yaml') {
+    const byIndent = mappingByIndentation(document, text, position);
+    if (byIndent !== null) best = byIndent;
+  }
 
   if (value.kind !== 'map') return null;
   let rule: Rule = root;
@@ -122,6 +174,9 @@ function contextFromAst(
     while (cur !== null && cur.parent !== null) {
       if (cur.parent.kind === 'entry' && cur.parent.value === cur) {
         keys.push(String(cur.parent.key.value));
+      } else if (cur.parent.kind === 'sequence') {
+        // индекс элемента последовательности – шаг спуска по схеме
+        keys.push(String(cur.parent.items.indexOf(cur as AstNode)));
       }
       cur = cur.parent;
     }
@@ -153,15 +208,6 @@ function contextFromAst(
       if (!next) return null;
       rule = next;
       data = data.entries.get(key);
-    }
-    // Элемент последовательности под INDEXED_ARRAY: правило и данные – по индексу.
-    if (best.parent !== null && best.parent.kind === 'sequence' && rule.type & XML.INDEXED_ARRAY) {
-      const itemRule = (rule.rules as Record<string, Rule>)[rule.prefix ?? ''];
-      if (itemRule) rule = itemRule;
-      if (data !== undefined && data.kind === 'list') {
-        const idx = best.parent.items.indexOf(best);
-        if (idx >= 0 && idx < data.items.length) data = data.items[idx];
-      }
     }
   }
 

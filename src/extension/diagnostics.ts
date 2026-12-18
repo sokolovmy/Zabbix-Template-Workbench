@@ -90,7 +90,8 @@ export function validateDocumentCore(
     };
   }
   const diagnostics: ContractDiagnostic[] = [];
-  for (const err of info.errors) {
+  // Одна синтаксическая ошибка порождает каскад: показываем только первую.
+  for (const err of info.errors.slice(0, 1)) {
     diagnostics.push({
       code: 'internal-error',
       severity: 'error',

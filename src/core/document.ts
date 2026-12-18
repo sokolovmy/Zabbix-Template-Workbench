@@ -57,6 +57,27 @@ export function isZabbixDocument(text: string): boolean {
   );
 }
 
+/**
+ * Версия из AST: значение ключа `version` под `zabbix_export`. Берётся исходный
+ * текст скаляра, а не разобранное значение: иначе `8.0` превращается в `8`.
+ */
+function versionFromAst(document: AstDocumentNode, text: string): string | null {
+  const root = document.root;
+  if (root.kind !== 'mapping') return null;
+  const exportEntry = root.entries.find((e) => String(e.key.value) === 'zabbix_export');
+  if (!exportEntry || exportEntry.value.kind !== 'mapping') return null;
+  const versionEntry = exportEntry.value.entries.find((e) => String(e.key.value) === 'version');
+  if (!versionEntry || versionEntry.value.kind !== 'scalar' || versionEntry.value.implicit) {
+    return null;
+  }
+  const { start, end } = versionEntry.value.range;
+  const raw = text
+    .slice(start, end)
+    .trim()
+    .replace(/^(['"])(.*)\1$/, '$2');
+  return /^\d+\.\d+$/.test(raw) ? raw : null;
+}
+
 /** Версия внутри блока zabbix_export; обход ограничен закрытием блока. */
 function detectVersionIn(text: string, format: DocFormat): string | null {
   if (format === 'yaml') return detectVersion(text);
@@ -80,6 +101,6 @@ export function parseDocument(text: string, languageId?: string): DocumentInfo {
     format,
     document: result.document,
     errors: result.errors,
-    version: detectVersionIn(text, format),
+    version: versionFromAst(result.document, text) ?? detectVersionIn(text, format),
   };
 }

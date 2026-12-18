@@ -403,7 +403,10 @@ export function createPropertiesProvider(
 
   function resolveWebviewView(view: vscodeNs.WebviewView): void {
     webview = view;
-    view.webview.options = { enableScripts: true };
+    view.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.file(extensionPath)],
+    };
     view.webview.html = htmlFor(view.webview);
 
     view.webview.onDidReceiveMessage((raw: unknown) => {
@@ -458,7 +461,7 @@ export function createPropertiesProvider(
 <html lang="ru">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${base} 'nonce-${nonce}'; font-src ${base}; img-src ${base} data:; script-src 'nonce-${nonce}';" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';" />
 <meta name="zbx-csp-nonce" content="${nonce}" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 ${css('themes.css')}

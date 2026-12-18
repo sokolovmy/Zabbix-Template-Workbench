@@ -136,6 +136,7 @@
     "test:host": "vitest run -c vitest.host.config.ts"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/mocha": "^10.0.6",
     "@types/node": "^18.19.0",
     "@types/vscode": "~1.85.0",
@@ -143,6 +144,7 @@
     "@vscode/vsce": "^4.1.1",
     "electron": "^45.7.0",
     "esbuild": "^0.24.0",
+    "jsdom": "^26.1.0",
     "mocha": "^10.7.3",
     "playwright": "^1.66.0",
     "prettier": "^3.3.3",

@@ -4,20 +4,13 @@
  * поиск по имени, значки ошибок, переход к тексту и обратно.
  */
 import * as path from 'node:path';
-import {
-  EventEmitter,
-  Range,
-  Selection,
-  TextEditorRevealType,
-  ThemeIcon,
-  TreeItem,
-  TreeItemCollapsibleState,
-} from 'vscode';
+import { EventEmitter, Range, ThemeIcon, TreeItem, TreeItemCollapsibleState } from 'vscode';
 import type * as vscodeNs from 'vscode';
 import type { ModelNode, TemplateModel } from '../../docs/contracts/model';
 import { buildModel, attachDiagnostics } from '../core/model/model';
 import { validateDocumentCore } from './diagnostics';
 import { parseDocument, formatForLanguage } from '../core/document';
+import { nodeAtOffset } from '../core/form/locate';
 
 /** Иконки по типу узла (Codicon-имена). */
 const KIND_ICON: Record<string, string> = {
@@ -46,6 +39,10 @@ export interface TreeProvider {
   reveal: (id: string) => Promise<void>;
   /** Перейти к тексту узла в редакторе (выделить диапазон). */
   revealToText: (id: string) => void;
+  /** Курсор в тексте → выделить узел в дереве (без перехвата фокуса). */
+  revealFromCursor: (doc: vscodeNs.TextDocument, offset: number) => void;
+  /** Активным становится другой документ редактора. */
+  handleActiveEditor: (doc: vscodeNs.TextDocument | undefined) => void;
   handleOpen: (doc: vscodeNs.TextDocument) => void;
   handleChange: (doc: vscodeNs.TextDocument) => void;
   handleClose: (doc: vscodeNs.TextDocument) => void;
@@ -197,20 +194,56 @@ export function createTreeProvider(
     if (!model || !activeDoc) return;
     const node = model.nodes.get(id);
     if (!node || !node.range) return;
-    const start = activeDoc.positionAt(node.range.start);
-    const end = activeDoc.positionAt(node.range.end);
-    const range = new Range(start, end);
-    const editor = vscode.window.activeTextEditor;
-    if (editor && editor.document === activeDoc) {
-      editor.selection = new Selection(range.start, range.end);
-      editor.revealRange(range, TextEditorRevealType.InCenterIfOutsideViewport);
-    }
+    const doc = activeDoc;
+    // Строка, на которой стоит имя объекта: выделяется целиком, курсор в её начале.
+    const start = doc.positionAt(node.range.start);
+    const text = doc.getText();
+    const eol = text.indexOf('\n', node.range.start);
+    const lineEnd = doc.positionAt(eol === -1 ? text.length : eol);
+    const selection = new Range(start, lineEnd.line === start.line ? lineEnd : start);
+    void vscode.window.showTextDocument(doc, {
+      selection,
+      preserveFocus: true,
+      preview: false,
+      viewColumn:
+        vscode.window.activeTextEditor?.document === doc
+          ? vscode.window.activeTextEditor.viewColumn
+          : undefined,
+    });
+  }
+
+  let cursorTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastCursorNode: string | null = null;
+
+  function revealFromCursor(doc: vscodeNs.TextDocument, offset: number): void {
+    if (!model || activeDoc !== doc || !tree.visible) return;
+    clearTimeout(cursorTimer);
+    cursorTimer = setTimeout(() => {
+      if (!model || activeDoc !== doc) return;
+      const id = nodeAtOffset(doc.getText(), offset);
+      if (id === null || id === lastCursorNode) return;
+      const node = model.nodes.get(id);
+      if (!node) return;
+      lastCursorNode = id;
+      Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: true })).catch(() => {
+        lastCursorNode = null;
+      });
+    }, 120);
+  }
+
+  function handleActiveEditor(doc: vscodeNs.TextDocument | undefined): void {
+    if (!doc || doc === activeDoc) return;
+    if (parseDocument(doc.getText(), doc.languageId).version === null) return;
+    lastCursorNode = null;
+    handleOpen(doc);
   }
 
   return {
     refresh,
     reveal,
     revealToText,
+    revealFromCursor,
+    handleActiveEditor,
     handleOpen,
     handleChange,
     handleClose,

@@ -98,11 +98,16 @@ describe('revealRange', () => {
     expect(range!.end).toBeGreaterThan(range!.start);
   });
 
-  it('returns null for a container node without a range', () => {
+  it('returns the key range for a group node', () => {
     const model = buildModel(linux, SCHEMAS);
-    const root = model.nodes.get('templates-root')!;
     const range = revealRange(model, 'templates-root');
-    expect(range).toBeNull();
+    expect(range).not.toBeNull();
+    expect(linux.slice(range!.start, range!.end)).toBe('templates');
+  });
+
+  it('returns null for an unknown node id', () => {
+    const model = buildModel(linux, SCHEMAS);
+    expect(revealRange(model, 'no-such-node')).toBeNull();
   });
 });
 

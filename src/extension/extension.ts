@@ -90,14 +90,21 @@ export function activate(context: vscode.ExtensionContext): void {
   tree.onDidSelect((nodeId) => properties.handleTreeSelection(nodeId));
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor((editor) => {
+      if (editor) {
+        tree.handleActiveEditor(editor.document);
+        properties.handleOpen(editor.document);
+      }
       if (editor && editor.selection) {
-        properties.handleCursor(editor.document, editor.document.offsetAt(editor.selection.active));
+        const offset = editor.document.offsetAt(editor.selection.active);
+        properties.handleCursor(editor.document, offset);
+        tree.revealFromCursor(editor.document, offset);
       }
     }),
     vscode.window.onDidChangeTextEditorSelection((e) => {
       if (e.selections.length > 0) {
         const offset = e.textEditor.document.offsetAt(e.selections[0].active);
         properties.handleCursor(e.textEditor.document, offset);
+        tree.revealFromCursor(e.textEditor.document, offset);
       }
     }),
   );

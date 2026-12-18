@@ -43,7 +43,6 @@ declare global {
   interface Window {
     acquireVsCodeApi: () => {
       postMessage: (msg: unknown) => void;
-      onDidReceiveMessage: (cb: (msg: unknown) => void) => void;
       getState: () => unknown;
       setState: (s: unknown) => void;
     };
@@ -352,7 +351,7 @@ function handleMessage(raw: unknown): void {
   }
 }
 
-vscode.onDidReceiveMessage(handleMessage);
+window.addEventListener('message', (event: MessageEvent) => handleMessage(event.data));
 
 if (root) {
   root.addEventListener('change', handleChange);

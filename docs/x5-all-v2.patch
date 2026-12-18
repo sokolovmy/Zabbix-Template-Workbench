@@ -1,0 +1,1107 @@
+diff --git a/package.json b/package.json
+index 72cc79e..2250512 100644
+--- a/package.json
++++ b/package.json
+@@ -136,6 +136,7 @@
+     "test:host": "vitest run -c vitest.host.config.ts"
+   },
+   "devDependencies": {
++    "@types/jsdom": "^30.0.0",
+     "@types/mocha": "^10.0.6",
+     "@types/node": "^18.19.0",
+     "@types/vscode": "~1.85.0",
+@@ -143,6 +144,7 @@
+     "@vscode/vsce": "^4.1.1",
+     "electron": "^45.7.0",
+     "esbuild": "^0.24.0",
++    "jsdom": "^26.1.0",
+     "mocha": "^10.7.3",
+     "playwright": "^1.66.0",
+     "prettier": "^3.3.3",
+diff --git a/src/core/document.ts b/src/core/document.ts
+index 1888344..6c8fc88 100644
+--- a/src/core/document.ts
++++ b/src/core/document.ts
+@@ -57,6 +57,27 @@ export function isZabbixDocument(text: string): boolean {
+   );
+ }
+ 
++/**
++ * Версия из AST: значение ключа `version` под `zabbix_export`. Берётся исходный
++ * текст скаляра, а не разобранное значение: иначе `8.0` превращается в `8`.
++ */
++function versionFromAst(document: AstDocumentNode, text: string): string | null {
++  const root = document.root;
++  if (root.kind !== 'mapping') return null;
++  const exportEntry = root.entries.find((e) => String(e.key.value) === 'zabbix_export');
++  if (!exportEntry || exportEntry.value.kind !== 'mapping') return null;
++  const versionEntry = exportEntry.value.entries.find((e) => String(e.key.value) === 'version');
++  if (!versionEntry || versionEntry.value.kind !== 'scalar' || versionEntry.value.implicit) {
++    return null;
++  }
++  const { start, end } = versionEntry.value.range;
++  const raw = text
++    .slice(start, end)
++    .trim()
++    .replace(/^(['"])(.*)\1$/, '$2');
++  return /^\d+\.\d+$/.test(raw) ? raw : null;
++}
++
+ /** Версия внутри блока zabbix_export; обход ограничен закрытием блока. */
+ function detectVersionIn(text: string, format: DocFormat): string | null {
+   if (format === 'yaml') return detectVersion(text);
+@@ -80,6 +101,6 @@ export function parseDocument(text: string, languageId?: string): DocumentInfo {
+     format,
+     document: result.document,
+     errors: result.errors,
+-    version: detectVersionIn(text, format),
++    version: versionFromAst(result.document, text) ?? detectVersionIn(text, format),
+   };
+ }
+diff --git a/src/core/model/model.ts b/src/core/model/model.ts
+index 3f39c6d..52e982c 100644
+--- a/src/core/model/model.ts
++++ b/src/core/model/model.ts
+@@ -139,6 +139,13 @@ function linkRootTrigger(
+   return null;
+ }
+ 
++/** Диапазон ключа записи `key` в mapping (для узлов-групп дерева). */
++function keyRangeOf(node: AstNode | null | undefined, key: string): ModelRange | null {
++  if (!node || node.kind !== 'mapping') return null;
++  const entry = node.entries.find((e) => String(e.key.value) === key);
++  return entry ? { start: entry.key.range.start, end: entry.key.range.end } : null;
++}
++
+ interface Builder {
+   nodes: Map<string, ModelNode>;
+   roots: string[];
+@@ -191,7 +198,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+   const exportMap = zabbixExport && isMapping(zabbixExport.node) ? zabbixExport.node : null;
+ 
+   const templatesRootId = 'templates-root';
+-  add(templatesRootId, 'templates-root', 'Шаблоны', null, null);
++  add(templatesRootId, 'templates-root', 'Шаблоны', keyRangeOf(exportMap, 'templates'), null);
+ 
+   const templates: { id: string; names: string[] }[] = [];
+   if (exportMap) {
+@@ -215,7 +222,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+       const itemsRefs = findSequence(tplRef.node, 'items');
+       if (itemsRefs.length > 0) {
+         const itemsId = `${tplId}:items`;
+-        add(itemsId, 'items', 'Items', null, tplId);
++        add(itemsId, 'items', 'Items', keyRangeOf(tplRef.node, 'items'), tplId);
+         for (const itemRef of itemsRefs) {
+           const itemId = objectId('item', tplId, itemRef);
+           add(
+@@ -229,7 +236,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+           const itemTriggers = findSequence(itemRef.node, 'triggers');
+           if (itemTriggers.length > 0) {
+             const trigId = `${itemId}:triggers`;
+-            add(trigId, 'triggers', 'Triggers', null, itemId);
++            add(trigId, 'triggers', 'Triggers', keyRangeOf(itemRef.node, 'triggers'), itemId);
+             for (const trigRef of itemTriggers) {
+               add(
+                 objectId('trigger', tplId, trigRef),
+@@ -248,7 +255,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+       if (tplTriggers.length > 0) {
+         const tplTrigId = `${tplId}:triggers`;
+         if (!nodes.has(tplTrigId)) {
+-          add(tplTrigId, 'triggers', 'Triggers', null, tplId);
++          add(tplTrigId, 'triggers', 'Triggers', keyRangeOf(tplRef.node, 'triggers'), tplId);
+           for (const trigRef of tplTriggers) {
+             const trigId = objectId('trigger', tplId, trigRef);
+             if (!nodes.has(trigId)) {
+@@ -268,7 +275,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+       const lldRefs = findSequence(tplRef.node, 'discovery_rules');
+       if (lldRefs.length > 0) {
+         const lldRootId = `${tplId}:lld`;
+-        add(lldRootId, 'lld', 'LLD', null, tplId);
++        add(lldRootId, 'lld', 'LLD', keyRangeOf(tplRef.node, 'discovery_rules'), tplId);
+         for (const lldRef of lldRefs) {
+           buildLld(lldRef, lldRootId, tplId, b);
+         }
+@@ -284,7 +291,9 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+       const linkedTpl = linkRootTrigger(trigRef, templates);
+       if (linkedTpl) {
+         const tplTrigId = `${linkedTpl}:triggers`;
+-        if (!nodes.has(tplTrigId)) add(tplTrigId, 'triggers', 'Triggers', null, linkedTpl);
++        if (!nodes.has(tplTrigId)) {
++          add(tplTrigId, 'triggers', 'Triggers', keyRangeOf(exportMap, 'triggers'), linkedTpl);
++        }
+         add(
+           trigId,
+           'trigger',
+@@ -294,7 +303,16 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+         );
+       } else {
+         const unlinkedId = `${trigId}:unlinked`;
+-        add(unlinkedId, 'triggers', 'Без привязки', null, templatesRootId, { unlinked: true });
++        add(
++          unlinkedId,
++          'triggers',
++          'Без привязки',
++          keyRangeOf(exportMap, 'triggers'),
++          templatesRootId,
++          {
++            unlinked: true,
++          },
++        );
+         add(
+           trigId,
+           'trigger',
+@@ -312,7 +330,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+       const vmRefs = findSequence(exportMap, 'value_maps');
+       if (vmRefs.length > 0) {
+         const vmRootId = 'valuemaps-root';
+-        add(vmRootId, 'valuemaps-root', 'Value maps', null, null);
++        add(vmRootId, 'valuemaps-root', 'Value maps', keyRangeOf(exportMap, 'value_maps'), null);
+         for (const vmRef of vmRefs) {
+           add(
+             objectId('valuemap', '', vmRef),
+@@ -348,7 +366,13 @@ function buildLld(lldRef: AstRef, lldRootId: string, tplId: string, b: Builder):
+     const refs = findSequence(lldRef.node, key);
+     if (refs.length === 0) continue;
+     const secId = `${lldId}:${key}`;
+-    add(secId, kind.replace(/-prototype$/, '-prototypes') as ModelNodeKind, label, null, lldId);
++    add(
++      secId,
++      kind.replace(/-prototype$/, '-prototypes') as ModelNodeKind,
++      label,
++      keyRangeOf(lldRef.node, key),
++      lldId,
++    );
+     for (const ref of refs) {
+       add(
+         objectId(kind, tplId, ref),
+@@ -363,7 +387,13 @@ function buildLld(lldRef: AstRef, lldRootId: string, tplId: string, b: Builder):
+   const discRefs = findSequence(lldRef.node, 'discovery_prototypes');
+   if (discRefs.length > 0) {
+     const discSecId = `${lldId}:discovery_prototypes`;
+-    add(discSecId, 'discovery-prototypes', 'Discovery prototypes', null, lldId);
++    add(
++      discSecId,
++      'discovery-prototypes',
++      'Discovery prototypes',
++      keyRangeOf(lldRef.node, 'discovery_prototypes'),
++      lldId,
++    );
+     for (const ref of discRefs) {
+       const discId = objectId('discovery-prototype', tplId, ref);
+       add(
+diff --git a/src/core/versions.ts b/src/core/versions.ts
+index c5ac4d6..8c239df 100644
+--- a/src/core/versions.ts
++++ b/src/core/versions.ts
+@@ -23,18 +23,18 @@ export function isSupportedVersion(version: string): version is ZabbixVersion {
+  * версией внутри блока). Не zabbix_export или нет версии – null.
+  */
+ export function detectVersion(text: string): string | null {
+-  const lines = text.split('\n');
++  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+   let inZabbixExport = false;
+   for (const line of lines) {
+     if (!inZabbixExport) {
+-      if (line.startsWith('zabbix_export:')) {
++      if (/^zabbix_export\s*:/.test(line)) {
+         inZabbixExport = true;
+       }
+       continue;
+     }
+     if (/^\S/.test(line)) break;
+-    const m = line.match(/^\s+version:\s*'?(\d+\.\d+)'?\s*$/);
+-    if (m) return m[1];
++    const m = line.match(/^\s+version\s*:\s*(['"]?)(\d+\.\d+)\1\s*(#.*)?$/);
++    if (m) return m[2];
+   }
+   return null;
+ }
+diff --git a/src/extension/completion.ts b/src/extension/completion.ts
+index a845b37..8755149 100644
+--- a/src/extension/completion.ts
++++ b/src/extension/completion.ts
+@@ -60,7 +60,7 @@ export function contextFromInfo(
+ ): CompletionContext | null {
+   const value = valueFromAst(info.document);
+   const root = rootRule(version, schemasDir);
+-  const found = contextFromAst(info.document, value, root, position);
++  const found = contextFromAst(info.document, value, root, position, text, info.format);
+   if (!found) return null;
+   return {
+     version,
+@@ -79,6 +79,52 @@ interface SchemaContext {
+   siblings: Record<string, Rule>;
+ }
+ 
++/**
++ * YAML: ключ дописывают на новой строке после последнего ключа объекта, то есть
++ * позиция лежит за концом диапазона mapping. Объект определяется по отступу
++ * строки: ближайший предыдущий mapping, у которого первый ключ стоит в той же
++ * колонке, если между его концом и строкой курсора только пустые строки и
++ * комментарии.
++ */
++function mappingByIndentation(
++  document: AstDocumentNode,
++  text: string,
++  position: number,
++): AstMappingNode | null {
++  const lineStart = text.lastIndexOf('\n', position - 1) + 1;
++  const prefix = text.slice(lineStart, position);
++  if (!/^\s*[\w.-]*(:\s*[\w.-]*)?$/.test(prefix)) return null;
++  const indent = (/^\s*/.exec(prefix) as RegExpExecArray)[0].length;
++  let found: AstMappingNode | null = null;
++  const visit = (node: AstNode): void => {
++    if (node.kind === 'mapping') {
++      const first = node.entries[0];
++      if (first !== undefined && node.range.start < lineStart) {
++        const keyStart = first.key.range.start;
++        const column = keyStart - (text.lastIndexOf('\n', keyStart - 1) + 1);
++        const between = text.slice(node.range.end, lineStart);
++        if (
++          column === indent &&
++          (position > node.range.end || position === node.range.end) &&
++          /^(\s|#[^\n]*)*$/.test(between) &&
++          (found === null || node.range.start > found.range.start)
++        ) {
++          found = node;
++        }
++      }
++      for (const entry of node.entries) visit(entry.value);
++    } else if (node.kind === 'sequence') {
++      for (const item of node.items) visit(item);
++    } else if (node.kind === 'entry') {
++      visit(node.value);
++    } else if (node.kind === 'document') {
++      visit(node.root);
++    }
++  };
++  visit(document);
++  return found;
++}
++
+ /**
+  * Контекст схемы в позиции: самый вложенный mapping, чей диапазон содержит
+  * позицию; путь к нему по родителям – ключи для спуска по схеме.
+@@ -88,6 +134,8 @@ function contextFromAst(
+   value: ValueNode,
+   root: Rule,
+   position: number,
++  text: string,
++  format: DocumentInfo['format'],
+ ): SchemaContext | null {
+   const holder: { node: AstMappingNode | null } = { node: null };
+   const visit = (node: AstNode): void => {
+@@ -111,7 +159,11 @@ function contextFromAst(
+     }
+   };
+   visit(document);
+-  const best = holder.node;
++  let best = holder.node;
++  if (format === 'yaml') {
++    const byIndent = mappingByIndentation(document, text, position);
++    if (byIndent !== null) best = byIndent;
++  }
+ 
+   if (value.kind !== 'map') return null;
+   let rule: Rule = root;
+@@ -122,6 +174,9 @@ function contextFromAst(
+     while (cur !== null && cur.parent !== null) {
+       if (cur.parent.kind === 'entry' && cur.parent.value === cur) {
+         keys.push(String(cur.parent.key.value));
++      } else if (cur.parent.kind === 'sequence') {
++        // индекс элемента последовательности – шаг спуска по схеме
++        keys.push(String(cur.parent.items.indexOf(cur as AstNode)));
+       }
+       cur = cur.parent;
+     }
+@@ -154,15 +209,6 @@ function contextFromAst(
+       rule = next;
+       data = data.entries.get(key);
+     }
+-    // Элемент последовательности под INDEXED_ARRAY: правило и данные – по индексу.
+-    if (best.parent !== null && best.parent.kind === 'sequence' && rule.type & XML.INDEXED_ARRAY) {
+-      const itemRule = (rule.rules as Record<string, Rule>)[rule.prefix ?? ''];
+-      if (itemRule) rule = itemRule;
+-      if (data !== undefined && data.kind === 'list') {
+-        const idx = best.parent.items.indexOf(best);
+-        if (idx >= 0 && idx < data.items.length) data = data.items[idx];
+-      }
+-    }
+   }
+ 
+   if (data === undefined || data.kind !== 'map') {
+diff --git a/src/extension/diagnostics.ts b/src/extension/diagnostics.ts
+index a74537b..d64e145 100644
+--- a/src/extension/diagnostics.ts
++++ b/src/extension/diagnostics.ts
+@@ -90,7 +90,8 @@ export function validateDocumentCore(
+     };
+   }
+   const diagnostics: ContractDiagnostic[] = [];
+-  for (const err of info.errors) {
++  // Одна синтаксическая ошибка порождает каскад: показываем только первую.
++  for (const err of info.errors.slice(0, 1)) {
+     diagnostics.push({
+       code: 'internal-error',
+       severity: 'error',
+diff --git a/src/extension/extension.ts b/src/extension/extension.ts
+index abf91ef..76ea744 100644
+--- a/src/extension/extension.ts
++++ b/src/extension/extension.ts
+@@ -90,14 +90,21 @@ export function activate(context: vscode.ExtensionContext): void {
+   tree.onDidSelect((nodeId) => properties.handleTreeSelection(nodeId));
+   context.subscriptions.push(
+     vscode.window.onDidChangeActiveTextEditor((editor) => {
++      if (editor) {
++        tree.handleActiveEditor(editor.document);
++        properties.handleOpen(editor.document);
++      }
+       if (editor && editor.selection) {
+-        properties.handleCursor(editor.document, editor.document.offsetAt(editor.selection.active));
++        const offset = editor.document.offsetAt(editor.selection.active);
++        properties.handleCursor(editor.document, offset);
++        tree.revealFromCursor(editor.document, offset);
+       }
+     }),
+     vscode.window.onDidChangeTextEditorSelection((e) => {
+       if (e.selections.length > 0) {
+         const offset = e.textEditor.document.offsetAt(e.selections[0].active);
+         properties.handleCursor(e.textEditor.document, offset);
++        tree.revealFromCursor(e.textEditor.document, offset);
+       }
+     }),
+   );
+diff --git a/src/extension/properties.ts b/src/extension/properties.ts
+index e300252..9a4f671 100644
+--- a/src/extension/properties.ts
++++ b/src/extension/properties.ts
+@@ -403,7 +403,10 @@ export function createPropertiesProvider(
+ 
+   function resolveWebviewView(view: vscodeNs.WebviewView): void {
+     webview = view;
+-    view.webview.options = { enableScripts: true };
++    view.webview.options = {
++      enableScripts: true,
++      localResourceRoots: [vscode.Uri.file(extensionPath)],
++    };
+     view.webview.html = htmlFor(view.webview);
+ 
+     view.webview.onDidReceiveMessage((raw: unknown) => {
+@@ -458,7 +461,7 @@ export function createPropertiesProvider(
+ <html lang="ru">
+ <head>
+ <meta charset="utf-8" />
+-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${base} 'nonce-${nonce}'; font-src ${base}; img-src ${base} data:; script-src 'nonce-${nonce}';" />
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';" />
+ <meta name="zbx-csp-nonce" content="${nonce}" />
+ <meta name="viewport" content="width=device-width, initial-scale=1" />
+ ${css('themes.css')}
+diff --git a/src/extension/tree.ts b/src/extension/tree.ts
+index 10c3838..ad1c50e 100644
+--- a/src/extension/tree.ts
++++ b/src/extension/tree.ts
+@@ -4,20 +4,13 @@
+  * поиск по имени, значки ошибок, переход к тексту и обратно.
+  */
+ import * as path from 'node:path';
+-import {
+-  EventEmitter,
+-  Range,
+-  Selection,
+-  TextEditorRevealType,
+-  ThemeIcon,
+-  TreeItem,
+-  TreeItemCollapsibleState,
+-} from 'vscode';
++import { EventEmitter, Range, ThemeIcon, TreeItem, TreeItemCollapsibleState } from 'vscode';
+ import type * as vscodeNs from 'vscode';
+ import type { ModelNode, TemplateModel } from '../../docs/contracts/model';
+ import { buildModel, attachDiagnostics } from '../core/model/model';
+ import { validateDocumentCore } from './diagnostics';
+ import { parseDocument, formatForLanguage } from '../core/document';
++import { nodeAtOffset } from '../core/form/locate';
+ 
+ /** Иконки по типу узла (Codicon-имена). */
+ const KIND_ICON: Record<string, string> = {
+@@ -46,6 +39,10 @@ export interface TreeProvider {
+   reveal: (id: string) => Promise<void>;
+   /** Перейти к тексту узла в редакторе (выделить диапазон). */
+   revealToText: (id: string) => void;
++  /** Курсор в тексте → выделить узел в дереве (без перехвата фокуса). */
++  revealFromCursor: (doc: vscodeNs.TextDocument, offset: number) => void;
++  /** Активным становится другой документ редактора. */
++  handleActiveEditor: (doc: vscodeNs.TextDocument | undefined) => void;
+   handleOpen: (doc: vscodeNs.TextDocument) => void;
+   handleChange: (doc: vscodeNs.TextDocument) => void;
+   handleClose: (doc: vscodeNs.TextDocument) => void;
+@@ -197,20 +194,56 @@ export function createTreeProvider(
+     if (!model || !activeDoc) return;
+     const node = model.nodes.get(id);
+     if (!node || !node.range) return;
+-    const start = activeDoc.positionAt(node.range.start);
+-    const end = activeDoc.positionAt(node.range.end);
+-    const range = new Range(start, end);
+-    const editor = vscode.window.activeTextEditor;
+-    if (editor && editor.document === activeDoc) {
+-      editor.selection = new Selection(range.start, range.end);
+-      editor.revealRange(range, TextEditorRevealType.InCenterIfOutsideViewport);
+-    }
++    const doc = activeDoc;
++    // Строка, на которой стоит имя объекта: выделяется целиком, курсор в её начале.
++    const start = doc.positionAt(node.range.start);
++    const text = doc.getText();
++    const eol = text.indexOf('\n', node.range.start);
++    const lineEnd = doc.positionAt(eol === -1 ? text.length : eol);
++    const selection = new Range(start, lineEnd.line === start.line ? lineEnd : start);
++    void vscode.window.showTextDocument(doc, {
++      selection,
++      preserveFocus: true,
++      preview: false,
++      viewColumn:
++        vscode.window.activeTextEditor?.document === doc
++          ? vscode.window.activeTextEditor.viewColumn
++          : undefined,
++    });
++  }
++
++  let cursorTimer: ReturnType<typeof setTimeout> | undefined;
++  let lastCursorNode: string | null = null;
++
++  function revealFromCursor(doc: vscodeNs.TextDocument, offset: number): void {
++    if (!model || activeDoc !== doc || !tree.visible) return;
++    clearTimeout(cursorTimer);
++    cursorTimer = setTimeout(() => {
++      if (!model || activeDoc !== doc) return;
++      const id = nodeAtOffset(doc.getText(), offset);
++      if (id === null || id === lastCursorNode) return;
++      const node = model.nodes.get(id);
++      if (!node) return;
++      lastCursorNode = id;
++      Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: true })).catch(() => {
++        lastCursorNode = null;
++      });
++    }, 120);
++  }
++
++  function handleActiveEditor(doc: vscodeNs.TextDocument | undefined): void {
++    if (!doc || doc === activeDoc) return;
++    if (parseDocument(doc.getText(), doc.languageId).version === null) return;
++    lastCursorNode = null;
++    handleOpen(doc);
+   }
+ 
+   return {
+     refresh,
+     reveal,
+     revealToText,
++    revealFromCursor,
++    handleActiveEditor,
+     handleOpen,
+     handleChange,
+     handleClose,
+diff --git a/src/webview/form/webview.ts b/src/webview/form/webview.ts
+index 9fd9077..e21a580 100644
+--- a/src/webview/form/webview.ts
++++ b/src/webview/form/webview.ts
+@@ -43,7 +43,6 @@ declare global {
+   interface Window {
+     acquireVsCodeApi: () => {
+       postMessage: (msg: unknown) => void;
+-      onDidReceiveMessage: (cb: (msg: unknown) => void) => void;
+       getState: () => unknown;
+       setState: (s: unknown) => void;
+     };
+@@ -352,7 +351,7 @@ function handleMessage(raw: unknown): void {
+   }
+ }
+ 
+-vscode.onDidReceiveMessage(handleMessage);
++window.addEventListener('message', (event: MessageEvent) => handleMessage(event.data));
+ 
+ if (root) {
+   root.addEventListener('change', handleChange);
+diff --git a/test/host/completion-nested.test.ts b/test/host/completion-nested.test.ts
+new file mode 100644
+index 0000000..751a8bb
+--- /dev/null
++++ b/test/host/completion-nested.test.ts
+@@ -0,0 +1,58 @@
++import { describe, expect, it } from 'vitest';
++import * as fake from './fake-vscode';
++import { activate } from '../../src/extension/extension';
++
++const head = `zabbix_export:
++  version: '8.2'
++  template_groups:
++    - uuid: 7df96b18c230490a9a0a9e2307226338
++      name: Templates
++  templates:
++    - uuid: 0123456789ab4def8123456789abcdef
++      template: T
++      name: T
++      groups:
++        - name: Templates
++      items:
++        - uuid: 1123456789ab4def8123456789abcdef
++          name: Item
++          key: item.key
++          triggers:
++            - uuid: 2123456789ab4def8123456789abcdef
++              expression: 'last(/T/item.key)=0'
++              name: Trigger
++`;
++
++async function complete(text: string): Promise<string[]> {
++  activate({
++    subscriptions: [],
++    extensionUri: fake.Uri.file(process.cwd()),
++    extensionPath: process.cwd(),
++  } as never);
++  const provider = fake.handlers.get('completion')?.[0] as unknown as {
++    provideCompletionItems: (d: unknown, p: unknown) => Promise<unknown>;
++  };
++  const doc = new fake.FakeDocument('yaml', text);
++  const res = (await provider.provideCompletionItems(doc, doc.positionAt(text.length))) as
++    { label: unknown }[] | { items: { label: unknown }[] } | undefined;
++  const items = Array.isArray(res) ? res : (res?.items ?? []);
++  return items.map((i) => String(i.label));
++}
++
++describe('дополнение во вложенных объектах (без Electron)', () => {
++  it('ключи триггера внутри айтема', async () => {
++    const labels = await complete(`${head}              `);
++    expect(labels).toContain('priority');
++    expect(labels).toContain('recovery_expression');
++  });
++
++  it('значения константы priority', async () => {
++    const labels = await complete(`${head}              priority: `);
++    expect(labels).toEqual(expect.arrayContaining(['INFO', 'WARNING', 'DISASTER']));
++  });
++
++  it('ключи айтема', async () => {
++    const labels = await complete(`${head.split('          triggers:')[0]}          `);
++    expect(labels).toContain('value_type');
++  });
++});
+diff --git a/test/host/fake-vscode.ts b/test/host/fake-vscode.ts
+index fb280a6..0492732 100644
+--- a/test/host/fake-vscode.ts
++++ b/test/host/fake-vscode.ts
+@@ -8,6 +8,8 @@ export const calls: Call[] = [];
+ export const handlers = new Map<string, Array<(...a: unknown[]) => unknown>>();
+ export const diagnostics = new Map<string, unknown[]>();
+ export const documents: FakeDocument[] = [];
++export const treeReveals: Array<{ element: any; options: any }> = [];
++export const shown: Array<{ doc: FakeDocument; options: any }> = [];
+ 
+ function stub(path: string): any {
+   const f = function () {};
+@@ -135,7 +137,11 @@ export class FakeWebviewView {
+       this.messageHandler = cb;
+       return new Disposable();
+     },
+-    asWebviewUri: (u: unknown): unknown => u,
++    cspSource: 'https://*.vscode-cdn.net',
++    asWebviewUri: (u: unknown): unknown => ({
++      toString: () =>
++        `https://file%2B.vscode-resource.vscode-cdn.net${(u as { fsPath: string }).fsPath}`,
++    }),
+   };
+   onDidDispose(_cb: () => void): Disposable {
+     return new Disposable();
+@@ -292,11 +298,18 @@ export const window = new Proxy(
+       onDidChangeSelection: event('treeSelection'),
+       onDidExpandElement: event('treeExpand'),
+       onDidCollapseElement: event('treeCollapse'),
+-      reveal: async () => {},
++      onDidChangeVisibility: event('treeVisibility'),
++      reveal: async (element: unknown, options: unknown) => {
++        treeReveals.push({ element, options });
++      },
+       dispose: () => {},
+       selection: [],
+       visible: true,
+     }),
++    showTextDocument: async (doc: FakeDocument, options: unknown) => {
++      shown.push({ doc, options });
++      return { document: doc };
++    },
+     registerTreeDataProvider: () => new Disposable(),
+     registerWebviewViewProvider: (id: string, provider: unknown) => {
+       const view = new FakeWebviewView();
+diff --git a/test/host/sync-groups.test.ts b/test/host/sync-groups.test.ts
+new file mode 100644
+index 0000000..fbfc21b
+--- /dev/null
++++ b/test/host/sync-groups.test.ts
+@@ -0,0 +1,45 @@
++import { beforeEach, describe, expect, it } from 'vitest';
++import * as fake from './fake-vscode';
++import { activate } from '../../src/extension/extension';
++
++const text = `zabbix_export:
++  version: '8.2'
++  template_groups:
++    - uuid: 7df96b18c230490a9a0a9e2307226338
++      name: Templates
++  templates:
++    - uuid: 0123456789ab4def8123456789abcdef
++      template: T
++      name: T
++      groups:
++        - name: Templates
++      items:
++        - uuid: 1123456789ab4def8123456789abcdef
++          name: Item one
++          key: item.one
++`;
++
++describe('клик по узлу-группе дерева', () => {
++  beforeEach(() => {
++    fake.handlers.clear();
++    fake.documents.length = 0;
++    fake.shown.length = 0;
++  });
++
++  it('показывает строку с ключом группы', async () => {
++    const doc = new fake.FakeDocument('yaml', text);
++    fake.documents.push(doc);
++    activate({
++      subscriptions: [],
++      extensionUri: fake.Uri.file(process.cwd()),
++      extensionPath: process.cwd(),
++    } as never);
++    for (const h of fake.handlers.get('open') ?? []) await h(doc);
++    const templateId = '0123456789ab4def8123456789abcdef';
++    const command = fake.handlers.get('command:zabbix-template-workbench.revealInEditor')?.[0];
++    await command!(`${templateId}:items`);
++    const call = fake.shown[fake.shown.length - 1];
++    expect(call, 'showTextDocument не вызван').toBeDefined();
++    expect(text.split('\n')[call.options.selection.start.line].trim()).toBe('items:');
++  });
++});
+diff --git a/test/host/sync.test.ts b/test/host/sync.test.ts
+new file mode 100644
+index 0000000..b682cbb
+--- /dev/null
++++ b/test/host/sync.test.ts
+@@ -0,0 +1,79 @@
++import { beforeEach, describe, expect, it } from 'vitest';
++import * as fake from './fake-vscode';
++import { activate } from '../../src/extension/extension';
++
++const text = `zabbix_export:
++  version: '8.2'
++  template_groups:
++    - uuid: 7df96b18c230490a9a0a9e2307226338
++      name: Templates
++  templates:
++    - uuid: 0123456789ab4def8123456789abcdef
++      template: T
++      name: T
++      groups:
++        - name: Templates
++      items:
++        - uuid: 1123456789ab4def8123456789abcdef
++          name: Item one
++          key: item.one
++          triggers:
++            - uuid: 2123456789ab4def8123456789abcdef
++              expression: 'last(/T/item.one)=0'
++              name: Trigger one
++              priority: INFO
++`;
++
++const TRIGGER_ID = '2123456789ab4def8123456789abcdef';
++const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
++
++async function open(): Promise<fake.FakeDocument> {
++  const doc = new fake.FakeDocument('yaml', text);
++  fake.documents.push(doc);
++  activate({
++    subscriptions: [],
++    extensionUri: fake.Uri.file(process.cwd()),
++    extensionPath: process.cwd(),
++  } as never);
++  for (const h of fake.handlers.get('open') ?? []) await h(doc);
++  return doc;
++}
++
++describe('синхронизация дерева и текста (без Electron)', () => {
++  beforeEach(() => {
++    fake.calls.length = 0;
++    fake.handlers.clear();
++    fake.documents.length = 0;
++    fake.treeReveals.length = 0;
++    fake.shown.length = 0;
++  });
++
++  it('курсор в тексте выделяет узел в дереве, не забирая фокус', async () => {
++    const doc = await open();
++    const offset = text.indexOf('priority: INFO') + 3;
++    for (const h of fake.handlers.get('selection') ?? []) {
++      await h({
++        textEditor: { document: doc },
++        selections: [{ active: doc.positionAt(offset) }],
++      });
++    }
++    await wait(300);
++    const last = fake.treeReveals[fake.treeReveals.length - 1];
++    expect(last, 'tree.reveal не вызван').toBeDefined();
++    expect(last.element.id).toBe(TRIGGER_ID);
++    expect(last.options).toMatchObject({ select: true, focus: false });
++  });
++
++  it('клик по узлу показывает строку с именем объекта', async () => {
++    const doc = await open();
++    const command = fake.handlers.get('command:zabbix-template-workbench.revealInEditor')?.[0];
++    expect(command, 'команда не зарегистрирована').toBeDefined();
++    await command!(TRIGGER_ID);
++    const call = fake.shown[fake.shown.length - 1];
++    expect(call, 'showTextDocument не вызван').toBeDefined();
++    expect(call.doc).toBe(doc);
++    const line = call.options.selection.start.line;
++    expect(text.split('\n')[line]).toContain('name: Trigger one');
++    expect(call.options.preserveFocus).toBe(true);
++  });
++});
+diff --git a/test/host/webview-html.test.ts b/test/host/webview-html.test.ts
+new file mode 100644
+index 0000000..29d0f9b
+--- /dev/null
++++ b/test/host/webview-html.test.ts
+@@ -0,0 +1,47 @@
++import { describe, expect, it } from 'vitest';
++import * as fake from './fake-vscode';
++import { activate } from '../../src/extension/extension';
++
++// Источники ресурсов в HTML webview должны разрешаться его CSP: иначе стили
++// блокируются, и форма выглядит неоформленной.
++const CSP_SOURCE = 'https://*.vscode-cdn.net';
++
++function resolveView(): { html: string; options: Record<string, unknown> } {
++  fake.webviews.length = 0;
++  activate({
++    subscriptions: [],
++    extensionUri: fake.Uri.file(process.cwd()),
++    extensionPath: process.cwd(),
++  } as never);
++  const view = fake.webviews[0];
++  expect(view, 'webview окна свойств не создан').toBeDefined();
++  return {
++    html: view.webview.html,
++    options: view.webview.options as Record<string, unknown>,
++  };
++}
++
++describe('HTML окна свойств и CSP', () => {
++  it('CSP разрешает стили и шрифты через cspSource', () => {
++    const { html } = resolveView();
++    const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? '';
++    expect(csp).toContain(`style-src ${CSP_SOURCE}`);
++    expect(csp).toContain(`font-src ${CSP_SOURCE}`);
++    expect(csp).toContain(`img-src ${CSP_SOURCE}`);
++  });
++
++  it('все ссылки на стили и скрипты принадлежат разрешённому источнику', () => {
++    const { html } = resolveView();
++    const urls = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
++    expect(urls.length).toBeGreaterThan(0);
++    for (const url of urls) {
++      expect(url, url).toMatch(/^https:\/\/[^/]+\.vscode-cdn\.net\//);
++    }
++  });
++
++  it('webview может читать файлы расширения и запускает скрипты', () => {
++    const { options } = resolveView();
++    expect(options.enableScripts).toBe(true);
++    expect(JSON.stringify(options.localResourceRoots)).toContain(process.cwd());
++  });
++});
+diff --git a/test/unit/model-groups.test.ts b/test/unit/model-groups.test.ts
+new file mode 100644
+index 0000000..dce0524
+--- /dev/null
++++ b/test/unit/model-groups.test.ts
+@@ -0,0 +1,61 @@
++import { describe, expect, it } from 'vitest';
++import path from 'node:path';
++import { buildModel } from '../../src/core/model/model';
++
++const schemas = path.resolve(__dirname, '../../schemas');
++
++const text = `zabbix_export:
++  version: '8.2'
++  template_groups:
++    - uuid: 7df96b18c230490a9a0a9e2307226338
++      name: Templates
++  templates:
++    - uuid: 0123456789ab4def8123456789abcdef
++      template: T
++      name: T
++      groups:
++        - name: Templates
++      items:
++        - uuid: 1123456789ab4def8123456789abcdef
++          name: Item one
++          key: item.one
++          triggers:
++            - uuid: 2123456789ab4def8123456789abcdef
++              expression: 'last(/T/item.one)=0'
++              name: Trigger one
++      discovery_rules:
++        - uuid: 3123456789ab4def8123456789abcdef
++          name: LLD
++          key: lld.key
++          item_prototypes:
++            - uuid: 4123456789ab4def8123456789abcdef
++              name: 'Proto {#N}'
++              key: 'proto[{#N}]'
++          trigger_prototypes:
++            - uuid: 5123456789ab4def8123456789abcdef
++              expression: 'last(/T/proto[{#N}])=0'
++              name: 'Trigger proto {#N}'
++`;
++
++describe('у узлов-групп дерева есть диапазон в тексте', () => {
++  const model = buildModel(text, schemas, 'yaml');
++  const expected: Record<string, string> = {
++    'templates-root': 'templates',
++    'items': 'items',
++    'triggers': 'triggers',
++    'lld': 'discovery_rules',
++    'item-prototypes': 'item_prototypes',
++    'trigger-prototypes': 'trigger_prototypes',
++  };
++  for (const [kind, key] of Object.entries(expected)) {
++    it(`${kind} → ключ ${key}`, () => {
++      const nodes = [...model.nodes.values()].filter(
++        (n) => n.kind === kind && n.parent !== undefined,
++      );
++      const group = nodes.find((n) => n.label !== 'LLD' || kind === 'lld') ?? nodes[0];
++      expect(group, `узел ${kind} не найден`).toBeDefined();
++      expect(group.range, `${kind}: нет диапазона`).not.toBeNull();
++      expect(text.slice(group.range!.start, group.range!.end)).toBe(key);
++    });
++  }
++});
+diff --git a/test/unit/model.test.ts b/test/unit/model.test.ts
+index 99f8296..290a95a 100644
+--- a/test/unit/model.test.ts
++++ b/test/unit/model.test.ts
+@@ -98,11 +98,16 @@ describe('revealRange', () => {
+     expect(range!.end).toBeGreaterThan(range!.start);
+   });
+ 
+-  it('returns null for a container node without a range', () => {
++  it('returns the key range for a group node', () => {
+     const model = buildModel(linux, SCHEMAS);
+-    const root = model.nodes.get('templates-root')!;
+     const range = revealRange(model, 'templates-root');
+-    expect(range).toBeNull();
++    expect(range).not.toBeNull();
++    expect(linux.slice(range!.start, range!.end)).toBe('templates');
++  });
++
++  it('returns null for an unknown node id', () => {
++    const model = buildModel(linux, SCHEMAS);
++    expect(revealRange(model, 'no-such-node')).toBeNull();
+   });
+ });
+ 
+diff --git a/test/unit/parse-errors.test.ts b/test/unit/parse-errors.test.ts
+new file mode 100644
+index 0000000..266d27b
+--- /dev/null
++++ b/test/unit/parse-errors.test.ts
+@@ -0,0 +1,42 @@
++import { describe, expect, it } from 'vitest';
++import path from 'node:path';
++import { validateDocumentCore } from '../../src/extension/diagnostics';
++
++const schemas = path.resolve(__dirname, '../../schemas');
++
++const item = (n: number) => `        - uuid: ${String(n).padStart(32, '1')}
++          name: Item ${n}
++          key: item.${n}
++`;
++const base = `zabbix_export:
++  version: '8.2'
++  template_groups:
++    - uuid: 7df96b18c230490a9a0a9e2307226338
++      name: Templates
++  templates:
++    - uuid: 0123456789ab4def8123456789abcdef
++      template: T
++      name: T
++      groups:
++        - name: Templates
++      items:
++${Array.from({ length: 40 }, (_v, i) => item(i + 1)).join('')}`;
++
++describe('синтаксические ошибки не порождают лавину диагностик', () => {
++  const cases: Array<[string, string]> = [
++    ['табуляция в отступе', base.replace('      name: T\n', '\tname: T\n')],
++    ['неверный отступ', base.replace('      name: T\n', '     name: T\n')],
++    ['ключ без двоеточия', base.replace('      template: T\n', '      template T\n')],
++    ['незакрытая кавычка', base.replace('      name: T\n', "      name: 'T\n")],
++  ];
++  for (const [name, text] of cases) {
++    it(name, () => {
++      const { diagnostics } = validateDocumentCore(text, schemas, 'yaml');
++      expect(diagnostics.length).toBe(1);
++      const range = diagnostics[0].range;
++      expect(range).not.toBeNull();
++      const line = text.slice(0, range!.start).split('\n').length;
++      expect(line).toBeLessThanOrEqual(10);
++    });
++  }
++});
+diff --git a/test/unit/version-detect.test.ts b/test/unit/version-detect.test.ts
+new file mode 100644
+index 0000000..111eb11
+--- /dev/null
++++ b/test/unit/version-detect.test.ts
+@@ -0,0 +1,40 @@
++import { describe, expect, it } from 'vitest';
++import { parseDocument } from '../../src/core/document';
++import { detectVersion } from '../../src/core/versions';
++
++const yaml = (v: string, eol = '\n', indent = '  ') =>
++  [`zabbix_export:`, `${indent}version: ${v}`, `${indent}templates: []`, ''].join(eol);
++
++describe('версия из текста и AST', () => {
++  const cases: Array<[string, string, string | null]> = [
++    ["'8.2'", yaml("'8.2'"), '8.2'],
++    ['"8.2" (двойные кавычки)', yaml('"8.2"'), '8.2'],
++    ['8.2 без кавычек', yaml('8.2'), '8.2'],
++    ['8.0 без кавычек остаётся 8.0', yaml('8.0'), '8.0'],
++    ['комментарий после значения', yaml("'7.4' # версия"), '7.4'],
++    ['CRLF', yaml("'8.2'", '\r\n'), '8.2'],
++    ['отступ 4 пробела', yaml("'6.0'", '\n', '    '), '6.0'],
++    ['BOM в начале', `\uFEFF${yaml("'8.2'")}`, '8.2'],
++    ['версии нет', 'zabbix_export:\n  templates: []\n', null],
++    ['не zabbix_export', 'other:\n  version: 8.2\n', null],
++  ];
++  for (const [name, text, expected] of cases) {
++    it(`yaml: ${name}`, () => {
++      expect(parseDocument(text, 'yaml').version).toBe(expected);
++      expect(detectVersion(text)).toBe(expected);
++    });
++  }
++
++  it('xml', () => {
++    const text =
++      '<?xml version="1.0"?>\n<zabbix_export>\n  <version>8.2</version>\n</zabbix_export>';
++    expect(parseDocument(text, 'xml').version).toBe('8.2');
++  });
++
++  it('json', () => {
++    expect(parseDocument('{"zabbix_export": {"version": "8.2"}}', 'json').version).toBe('8.2');
++    expect(
++      parseDocument('{\n "zabbix_export" : {\n  "version" : "7.0"\n }\n}', 'json').version,
++    ).toBe('7.0');
++  });
++});
+diff --git a/test/webview/smoke.test.ts b/test/webview/smoke.test.ts
+new file mode 100644
+index 0000000..51664f3
+--- /dev/null
++++ b/test/webview/smoke.test.ts
+@@ -0,0 +1,83 @@
++// @vitest-environment node
++import { describe, expect, it } from 'vitest';
++import path from 'node:path';
++import { build } from 'esbuild';
++import { JSDOM } from 'jsdom';
++import { buildModel } from '../../src/core/model/model';
++import { buildValues, locateObject } from '../../src/core/form/locate';
++import { formKindForNodeKind, layoutForKind } from '../../src/core/form/layouts';
++
++const root = path.resolve(__dirname, '../..');
++
++const template = `zabbix_export:
++  version: '8.2'
++  template_groups:
++    - uuid: 7df96b18c230490a9a0a9e2307226338
++      name: Templates
++  templates:
++    - uuid: 0123456789ab4def8123456789abcdef
++      template: T
++      name: T
++      groups:
++        - name: Templates
++      items:
++        - uuid: 1123456789ab4def8123456789abcdef
++          name: Item one
++          key: item.one
++`;
++
++async function bundle(): Promise<string> {
++  const result = await build({
++    entryPoints: [path.join(root, 'src/webview/form/webview.ts')],
++    bundle: true,
++    platform: 'browser',
++    format: 'iife',
++    target: 'es2022',
++    write: false,
++    logLevel: 'silent',
++  });
++  return result.outputFiles[0].text;
++}
++
++describe('webview окна свойств с настоящим API VS Code', () => {
++  it('отправляет ready и рисует форму item после сообщения state', async () => {
++    const code = await bundle();
++    const dom = new JSDOM(
++      '<!doctype html><html><head><meta name="zbx-csp-nonce" content="n"></head><body><main id="form-root"></main></body></html>',
++      { runScripts: 'outside-only' },
++    );
++    const posted: unknown[] = [];
++    // Настоящий acquireVsCodeApi() возвращает только эти три метода.
++    (dom.window as unknown as Record<string, unknown>).acquireVsCodeApi = () => ({
++      postMessage: (m: unknown) => posted.push(m),
++      getState: () => undefined,
++      setState: () => undefined,
++    });
++    dom.window.eval(code);
++    expect(posted).toContainEqual({ type: 'ready' });
++
++    const model = buildModel(template, path.join(root, 'schemas'), 'yaml');
++    const node = [...model.nodes.values()].find((n) => n.kind === 'item');
++    expect(node, 'в модели нет узла item').toBeDefined();
++    const located = locateObject(template, node!.id);
++    const kind = formKindForNodeKind(located!.kind)!;
++    const layout = layoutForKind(kind)!;
++    dom.window.dispatchEvent(
++      new dom.window.MessageEvent('message', {
++        data: {
++          type: 'state',
++          kind,
++          layout,
++          values: buildValues(layout, located!.value),
++          version: '8.2',
++          nodeId: node!.id,
++        },
++      }),
++    );
++
++    const doc = dom.window.document;
++    const tabs = [...doc.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
++    expect(tabs).toEqual(expect.arrayContaining(['Item', 'Tags', 'Preprocessing']));
++    expect(doc.querySelectorAll('input, select, textarea').length).toBeGreaterThan(5);
++  });
++});
+diff --git a/vitest.config.ts b/vitest.config.ts
+index 36f74ea..0d0ee32 100644
+--- a/vitest.config.ts
++++ b/vitest.config.ts
+@@ -2,6 +2,6 @@ import { defineConfig } from 'vitest/config';
+ 
+ export default defineConfig({
+   test: {
+-    include: ['test/unit/**/*.test.ts', 'test/forms/**/*.spec.ts'],
++    include: ['test/unit/**/*.test.ts', 'test/forms/**/*.spec.ts', 'test/webview/**/*.test.ts'],
+   },
+ });

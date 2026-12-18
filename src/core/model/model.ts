@@ -139,6 +139,13 @@ function linkRootTrigger(
   return null;
 }
 
+/** Диапазон ключа записи `key` в mapping (для узлов-групп дерева). */
+function keyRangeOf(node: AstNode | null | undefined, key: string): ModelRange | null {
+  if (!node || node.kind !== 'mapping') return null;
+  const entry = node.entries.find((e) => String(e.key.value) === key);
+  return entry ? { start: entry.key.range.start, end: entry.key.range.end } : null;
+}
+
 interface Builder {
   nodes: Map<string, ModelNode>;
   roots: string[];
@@ -191,7 +198,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
   const exportMap = zabbixExport && isMapping(zabbixExport.node) ? zabbixExport.node : null;
 
   const templatesRootId = 'templates-root';
-  add(templatesRootId, 'templates-root', 'Шаблоны', null, null);
+  add(templatesRootId, 'templates-root', 'Шаблоны', keyRangeOf(exportMap, 'templates'), null);
 
   const templates: { id: string; names: string[] }[] = [];
   if (exportMap) {
@@ -215,7 +222,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
       const itemsRefs = findSequence(tplRef.node, 'items');
       if (itemsRefs.length > 0) {
         const itemsId = `${tplId}:items`;
-        add(itemsId, 'items', 'Items', null, tplId);
+        add(itemsId, 'items', 'Items', keyRangeOf(tplRef.node, 'items'), tplId);
         for (const itemRef of itemsRefs) {
           const itemId = objectId('item', tplId, itemRef);
           add(
@@ -229,7 +236,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
           const itemTriggers = findSequence(itemRef.node, 'triggers');
           if (itemTriggers.length > 0) {
             const trigId = `${itemId}:triggers`;
-            add(trigId, 'triggers', 'Triggers', null, itemId);
+            add(trigId, 'triggers', 'Triggers', keyRangeOf(itemRef.node, 'triggers'), itemId);
             for (const trigRef of itemTriggers) {
               add(
                 objectId('trigger', tplId, trigRef),
@@ -248,7 +255,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
       if (tplTriggers.length > 0) {
         const tplTrigId = `${tplId}:triggers`;
         if (!nodes.has(tplTrigId)) {
-          add(tplTrigId, 'triggers', 'Triggers', null, tplId);
+          add(tplTrigId, 'triggers', 'Triggers', keyRangeOf(tplRef.node, 'triggers'), tplId);
           for (const trigRef of tplTriggers) {
             const trigId = objectId('trigger', tplId, trigRef);
             if (!nodes.has(trigId)) {
@@ -268,7 +275,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
       const lldRefs = findSequence(tplRef.node, 'discovery_rules');
       if (lldRefs.length > 0) {
         const lldRootId = `${tplId}:lld`;
-        add(lldRootId, 'lld', 'LLD', null, tplId);
+        add(lldRootId, 'lld', 'LLD', keyRangeOf(tplRef.node, 'discovery_rules'), tplId);
         for (const lldRef of lldRefs) {
           buildLld(lldRef, lldRootId, tplId, b);
         }
@@ -284,7 +291,9 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
       const linkedTpl = linkRootTrigger(trigRef, templates);
       if (linkedTpl) {
         const tplTrigId = `${linkedTpl}:triggers`;
-        if (!nodes.has(tplTrigId)) add(tplTrigId, 'triggers', 'Triggers', null, linkedTpl);
+        if (!nodes.has(tplTrigId)) {
+          add(tplTrigId, 'triggers', 'Triggers', keyRangeOf(exportMap, 'triggers'), linkedTpl);
+        }
         add(
           trigId,
           'trigger',
@@ -294,7 +303,16 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
         );
       } else {
         const unlinkedId = `${trigId}:unlinked`;
-        add(unlinkedId, 'triggers', 'Без привязки', null, templatesRootId, { unlinked: true });
+        add(
+          unlinkedId,
+          'triggers',
+          'Без привязки',
+          keyRangeOf(exportMap, 'triggers'),
+          templatesRootId,
+          {
+            unlinked: true,
+          },
+        );
         add(
           trigId,
           'trigger',
@@ -312,7 +330,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
       const vmRefs = findSequence(exportMap, 'value_maps');
       if (vmRefs.length > 0) {
         const vmRootId = 'valuemaps-root';
-        add(vmRootId, 'valuemaps-root', 'Value maps', null, null);
+        add(vmRootId, 'valuemaps-root', 'Value maps', keyRangeOf(exportMap, 'value_maps'), null);
         for (const vmRef of vmRefs) {
           add(
             objectId('valuemap', '', vmRef),
@@ -348,7 +366,13 @@ function buildLld(lldRef: AstRef, lldRootId: string, tplId: string, b: Builder):
     const refs = findSequence(lldRef.node, key);
     if (refs.length === 0) continue;
     const secId = `${lldId}:${key}`;
-    add(secId, kind.replace(/-prototype$/, '-prototypes') as ModelNodeKind, label, null, lldId);
+    add(
+      secId,
+      kind.replace(/-prototype$/, '-prototypes') as ModelNodeKind,
+      label,
+      keyRangeOf(lldRef.node, key),
+      lldId,
+    );
     for (const ref of refs) {
       add(
         objectId(kind, tplId, ref),
@@ -363,7 +387,13 @@ function buildLld(lldRef: AstRef, lldRootId: string, tplId: string, b: Builder):
   const discRefs = findSequence(lldRef.node, 'discovery_prototypes');
   if (discRefs.length > 0) {
     const discSecId = `${lldId}:discovery_prototypes`;
-    add(discSecId, 'discovery-prototypes', 'Discovery prototypes', null, lldId);
+    add(
+      discSecId,
+      'discovery-prototypes',
+      'Discovery prototypes',
+      keyRangeOf(lldRef.node, 'discovery_prototypes'),
+      lldId,
+    );
     for (const ref of discRefs) {
       const discId = objectId('discovery-prototype', tplId, ref);
       add(
