@@ -1,0 +1,336 @@
+diff --git a/src/core/complete/index.ts b/src/core/complete/index.ts
+index 38b5aad..8ed4bc9 100644
+--- a/src/core/complete/index.ts
++++ b/src/core/complete/index.ts
+@@ -214,6 +214,12 @@ function jsonPositionContext(text: string, position: number): 'key' | 'value' |
+       else if (text[c] === '"') break;
+       else c++;
+     }
++    if (c >= text.length) {
++      // Строка не закрыта (набирается на ходу): после `,` или `{` это ключ.
++      let b = q - 1;
++      while (b >= 0 && /\s/.test(slice[b])) b--;
++      return b >= 0 && (slice[b] === ',' || slice[b] === '{') ? 'key' : 'value';
++    }
+     let k = c + 1;
+     while (k < text.length && /\s/.test(text[k])) k++;
+     return text[k] === ':' ? 'key' : 'value';
+diff --git a/src/extension/completion.ts b/src/extension/completion.ts
+index 8755149..668adde 100644
+--- a/src/extension/completion.ts
++++ b/src/extension/completion.ts
+@@ -58,9 +58,18 @@ export function contextFromInfo(
+   schemasDir: string,
+   text: string,
+ ): CompletionContext | null {
+-  const value = valueFromAst(info.document);
+   const root = rootRule(version, schemasDir);
+-  const found = contextFromAst(info.document, value, root, position, text, info.format);
++  let found = lookup(info.document, root, position, text, info.format);
++  if (info.format !== 'yaml' && (info.errors.length > 0 || found === null)) {
++    // Недописанный XML или JSON не разбирается целиком: контекст ищется в
++    // «починенной» копии (закрыты открытые элементы, убран недопечатанный токен).
++    const repaired = repairForCompletion(text, position, info.format);
++    if (repaired !== null) {
++      const fixed = parseDocument(repaired.text, info.format);
++      const again = lookup(fixed.document, root, repaired.position, repaired.text, info.format);
++      if (again !== null) found = again;
++    }
++  }
+   if (!found) return null;
+   return {
+     version,
+@@ -73,6 +82,54 @@ export function contextFromInfo(
+   };
+ }
+ 
++function lookup(
++  document: AstDocumentNode,
++  root: Rule,
++  position: number,
++  text: string,
++  format: DocumentInfo['format'],
++): SchemaContext | null {
++  return contextFromAst(document, valueFromAst(document), root, position, text, format);
++}
++
++/**
++ * Копия текста для поиска контекста при дополнении недописанного XML или JSON.
++ * XML: открытые к позиции элементы закрываются, недописанный тег `<pri` убирается.
++ * JSON: убирается недописанный ключ в кавычках.
++ */
++function repairForCompletion(
++  text: string,
++  position: number,
++  format: DocumentInfo['format'],
++): { text: string; position: number } | null {
++  let head = text.slice(0, position);
++  if (format === 'json') {
++    const partial = /(?<=[{,\[]\s*)"[^"\n]*$/.exec(head);
++    if (!partial) return null;
++    head = head.slice(0, partial.index);
++    return { text: head, position: head.length };
++  }
++  if (format !== 'xml') return null;
++  head = head.replace(/<\/?[\w:.-]*$/, '');
++  const stack: string[] = [];
++  const tag = /<(\/?)([\w:.-]+)[^<>]*?(\/?)>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g;
++  for (let m = tag.exec(head); m !== null; m = tag.exec(head)) {
++    if (m[2] === undefined || m[3] === '/') continue;
++    if (m[1] === '/') {
++      const i = stack.lastIndexOf(m[2]);
++      if (i !== -1) stack.length = i;
++    } else {
++      stack.push(m[2]);
++    }
++  }
++  if (stack.length === 0) return null;
++  const closing = stack
++    .reverse()
++    .map((name) => `</${name}>`)
++    .join('');
++  return { text: head + closing, position: head.length };
++}
++
+ interface SchemaContext {
+   rule: Rule;
+   data: ValueMapNode;
+diff --git a/test/host/completion-xml-json.test.ts b/test/host/completion-xml-json.test.ts
+new file mode 100644
+index 0000000..76d4daa
+--- /dev/null
++++ b/test/host/completion-xml-json.test.ts
+@@ -0,0 +1,112 @@
++import { describe, expect, it } from 'vitest';
++import * as fake from './fake-vscode';
++import { activate } from '../../src/extension/extension';
++
++const xmlHead = `<?xml version="1.0" encoding="UTF-8"?>
++<zabbix_export>
++    <version>8.2</version>
++    <template_groups>
++        <template_group>
++            <uuid>7df96b18c230490a9a0a9e2307226338</uuid>
++            <name>Templates</name>
++        </template_group>
++    </template_groups>
++    <templates>
++        <template>
++            <uuid>0123456789ab4def8123456789abcdef</uuid>
++            <template>T</template>
++            <name>T</name>
++            <groups>
++                <group>
++                    <name>Templates</name>
++                </group>
++            </groups>
++            <items>
++                <item>
++                    <uuid>1123456789ab4def8123456789abcdef</uuid>
++                    <name>Item one</name>
++                    <key>item.one</key>
++                    <triggers>
++                        <trigger>
++                            <uuid>2123456789ab4def8123456789abcdef</uuid>
++                            <expression>last(/T/item.one)=0</expression>
++                            <name>Trigger one</name>
++`;
++
++const jsonHead = `{
++    "zabbix_export": {
++        "version": "8.2",
++        "template_groups": [{"uuid": "7df96b18c230490a9a0a9e2307226338", "name": "Templates"}],
++        "templates": [
++            {
++                "uuid": "0123456789ab4def8123456789abcdef",
++                "template": "T",
++                "name": "T",
++                "groups": [{"name": "Templates"}],
++                "items": [
++                    {
++                        "uuid": "1123456789ab4def8123456789abcdef",
++                        "name": "Item one",
++                        "key": "item.one",
++                        "triggers": [
++                            {
++                                "uuid": "2123456789ab4def8123456789abcdef",
++                                "expression": "last(/T/item.one)=0",
++                                "name": "Trigger one",
++`;
++
++async function complete(lang: string, text: string): Promise<string[]> {
++  activate({
++    subscriptions: [],
++    extensionUri: fake.Uri.file(process.cwd()),
++    extensionPath: process.cwd(),
++  } as never);
++  const provider = fake.handlers.get('completion')?.[0] as unknown as {
++    provideCompletionItems: (d: unknown, p: unknown) => Promise<unknown>;
++  };
++  // Маркер `|` задаёт позицию курсора; без него курсор в конце текста.
++  const marker = text.indexOf('|');
++  const offset = marker === -1 ? text.length : marker;
++  const doc = new fake.FakeDocument(lang, marker === -1 ? text : text.replace('|', ''));
++  const res = (await provider.provideCompletionItems(doc, doc.positionAt(offset))) as
++    { label: unknown }[] | { items: { label: unknown }[] } | undefined;
++  const items = Array.isArray(res) ? res : (res?.items ?? []);
++  return items.map((i) => String(i.label));
++}
++
++describe('дополнение во вложенных объектах XML и JSON (без Electron)', () => {
++  const cases: Array<[string, string, string, string[]]> = [
++    [
++      'xml: новая строка после последнего тега',
++      'xml',
++      `${xmlHead}                            `,
++      ['priority', 'recovery_expression'],
++    ],
++    ['xml: набор «<pri»', 'xml', `${xmlHead}                            <pri`, ['priority']],
++    [
++      'xml: внутри <priority>',
++      'xml',
++      `${xmlHead}                            <priority>|</priority>\n`,
++      ['INFO', 'WARNING', 'DISASTER'],
++    ],
++    [
++      'json: новая строка после запятой',
++      'json',
++      `${jsonHead}                                `,
++      ['priority', 'recovery_expression'],
++    ],
++    ['json: набор «"pri»', 'json', `${jsonHead}                                "pri`, ['priority']],
++    [
++      'json: значение priority',
++      'json',
++      `${jsonHead}                                "priority": "`,
++      ['INFO', 'WARNING', 'DISASTER'],
++    ],
++  ];
++  for (const [name, lang, text, expected] of cases) {
++    it(name, async () => {
++      const labels = await complete(lang, text);
++      expect(labels).toEqual(expect.arrayContaining(expected));
++    });
++  }
++});
+diff --git a/test/host/sync-xml-json.test.ts b/test/host/sync-xml-json.test.ts
+new file mode 100644
+index 0000000..82f67fa
+--- /dev/null
++++ b/test/host/sync-xml-json.test.ts
+@@ -0,0 +1,115 @@
++import { beforeEach, describe, expect, it } from 'vitest';
++import * as fake from './fake-vscode';
++import { activate } from '../../src/extension/extension';
++
++const TRIGGER_ID = '2123456789ab4def8123456789abcdef';
++
++const xml = `<?xml version="1.0" encoding="UTF-8"?>
++<zabbix_export>
++    <version>8.2</version>
++    <template_groups>
++        <template_group>
++            <uuid>7df96b18c230490a9a0a9e2307226338</uuid>
++            <name>Templates</name>
++        </template_group>
++    </template_groups>
++    <templates>
++        <template>
++            <uuid>0123456789ab4def8123456789abcdef</uuid>
++            <template>T</template>
++            <name>T</name>
++            <items>
++                <item>
++                    <uuid>1123456789ab4def8123456789abcdef</uuid>
++                    <name>Item one</name>
++                    <key>item.one</key>
++                    <triggers>
++                        <trigger>
++                            <uuid>${TRIGGER_ID}</uuid>
++                            <expression>last(/T/item.one)=0</expression>
++                            <name>Trigger one</name>
++                            <priority>INFO</priority>
++                        </trigger>
++                    </triggers>
++                </item>
++            </items>
++        </template>
++    </templates>
++</zabbix_export>
++`;
++
++const json = JSON.stringify(
++  {
++    zabbix_export: {
++      version: '8.2',
++      template_groups: [{ uuid: '7df96b18c230490a9a0a9e2307226338', name: 'Templates' }],
++      templates: [
++        {
++          uuid: '0123456789ab4def8123456789abcdef',
++          template: 'T',
++          name: 'T',
++          items: [
++            {
++              uuid: '1123456789ab4def8123456789abcdef',
++              name: 'Item one',
++              key: 'item.one',
++              triggers: [
++                {
++                  uuid: TRIGGER_ID,
++                  expression: 'last(/T/item.one)=0',
++                  name: 'Trigger one',
++                  priority: 'INFO',
++                },
++              ],
++            },
++          ],
++        },
++      ],
++    },
++  },
++  null,
++  4,
++);
++
++const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
++
++describe('синхронизация дерева и текста в XML и JSON (без Electron)', () => {
++  beforeEach(() => {
++    fake.handlers.clear();
++    fake.documents.length = 0;
++    fake.treeReveals.length = 0;
++    fake.shown.length = 0;
++  });
++
++  for (const [lang, text, nameLine] of [
++    ['xml', xml, '<name>Trigger one</name>'],
++    ['json', json, '"name": "Trigger one",'],
++  ] as const) {
++    it(`${lang}: курсор выделяет узел в дереве, клик показывает строку с именем`, async () => {
++      const doc = new fake.FakeDocument(lang, text);
++      fake.documents.push(doc);
++      activate({
++        subscriptions: [],
++        extensionUri: fake.Uri.file(process.cwd()),
++        extensionPath: process.cwd(),
++      } as never);
++      for (const h of fake.handlers.get('open') ?? []) await h(doc);
++
++      const offset = text.indexOf('INFO') + 1;
++      for (const h of fake.handlers.get('selection') ?? []) {
++        await h({
++          textEditor: { document: doc },
++          selections: [{ active: doc.positionAt(offset) }],
++        });
++      }
++      await wait(300);
++      const revealed = fake.treeReveals[fake.treeReveals.length - 1];
++      expect(revealed?.element.id, 'tree.reveal не вызван').toBe(TRIGGER_ID);
++
++      const command = fake.handlers.get('command:zabbix-template-workbench.revealInEditor')?.[0];
++      await command!(TRIGGER_ID);
++      const call = fake.shown[fake.shown.length - 1];
++      expect(text.split('\n')[call.options.selection.start.line].trim()).toBe(nameLine);
++    });
++  }
++});

@@ -58,9 +58,18 @@ export function contextFromInfo(
   schemasDir: string,
   text: string,
 ): CompletionContext | null {
-  const value = valueFromAst(info.document);
   const root = rootRule(version, schemasDir);
-  const found = contextFromAst(info.document, value, root, position, text, info.format);
+  let found = lookup(info.document, root, position, text, info.format);
+  if (info.format !== 'yaml' && (info.errors.length > 0 || found === null)) {
+    // Недописанный XML или JSON не разбирается целиком: контекст ищется в
+    // «починенной» копии (закрыты открытые элементы, убран недопечатанный токен).
+    const repaired = repairForCompletion(text, position, info.format);
+    if (repaired !== null) {
+      const fixed = parseDocument(repaired.text, info.format);
+      const again = lookup(fixed.document, root, repaired.position, repaired.text, info.format);
+      if (again !== null) found = again;
+    }
+  }
   if (!found) return null;
   return {
     version,
@@ -71,6 +80,54 @@ export function contextFromInfo(
     position,
     format: info.format,
   };
+}
+
+function lookup(
+  document: AstDocumentNode,
+  root: Rule,
+  position: number,
+  text: string,
+  format: DocumentInfo['format'],
+): SchemaContext | null {
+  return contextFromAst(document, valueFromAst(document), root, position, text, format);
+}
+
+/**
+ * Копия текста для поиска контекста при дополнении недописанного XML или JSON.
+ * XML: открытые к позиции элементы закрываются, недописанный тег `<pri` убирается.
+ * JSON: убирается недописанный ключ в кавычках.
+ */
+function repairForCompletion(
+  text: string,
+  position: number,
+  format: DocumentInfo['format'],
+): { text: string; position: number } | null {
+  let head = text.slice(0, position);
+  if (format === 'json') {
+    const partial = /(?<=[{,\[]\s*)"[^"\n]*$/.exec(head);
+    if (!partial) return null;
+    head = head.slice(0, partial.index);
+    return { text: head, position: head.length };
+  }
+  if (format !== 'xml') return null;
+  head = head.replace(/<\/?[\w:.-]*$/, '');
+  const stack: string[] = [];
+  const tag = /<(\/?)([\w:.-]+)[^<>]*?(\/?)>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g;
+  for (let m = tag.exec(head); m !== null; m = tag.exec(head)) {
+    if (m[2] === undefined || m[3] === '/') continue;
+    if (m[1] === '/') {
+      const i = stack.lastIndexOf(m[2]);
+      if (i !== -1) stack.length = i;
+    } else {
+      stack.push(m[2]);
+    }
+  }
+  if (stack.length === 0) return null;
+  const closing = stack
+    .reverse()
+    .map((name) => `</${name}>`)
+    .join('');
+  return { text: head + closing, position: head.length };
 }
 
 interface SchemaContext {

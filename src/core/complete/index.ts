@@ -214,6 +214,12 @@ function jsonPositionContext(text: string, position: number): 'key' | 'value' | 
       else if (text[c] === '"') break;
       else c++;
     }
+    if (c >= text.length) {
+      // Строка не закрыта (набирается на ходу): после `,` или `{` это ключ.
+      let b = q - 1;
+      while (b >= 0 && /\s/.test(slice[b])) b--;
+      return b >= 0 && (slice[b] === ',' || slice[b] === '{') ? 'key' : 'value';
+    }
     let k = c + 1;
     while (k < text.length && /\s/.test(text[k])) k++;
     return text[k] === ':' ? 'key' : 'value';
