@@ -349,12 +349,19 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
 
 /**
  * Рекурсивное построение LLD-узла и его прототипов (включая вложенные
- * Discovery prototypes 7.4+).
+ * Discovery prototypes 7.4+). `kind` – 'discovery-prototype' для вложенных
+ * правил (иначе узел с тем же UUID перезаписался бы узлом 'lld').
  */
-function buildLld(lldRef: AstRef, lldRootId: string, tplId: string, b: Builder): void {
+function buildLld(
+  lldRef: AstRef,
+  lldRootId: string,
+  tplId: string,
+  b: Builder,
+  kind: ModelNodeKind = 'lld',
+): void {
   const { add } = b;
-  const lldId = objectId('lld', tplId, lldRef);
-  add(lldId, 'lld', objectName(lldRef) || '<без имени>', revealRangeFor(lldRef), lldRootId);
+  const lldId = objectId(kind, tplId, lldRef);
+  add(lldId, kind, objectName(lldRef) || '<без имени>', revealRangeFor(lldRef), lldRootId);
   if (!isMapping(lldRef.node)) return;
 
   const sections: [string, ModelNodeKind, string][] = [
@@ -395,15 +402,7 @@ function buildLld(lldRef: AstRef, lldRootId: string, tplId: string, b: Builder):
       lldId,
     );
     for (const ref of discRefs) {
-      const discId = objectId('discovery-prototype', tplId, ref);
-      add(
-        discId,
-        'discovery-prototype',
-        objectName(ref) || '<без имени>',
-        revealRangeFor(ref),
-        discSecId,
-      );
-      buildLld(ref, discSecId, tplId, b);
+      buildLld(ref, discSecId, tplId, b, 'discovery-prototype');
     }
   }
 }

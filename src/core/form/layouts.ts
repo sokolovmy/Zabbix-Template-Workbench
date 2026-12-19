@@ -1,10 +1,15 @@
 /**
  * Реестр раскладок форм (карточка F2): вид узла модели → раскладка (контракт
- * F1). Пока реализована раскладка item (F1, сессия 1); остальные виды появятся
- * в следующих сессиях F1 – для них форма показывает заглушку.
+ * F1). Реализованы все виды (F1 сессия 1 – item; Y5 – trigger, template,
+ * discovery rule и прототипы).
  */
 import type { FormKind, FormLayout } from '../../../docs/contracts/view';
 import { itemLayout } from '../forms/item.layout';
+import { itemPrototypeLayout } from '../forms/item-prototype.layout';
+import { triggerLayout, triggerPrototypeLayout } from '../forms/trigger.layout';
+import { templateLayout } from '../forms/template.layout';
+import { discoveryRuleLayout, discoveryPrototypeLayout } from '../forms/discovery-rule.layout';
+import { hostPrototypeLayout } from '../forms/host-prototype.layout';
 
 /** Вид узла модели (контракт T1) → вид формы (контракт F1). */
 export function formKindForNodeKind(nodeKind: string): FormKind | null {
@@ -35,7 +40,19 @@ export function layoutForKind(kind: FormKind): FormLayout | null {
   switch (kind) {
     case 'item':
       return itemLayout;
-    default:
-      return null;
+    case 'item-prototype':
+      return itemPrototypeLayout;
+    case 'trigger':
+      return triggerLayout;
+    case 'trigger-prototype':
+      return triggerPrototypeLayout;
+    case 'template':
+      return templateLayout;
+    case 'discovery-rule':
+      return discoveryRuleLayout;
+    case 'discovery-prototype':
+      return discoveryPrototypeLayout;
+    case 'host-prototype':
+      return hostPrototypeLayout;
   }
 }

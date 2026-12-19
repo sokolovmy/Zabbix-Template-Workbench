@@ -26,6 +26,13 @@
   (`test/unit/forms-d1c.test.ts`); раскладке остаётся описать данные.
   Источники: `ui/app/views/popup.lldoverride.php`, JS `window.lldoverrides`
   (capture `docs/ui-reference/discovery-rule.html`).
+- Колонки-чекбоксы таблиц (`overrides.stop`: STOP/NO_STOP;
+  `operations.status`: ENABLED/DISABLED; `operations.discover`:
+  DISCOVER/NO_DISCOVER) – `TableColumn` не содержит `checkedValue`/
+  `uncheckedValue`, а `renderCellControl` не ветвится на `checkbox` (рисует
+  text). Нужны либо эти поля в `TableColumn` + ветка checkbox в
+  `renderCellControl`, либо соглашение о константах по умолчанию. Значения в
+  `docs/forms/discovery-rule.md`.
 
 ## template / valuemap
 

@@ -140,7 +140,7 @@ const CONDITION_OPERATORS: FormOption[] = [
   { value: 'LESS_OR_EQUAL', label: 'is less than or equals' },
 ];
 
-const itemTabRows: FormRow[] = [
+export const itemTabRows: FormRow[] = [
   {
     id: 'name',
     label: 'Name',
@@ -799,7 +799,7 @@ const itemTabRows: FormRow[] = [
   },
 ];
 
-const tagsTabRows: FormRow[] = [
+export const tagsTabRows: FormRow[] = [
   {
     id: 'tags',
     label: 'Tags',
@@ -814,7 +814,7 @@ const tagsTabRows: FormRow[] = [
   },
 ];
 
-const preprocessingTabRows: FormRow[] = [
+export const preprocessingTabRows: FormRow[] = [
   {
     id: 'preprocessing',
     label: 'Preprocessing steps',
