@@ -111,6 +111,17 @@ async function completeLabels(
 
 describe('Y7: настоящий API VS Code', () => {
   describe('активация при открытии файла (панель Zabbix не открывалась)', () => {
+    // Предусловие: до первого открытия файла расширение неактивно – иначе
+    // проверка «активация при открытии» ниже ничего не доказывает.
+    it('расширение неактивно до открытия файла', () => {
+      const extension = vscode.extensions.getExtension(EXTENSION_ID);
+      assert.ok(extension, 'расширение не найдено');
+      assert.strictEqual(
+        extension.isActive,
+        false,
+        'расширение должно быть неактивно до первого открытия файла',
+      );
+    });
     for (const format of FORMATS) {
       it(`${format}: расширение активно после открытия файла`, async function () {
         this.timeout(15000);
