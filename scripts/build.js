@@ -26,6 +26,7 @@ const testsConfig = {
     'test/integration/suite/index.ts',
     'test/integration/suite/extension.test.ts',
     'test/integration/suite/diagnostics.test.ts',
+    'test/integration/suite/api.test.ts',
   ],
   outdir: 'dist/test',
   external: ['vscode', 'mocha', '@vscode/test-electron'],

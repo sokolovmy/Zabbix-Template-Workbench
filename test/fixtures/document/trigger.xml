@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zabbix_export>
+    <version>8.2</version>
+    <template_groups>
+        <template_group>
+            <uuid>7df96b18c230490a9a0a9e2307226338</uuid>
+            <name>Templates</name>
+        </template_group>
+    </template_groups>
+    <templates>
+        <template>
+            <uuid>0123456789ab4def8123456789abcdef</uuid>
+            <template>T</template>
+            <name>T</name>
+            <groups>
+                <group>
+                    <name>Templates</name>
+                </group>
+            </groups>
+            <items>
+                <item>
+                    <uuid>1123456789ab4def8123456789abcdef</uuid>
+                    <name>Item one</name>
+                    <key>item.one</key>
+                    <triggers>
+                        <trigger>
+                            <uuid>2123456789ab4def8123456789abcdef</uuid>
+                            <expression>last(/T/item.one)=0</expression>
+                            <name>Trigger one</name>
+                            <priority>INFO</priority>
+                        </trigger>
+                    </triggers>
+                </item>
+            </items>
+        </template>
+    </templates>
+</zabbix_export>
