@@ -227,7 +227,7 @@ describe('item: структура совпадает с эталоном', () =
 
   /** Строки, которые есть в эталоне, но не в нашей форме (item.diff.md). */
   const REFERENCE_ONLY: Record<string, string[]> = {
-    'item-tab': ['Parent items', 'Host interface', 'Custom intervals'],
+    'item-tab': ['Parent items', 'Host interface'],
     'tags-tab': [],
     'processing-tab': [],
   };

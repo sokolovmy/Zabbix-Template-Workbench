@@ -1,0 +1,263 @@
+diff --git a/docs/forms/item.diff.md b/docs/forms/item.diff.md
+index ddff6e2..f977850 100644
+--- a/docs/forms/item.diff.md
++++ b/docs/forms/item.diff.md
+@@ -17,8 +17,7 @@
+   не экспортируется, в раскладке нет (`docs/forms/item.md`).
+ - **Host interface** – поле формы `interfaceid` в файл не экспортируется
+   (экспортер пишет `interface_ref`; `docs/forms/item.md`).
+-- **Custom intervals** (`delay_flex`) – нет ни в одной схеме экспорта
+-  5.0–8.2 (`docs/forms/item.md`).
++- **Custom intervals** (`delay_flex`) – показаны: хранятся в строке `delay` после `;`, отдельного ключа в экспорте нет.
+ 
+ Расхождения типов контролов (`TYPE_ALLOWS`):
+ 
+diff --git a/src/webview/form/intervals.ts b/src/webview/form/intervals.ts
+new file mode 100644
+index 0000000..cee02b2
+--- /dev/null
++++ b/src/webview/form/intervals.ts
+@@ -0,0 +1,34 @@
++/**
++ * Update interval + Custom intervals. В файле это одна строка `delay`:
++ * `1m;50s/1-7,00:00-24:00;wd1-5h9` (основной; гибкий interval/period; расписание).
++ */
++export interface CustomInterval {
++  scheduling: boolean;
++  interval: string;
++  period: string;
++}
++
++/** Делит по разделителю, не заглядывая внутрь макросов `{...}`. */
++const split = (value: string, sep: ';' | '/'): string[] =>
++  value.match(new RegExp(`(?:\\{[^}]*\\}|[^${sep}{]|\\{)+`, 'g')) ?? [];
++
++export function parseDelay(delay: string): { main: string; custom: CustomInterval[] } {
++  const [main = '', ...rest] = split(delay, ';');
++  const custom = rest.map((part) => {
++    const [interval = '', ...period] = split(part, '/');
++    // Расписание (`h/2`, `m0-59/10`) тоже содержит `/`, поэтому смотрим на начало.
++    return period.length === 0 || /^(md|wd|h|m|s)/.test(part)
++      ? { scheduling: true, interval: part, period: '' }
++      : { scheduling: false, interval, period: period.join('/') };
++  });
++  return { main, custom };
++}
++
++/** Незаполненные строки в значение не попадают. */
++export function composeDelay(main: string, custom: CustomInterval[]): string {
++  const parts = custom.flatMap((c) => {
++    if (c.scheduling) return c.interval === '' ? [] : [c.interval];
++    return c.interval === '' || c.period === '' ? [] : [`${c.interval}/${c.period}`];
++  });
++  return parts.length === 0 ? main : [main || '1m', ...parts].join(';');
++}
+diff --git a/src/webview/form/render.ts b/src/webview/form/render.ts
+index f2d9efc..379688b 100644
+--- a/src/webview/form/render.ts
++++ b/src/webview/form/render.ts
+@@ -28,6 +28,7 @@
+  * «Открыть крупно»); CodeMirror монтируется в webview (`editors.ts`),
+  * язык поля – `codeLang.ts`.
+  */
++import { parseDelay, type CustomInterval } from './intervals';
+ import type {
+   FormLayout,
+   FormOption,
+@@ -720,6 +721,7 @@ function renderControl(
+   if (row.path !== null && Object.hasOwn(MODE_LABELS, row.path)) {
+     return renderModeField(row, values, row.path);
+   }
++  if (row.path === 'delay') return renderDelay(row, values);
+   switch (row.control) {
+     case 'textarea': {
+       const lang = codeLanguageFor(row, values);
+@@ -748,6 +750,42 @@ function renderControl(
+   }
+ }
+ 
++let intervalRowId = 0;
++
++export function renderIntervalRow(item: CustomInterval): string {
++  const id = `zbxint-${intervalRowId++}`;
++  const type = (scheduling: boolean, text: string): string =>
++    `<li><input type="radio" id="${id}-${text}" name="${id}" value="${text}"${
++      item.scheduling === scheduling ? ' checked="checked"' : ''
++    } /><label for="${id}-${text}">${text}</label></li>`;
++  return (
++    `<tr><td><ul class="radio-list-control">${type(false, 'Flexible')}${type(true, 'Scheduling')}</ul></td>` +
++    `<td><input type="text" data-int="interval" aria-label="Interval" value="${esc(item.interval)}" placeholder="${
++      item.scheduling ? 'wd1-5h9-18' : '50s'
++    }" /></td>` +
++    `<td><input type="text" data-int="period" aria-label="Period" value="${esc(item.period)}" placeholder="1-7,00:00-24:00"${
++      item.scheduling ? ' hidden=""' : ''
++    } /></td>` +
++    '<td><button type="button" class="btn-link js-int-remove">Remove</button></td></tr>'
++  );
++}
++
++export const BLANK_INTERVAL: CustomInterval = { scheduling: false, interval: '', period: '' };
++
++function renderDelay(row: FormRow, values: Record<string, FormValue>): string {
++  const raw = values['delay'];
++  const delay = raw === undefined ? (row.defaultValue ?? '') : scalarOf(raw);
++  const { main, custom } = parseDelay(delay);
++  return (
++    `<input type="hidden" name="delay" value="${esc(delay)}" />` +
++    `<input type="text" id="${esc(row.id)}" data-int-main="" value="${esc(main)}"${widthAttr(row)} /></div>` +
++    '<label>Custom intervals</label><div class="form-field"><table class="zbx-intervals">' +
++    '<thead><tr><th>Type</th><th>Interval</th><th>Period</th><th>Action</th></tr></thead>' +
++    `<tbody>${(custom.length > 0 ? custom : [BLANK_INTERVAL]).map(renderIntervalRow).join('')}</tbody></table>` +
++    '<button type="button" class="btn-link js-int-add">Add</button>'
++  );
++}
++
+ function renderRow(row: FormRow, values: Record<string, FormValue>, opts: RenderOptions): string {
+   const labelAttrs = row.control === 'table' || row.path === null ? '' : ` for="${esc(row.id)}"`;
+   const labelClass = row.required === true ? ' class="form-label-asterisk"' : '';
+diff --git a/src/webview/form/webview.ts b/src/webview/form/webview.ts
+index fc40038..e1fcc3c 100644
+--- a/src/webview/form/webview.ts
++++ b/src/webview/form/webview.ts
+@@ -15,8 +15,9 @@
+  * обновляются на месте (программно, без `edit`); иначе – полная
+  * перерисовка с монтажом редакторов заново.
+  */
++import { composeDelay, parseDelay } from './intervals';
+ import { setSelectOption } from './selectValue';
+-import { isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
++import { BLANK_INTERVAL, renderIntervalRow, isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
+ import {
+   addRow,
+   moveRow,
+@@ -555,8 +556,61 @@ function initTableButtons(container: HTMLElement): void {
+ }
+ 
+ /** Обработка изменения контрола (делегирование). */
++/** Собирает `delay` из полей интервалов и отправляет, если строка изменилась. */
++function commitIntervals(container: HTMLElement): void {
++  const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"][name="delay"]');
++  const main = container.querySelector<HTMLInputElement>('[data-int-main]');
++  if (!hidden || !main) return;
++  const custom = Array.from(container.querySelectorAll('.zbx-intervals tbody tr')).map((tr) => {
++    const text = (part: string): string =>
++      tr.querySelector<HTMLInputElement>(`[data-int="${part}"]`)?.value.trim() ?? '';
++    const scheduling =
++      tr.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value === 'Scheduling';
++    const period = tr.querySelector<HTMLInputElement>('[data-int="period"]');
++    if (period) period.hidden = scheduling;
++    return { scheduling, interval: text('interval'), period: text('period') };
++  });
++  const value = composeDelay(main.value.trim(), custom);
++  if (value === hidden.value) return;
++  hidden.value = value;
++  sendEdit('delay', value);
++}
++
++/** Изменение `delay` извне (правка текста): поля перестраиваются из строки. */
++function syncIntervals(container: HTMLElement, value: string): void {
++  const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"][name="delay"]');
++  const main = container.querySelector<HTMLInputElement>('[data-int-main]');
++  const body = container.querySelector('.zbx-intervals tbody');
++  if (!hidden || !main || !body || hidden.value === value) return;
++  const parsed = parseDelay(value);
++  hidden.value = value;
++  main.value = parsed.main;
++  body.innerHTML = (parsed.custom.length > 0 ? parsed.custom : [BLANK_INTERVAL])
++    .map(renderIntervalRow)
++    .join('');
++}
++
++function initIntervals(container: HTMLElement): void {
++  container.addEventListener('click', (e) => {
++    const target = e.target as HTMLElement;
++    const body = container.querySelector('.zbx-intervals tbody');
++    if (!body) return;
++    if (target.closest('.js-int-add')) {
++      body.insertAdjacentHTML('beforeend', renderIntervalRow(BLANK_INTERVAL));
++    } else if (target.closest('.js-int-remove')) {
++      target.closest('tr')?.remove();
++      if (body.children.length === 0) body.innerHTML = renderIntervalRow(BLANK_INTERVAL);
++      commitIntervals(container);
++    }
++  });
++}
++
+ function handleChange(e: Event): void {
+   const target = e.target as HTMLElement;
++  if (target.matches('[data-int-main], .zbx-intervals input')) {
++    if (e.type === 'change' && root) commitIntervals(root);
++    return;
++  }
+   if (
+     !(target instanceof HTMLInputElement) &&
+     !(target instanceof HTMLTextAreaElement) &&
+@@ -871,6 +925,12 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
+       }
+       return;
+     }
++    if (el.closest('.zbx-intervals')) return;
++    if (name === 'delay') {
++      const fallback = [...rowsById.values()].find((r) => r.path === name)?.defaultValue;
++      syncIntervals(el.closest<HTMLElement>('.zbx-form') ?? document.body, scalarOf(values[name] ?? fallback));
++      return;
++    }
+     if (el.dataset.mode !== undefined) {
+       const path = name.slice('zbxmode:'.length);
+       const fallback = [...rowsById.values()].find((r) => r.path === path)?.defaultValue ?? '';
+@@ -985,6 +1045,7 @@ if (root) {
+   initDragSort(root);
+   initScriptEditor(root);
+   initFieldEditor(root);
++  initIntervals(root);
+   root.addEventListener('change', handleChange);
+   root.addEventListener('input', (e) => {
+     const target = e.target as HTMLElement;
+diff --git a/src/webview/styles/zbx-form.css b/src/webview/styles/zbx-form.css
+index 4c8891d..7b93895 100644
+--- a/src/webview/styles/zbx-form.css
++++ b/src/webview/styles/zbx-form.css
+@@ -1244,3 +1244,8 @@
+ /* Переключатели режима, кнопки у полей. */
+ .zbx-mode-field { display: flex; align-items: center; gap: 8px; }
+ .zbx-edit-wrap { display: inline-flex; flex-direction: column; max-width: 100%; }
++
++/* Custom intervals. */
++.zbx-intervals th { text-align: left; font-weight: normal; color: var(--vscode-descriptionForeground); }
++.zbx-intervals td { padding: 2px 8px 2px 0; }
++.zbx-intervals input[hidden] { display: none; }
+diff --git a/test/forms/structure.spec.ts b/test/forms/structure.spec.ts
+index c43d9f1..4a60df0 100644
+--- a/test/forms/structure.spec.ts
++++ b/test/forms/structure.spec.ts
+@@ -227,7 +227,7 @@ describe('item: структура совпадает с эталоном', () =
+ 
+   /** Строки, которые есть в эталоне, но не в нашей форме (item.diff.md). */
+   const REFERENCE_ONLY: Record<string, string[]> = {
+-    'item-tab': ['Parent items', 'Host interface', 'Custom intervals'],
++    'item-tab': ['Parent items', 'Host interface'],
+     'tags-tab': [],
+     'processing-tab': [],
+   };
+diff --git a/test/unit/intervals.test.ts b/test/unit/intervals.test.ts
+new file mode 100644
+index 0000000..f1a2cef
+--- /dev/null
++++ b/test/unit/intervals.test.ts
+@@ -0,0 +1,16 @@
++import { describe, expect, it } from 'vitest';
++import { composeDelay, parseDelay } from '../../src/webview/form/intervals';
++
++describe('delay: разбор и сборка', () => {
++  it.each(['1m', '1m;50s/1-7,00:00-24:00;wd1-5h9', '0;h/2;m0-59/10', '{$D};{$F:"a;b/c"}/{$P};{$S}'])(
++    '%s сохраняется без изменений',
++    (delay) => {
++      const { main, custom } = parseDelay(delay);
++      expect(composeDelay(main, custom)).toBe(delay);
++    },
++  );
++  it('различает типы и пропускает незаполненные строки', () => {
++    expect(parseDelay('1m;h/2').custom[0]?.scheduling).toBe(true);
++    expect(composeDelay('1m', [{ scheduling: false, interval: '50s', period: '' }])).toBe('1m');
++  });
++});

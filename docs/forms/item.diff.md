@@ -17,8 +17,7 @@
   не экспортируется, в раскладке нет (`docs/forms/item.md`).
 - **Host interface** – поле формы `interfaceid` в файл не экспортируется
   (экспортер пишет `interface_ref`; `docs/forms/item.md`).
-- **Custom intervals** (`delay_flex`) – нет ни в одной схеме экспорта
-  5.0–8.2 (`docs/forms/item.md`).
+- **Custom intervals** (`delay_flex`) – показаны: хранятся в строке `delay` после `;`, отдельного ключа в экспорте нет.
 
 Расхождения типов контролов (`TYPE_ALLOWS`):
 

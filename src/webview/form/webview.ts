@@ -15,8 +15,9 @@
  * обновляются на месте (программно, без `edit`); иначе – полная
  * перерисовка с монтажом редакторов заново.
  */
+import { composeDelay, parseDelay } from './intervals';
 import { setSelectOption } from './selectValue';
-import { isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
+import { BLANK_INTERVAL, renderIntervalRow, isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
 import {
   addRow,
   moveRow,
@@ -555,8 +556,61 @@ function initTableButtons(container: HTMLElement): void {
 }
 
 /** Обработка изменения контрола (делегирование). */
+/** Собирает `delay` из полей интервалов и отправляет, если строка изменилась. */
+function commitIntervals(container: HTMLElement): void {
+  const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"][name="delay"]');
+  const main = container.querySelector<HTMLInputElement>('[data-int-main]');
+  if (!hidden || !main) return;
+  const custom = Array.from(container.querySelectorAll('.zbx-intervals tbody tr')).map((tr) => {
+    const text = (part: string): string =>
+      tr.querySelector<HTMLInputElement>(`[data-int="${part}"]`)?.value.trim() ?? '';
+    const scheduling =
+      tr.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value === 'Scheduling';
+    const period = tr.querySelector<HTMLInputElement>('[data-int="period"]');
+    if (period) period.hidden = scheduling;
+    return { scheduling, interval: text('interval'), period: text('period') };
+  });
+  const value = composeDelay(main.value.trim(), custom);
+  if (value === hidden.value) return;
+  hidden.value = value;
+  sendEdit('delay', value);
+}
+
+/** Изменение `delay` извне (правка текста): поля перестраиваются из строки. */
+function syncIntervals(container: HTMLElement, value: string): void {
+  const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"][name="delay"]');
+  const main = container.querySelector<HTMLInputElement>('[data-int-main]');
+  const body = container.querySelector('.zbx-intervals tbody');
+  if (!hidden || !main || !body || hidden.value === value) return;
+  const parsed = parseDelay(value);
+  hidden.value = value;
+  main.value = parsed.main;
+  body.innerHTML = (parsed.custom.length > 0 ? parsed.custom : [BLANK_INTERVAL])
+    .map(renderIntervalRow)
+    .join('');
+}
+
+function initIntervals(container: HTMLElement): void {
+  container.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const body = container.querySelector('.zbx-intervals tbody');
+    if (!body) return;
+    if (target.closest('.js-int-add')) {
+      body.insertAdjacentHTML('beforeend', renderIntervalRow(BLANK_INTERVAL));
+    } else if (target.closest('.js-int-remove')) {
+      target.closest('tr')?.remove();
+      if (body.children.length === 0) body.innerHTML = renderIntervalRow(BLANK_INTERVAL);
+      commitIntervals(container);
+    }
+  });
+}
+
 function handleChange(e: Event): void {
   const target = e.target as HTMLElement;
+  if (target.matches('[data-int-main], .zbx-intervals input')) {
+    if (e.type === 'change' && root) commitIntervals(root);
+    return;
+  }
   if (
     !(target instanceof HTMLInputElement) &&
     !(target instanceof HTMLTextAreaElement) &&
@@ -871,6 +925,12 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
       }
       return;
     }
+    if (el.closest('.zbx-intervals')) return;
+    if (name === 'delay') {
+      const fallback = [...rowsById.values()].find((r) => r.path === name)?.defaultValue;
+      syncIntervals(el.closest<HTMLElement>('.zbx-form') ?? document.body, scalarOf(values[name] ?? fallback));
+      return;
+    }
     if (el.dataset.mode !== undefined) {
       const path = name.slice('zbxmode:'.length);
       const fallback = [...rowsById.values()].find((r) => r.path === path)?.defaultValue ?? '';
@@ -985,6 +1045,7 @@ if (root) {
   initDragSort(root);
   initScriptEditor(root);
   initFieldEditor(root);
+  initIntervals(root);
   root.addEventListener('change', handleChange);
   root.addEventListener('input', (e) => {
     const target = e.target as HTMLElement;

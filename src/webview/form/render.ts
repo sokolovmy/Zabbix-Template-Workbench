@@ -28,6 +28,7 @@
  * «Открыть крупно»); CodeMirror монтируется в webview (`editors.ts`),
  * язык поля – `codeLang.ts`.
  */
+import { parseDelay, type CustomInterval } from './intervals';
 import type {
   FormLayout,
   FormOption,
@@ -720,6 +721,7 @@ function renderControl(
   if (row.path !== null && Object.hasOwn(MODE_LABELS, row.path)) {
     return renderModeField(row, values, row.path);
   }
+  if (row.path === 'delay') return renderDelay(row, values);
   switch (row.control) {
     case 'textarea': {
       const lang = codeLanguageFor(row, values);
@@ -746,6 +748,42 @@ function renderControl(
     default:
       return renderTextLike(row, values, 'text');
   }
+}
+
+let intervalRowId = 0;
+
+export function renderIntervalRow(item: CustomInterval): string {
+  const id = `zbxint-${intervalRowId++}`;
+  const type = (scheduling: boolean, text: string): string =>
+    `<li><input type="radio" id="${id}-${text}" name="${id}" value="${text}"${
+      item.scheduling === scheduling ? ' checked="checked"' : ''
+    } /><label for="${id}-${text}">${text}</label></li>`;
+  return (
+    `<tr><td><ul class="radio-list-control">${type(false, 'Flexible')}${type(true, 'Scheduling')}</ul></td>` +
+    `<td><input type="text" data-int="interval" aria-label="Interval" value="${esc(item.interval)}" placeholder="${
+      item.scheduling ? 'wd1-5h9-18' : '50s'
+    }" /></td>` +
+    `<td><input type="text" data-int="period" aria-label="Period" value="${esc(item.period)}" placeholder="1-7,00:00-24:00"${
+      item.scheduling ? ' hidden=""' : ''
+    } /></td>` +
+    '<td><button type="button" class="btn-link js-int-remove">Remove</button></td></tr>'
+  );
+}
+
+export const BLANK_INTERVAL: CustomInterval = { scheduling: false, interval: '', period: '' };
+
+function renderDelay(row: FormRow, values: Record<string, FormValue>): string {
+  const raw = values['delay'];
+  const delay = raw === undefined ? (row.defaultValue ?? '') : scalarOf(raw);
+  const { main, custom } = parseDelay(delay);
+  return (
+    `<input type="hidden" name="delay" value="${esc(delay)}" />` +
+    `<input type="text" id="${esc(row.id)}" data-int-main="" value="${esc(main)}"${widthAttr(row)} /></div>` +
+    '<label>Custom intervals</label><div class="form-field"><table class="zbx-intervals">' +
+    '<thead><tr><th>Type</th><th>Interval</th><th>Period</th><th>Action</th></tr></thead>' +
+    `<tbody>${(custom.length > 0 ? custom : [BLANK_INTERVAL]).map(renderIntervalRow).join('')}</tbody></table>` +
+    '<button type="button" class="btn-link js-int-add">Add</button>'
+  );
 }
 
 function renderRow(row: FormRow, values: Record<string, FormValue>, opts: RenderOptions): string {
