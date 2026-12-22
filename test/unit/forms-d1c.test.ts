@@ -118,17 +118,21 @@ describe('D1c: шаги препроцессинга – строки, раск�
     expect(step).toContain('<div class="step-action">');
     expect(step).toContain('<div class="on-fail-options">');
     expect(step).toContain('>Custom on fail</label>');
-    // H2: параметры шага JAVASCRIPT – редактор кода (textarea-фолбэк со
-    // значением; CodeMirror монтируется в webview, editors.ts).
-    expect(step).toContain(
-      '<div class="zbx-code-field zbx-code-field-cell" data-path="parameters" data-lang="javascript">',
-    );
+    // Параметры шага JAVASCRIPT – поле-превью с кнопкой Edit (окно редактора).
+    expect(step).toContain('<div class="multilineinput-control">');
     expect(step).toContain('>return (100-value);</textarea>');
   });
 
   it('Custom on fail раскрыт, если error_handler != ORIGINAL_ERROR', () => {
-    expect(rendered).toMatch(/id="preprocessing_0_on_fail"[^>]*\/><label/);
-    expect(rendered).not.toMatch(/id="preprocessing_0_on_fail"[^>]*checked/);
+    // У JavaScript (шаг 0) «Custom on fail» нет вообще – схема 8.2.
+    expect(rendered).not.toContain('id="preprocessing_0_on_fail"');
+    const plain = renderFormHtml(
+      itemLayout,
+      { ...itemMock, preprocessing: [{ type: 'MULTIPLIER', parameters: ['2'] }] },
+      V82,
+    );
+    expect(plain).toMatch(/id="preprocessing_0_on_fail"[^>]*\/><label/);
+    expect(plain).not.toMatch(/id="preprocessing_0_on_fail"[^>]*checked/);
     expect(rendered).toMatch(/id="preprocessing_1_on_fail"[^>]*checked="checked"/);
     // label «Custom on fail» указывает на select error_handler (id как в Zabbix).
     expect(rendered).toContain('id="preprocessing-1-error-handler"');
@@ -150,15 +154,18 @@ describe('D1c: шаги препроцессинга – строки, раск�
     expect(rendered).not.toContain('Test all steps');
   });
 
-  it('0 шагов: шапка скрыта, Add disabled (как в эталоне)', () => {
+  it('0 шагов: Add активен (иначе первый шаг не добавить), шапки нет', () => {
     const empty = renderFormHtml(itemLayout, itemMock, V82);
-    expect(empty).toContain('<li class="preprocessing-list-head preprocessing-list-head-empty">');
-    expect(empty).toContain('class="btn-link element-table-add" disabled="">Add</button>');
+    expect(empty).not.toContain('preprocessing-list-head');
+    expect(empty).toContain('<button type="button" class="btn-link element-table-add">Add</button>');
+    expect(empty).not.toMatch(/element-table-add"[^>]*disabled/);
     expect(empty).not.toContain('preprocessing-list-item');
   });
 
-  it('> 0 шагов: шапка видна, Add активен', () => {
-    expect(rendered).toContain('<li class="preprocessing-list-head">');
+  it('> 0 шагов: шапки с текстом нет, у чекбокса своя подпись, Add активен', () => {
+    expect(rendered).not.toContain('preprocessing-list-head');
+    expect(rendered).not.toContain('<span class="step-name">Name</span>');
+    expect(rendered).toContain('Custom on fail</label>');
     expect(rendered).not.toMatch(/element-table-add"[^>]*disabled/);
   });
 });

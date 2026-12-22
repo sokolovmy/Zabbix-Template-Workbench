@@ -13,7 +13,7 @@
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type * as vscodeNs from 'vscode';
-import type { FormValue, OptionSource, WebviewMessage } from '../../docs/contracts/view';
+import type { FormKind, FormValue, OptionSource, WebviewMessage } from '../../docs/contracts/view';
 import type { EditOp, EditPath, EditReplacement } from '../../docs/contracts/edit';
 import type { RenameChange, RenamePlan } from '../../docs/contracts/rename';
 import { applyEdits } from '../core/edit';
@@ -41,6 +41,7 @@ import {
 import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
 import { resolveOptions } from '../core/form/options';
 import { parseDocument, formatForLanguage } from '../core/document';
+import { createScriptEditor, type ScriptEditor } from './scriptEditor';
 
 const CONTEXT_DRAFT = 'zabbixTemplateWorkbench.draft';
 
@@ -146,8 +147,24 @@ export function createPropertiesProvider(
 ): PropertiesProvider & {
   apply: () => Promise<void>;
   revert: () => Promise<void>;
+  scriptEditor: ScriptEditor;
 } {
   const schemasDir = path.join(extensionPath, 'schemas');
+
+  /** Запросы `edit-script`: узел формы, ждущий результат Apply из вкладки редактора. */
+  const scriptRequests = new Map<number, string>();
+  const scriptEditor = createScriptEditor(vscode, (requestId, text, final) => {
+    const nodeId = scriptRequests.get(requestId);
+    if (final) scriptRequests.delete(requestId);
+    if (nodeId === undefined || !webview) return;
+    void webview.webview.postMessage({
+      type: 'script-result',
+      requestId,
+      nodeId,
+      value: text,
+      final,
+    });
+  });
 
   let activeDoc: vscodeNs.TextDocument | null = null;
   let selectedNode: string | null = null;
@@ -160,8 +177,22 @@ export function createPropertiesProvider(
     return activeDoc ? activeDoc.getText() : '';
   }
 
+  /**
+   * Версия Zabbix файла. Определение разбирает весь текст, а нужна версия на
+   * каждое `state` (по одному на символ при наборе) – кэшируем до изменения
+   * текста (сброс в `handleOpen` / `handleChange`).
+   */
+  let versionCache: { doc: vscodeNs.TextDocument; version: string | null } | null = null;
+
   function currentVersion(): string | null {
-    return activeDoc ? parseDocument(activeDoc.getText(), activeDoc.languageId).version : null;
+    if (!activeDoc) return null;
+    if (versionCache?.doc !== activeDoc) {
+      versionCache = {
+        doc: activeDoc,
+        version: parseDocument(activeDoc.getText(), activeDoc.languageId).version,
+      };
+    }
+    return versionCache.version;
   }
 
   function layoutFor(nodeId: string): {
@@ -184,12 +215,26 @@ export function createPropertiesProvider(
     return createDraft(nodeId, currentVersion(), values);
   }
 
+  /**
+   * Вид формы по id узла. Правка поля шлёт `state` на каждый символ, а разбор
+   * всего файла ради вида узла стоит от 13 мс (25 КБ) до ~400 мс (1,5 МБ):
+   * пока текст файла не менялся, вид тот же – кэшируем (сброс в `handleChange`).
+   */
+  const kindByNode = new Map<string, FormKind>();
+
   function pushState(): void {
     if (!webview || selectedNode === null) return;
-    const located = locateObject(currentText(), selectedNode);
-    if (!located) return;
-    const kind = formKindForNodeKind(located.kind);
-    if (!kind) return;
+    const draft = drafts.get(selectedNode);
+    let kind = kindByNode.get(selectedNode);
+    let located: ReturnType<typeof locateObject> = null;
+    if (draft === undefined || kind === undefined) {
+      located = locateObject(currentText(), selectedNode);
+      if (!located) return;
+      const found = formKindForNodeKind(located.kind);
+      if (!found) return;
+      kind = found;
+      kindByNode.set(selectedNode, kind);
+    }
     const layout = layoutForKind(kind);
     if (!layout) {
       void webview.webview.postMessage({
@@ -202,8 +247,7 @@ export function createPropertiesProvider(
       });
       return;
     }
-    const draft = drafts.get(selectedNode);
-    const values = draft ? draft.current : buildValues(layout, located.value);
+    const values = draft ? draft.current : buildValues(layout, located!.value);
     void webview.webview.postMessage({
       type: 'state',
       kind,
@@ -273,11 +317,8 @@ export function createPropertiesProvider(
 
   function selectNode(nodeId: string | null): void {
     selectedNode = nodeId;
-    if (nodeId !== null) {
-      // Черновик создаётся при первом изменении; состояние формы – из
-      // черновика, если он есть, иначе из документа.
-      void ensureDraft(nodeId);
-    }
+    // Черновик создаётся при первом изменении; состояние формы – из
+    // черновика, если он есть, иначе из документа.
     pushState();
     pushDiagnostics();
     updateContext();
@@ -299,6 +340,8 @@ export function createPropertiesProvider(
   function handleOpen(doc: vscodeNs.TextDocument): void {
     if (parseDocument(doc.getText(), doc.languageId).version === null) return;
     activeDoc = doc;
+    kindByNode.clear();
+    versionCache = null;
     if (selectedNode === null) {
       const first = buildModel(doc.getText(), schemasDir, formatForLanguage(doc.languageId))
         .roots[0];
@@ -310,6 +353,8 @@ export function createPropertiesProvider(
 
   function handleChange(doc: vscodeNs.TextDocument): void {
     if (activeDoc !== doc) return;
+    kindByNode.clear(); // текст файла изменился: узлы могли сдвинуться
+    versionCache = null;
     if (parseDocument(doc.getText(), doc.languageId).version === null) {
       drafts.clear();
       pushState();
@@ -423,6 +468,18 @@ export function createPropertiesProvider(
           pushState();
           updateContext();
           break;
+        case 'edit-script':
+          scriptRequests.set(msg.requestId, msg.nodeId);
+          void scriptEditor.open({
+            requestId: msg.requestId,
+            key: `${msg.nodeId}|${msg.key}`,
+            name: msg.name,
+            value: msg.value,
+          });
+          break;
+        case 'script-sync':
+          void scriptEditor.sync(`${msg.nodeId}|${msg.key}`, msg.value);
+          break;
         case 'options': {
           const options = resolveOptions(currentText(), msg.source as OptionSource, msg.query);
           view.webview.postMessage({ type: 'options-result', requestId: msg.requestId, options });
@@ -494,7 +551,9 @@ ${css('zbx-form.css')}
     handleClose,
     apply,
     revert,
+    scriptEditor,
     dispose: () => {
+      scriptEditor.dispose();
       registration.dispose();
     },
   };

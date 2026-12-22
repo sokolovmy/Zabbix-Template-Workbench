@@ -155,6 +155,7 @@ export const itemTabRows: FormRow[] = [
     label: 'Type',
     path: 'type',
     control: 'select',
+    defaultValue: 'ZABBIX_PASSIVE',
     width: 'standard',
     since: '5.0',
     options: TYPE_OPTIONS,
@@ -173,6 +174,7 @@ export const itemTabRows: FormRow[] = [
     label: 'Type of information',
     path: 'value_type',
     control: 'select',
+    defaultValue: 'UNSIGNED',
     width: 'standard',
     since: '5.0',
     options: VALUE_TYPE_OPTIONS,
@@ -292,6 +294,7 @@ export const itemTabRows: FormRow[] = [
     since: '5.0',
     checkedValue: 'YES',
     uncheckedValue: 'NO',
+    defaultValue: 'YES',
   },
   {
     id: 'retrieve_mode',
@@ -796,6 +799,7 @@ export const itemTabRows: FormRow[] = [
     since: '5.0',
     checkedValue: 'ENABLED',
     uncheckedValue: 'DISABLED',
+    defaultValue: 'ENABLED',
   },
 ];
 
@@ -814,6 +818,54 @@ export const tagsTabRows: FormRow[] = [
   },
 ];
 
+
+/**
+ * Тип шага препроцессинга: группы и порядок – как в списке Zabbix 8.2
+ * (эталон `item-Preprocessing.html`); `since` – версия, с которой тип есть в схеме.
+ */
+export const PREPROCESSING_TYPE_OPTIONS: FormOption[] = [
+  { value: 'REGEX', label: 'Regular expression', group: 'Text' },
+  { value: 'STR_REPLACE', label: 'Replace', group: 'Text' },
+  { value: 'TRIM', label: 'Trim', group: 'Text' },
+  { value: 'RTRIM', label: 'Right trim', group: 'Text' },
+  { value: 'LTRIM', label: 'Left trim', group: 'Text' },
+  { value: 'XMLPATH', label: 'XML XPath', group: 'Structured data' },
+  { value: 'JSONPATH', label: 'JSONPath', group: 'Structured data' },
+  { value: 'CSV_TO_JSON', label: 'CSV to JSON', group: 'Structured data' },
+  { value: 'XML_TO_JSON', label: 'XML to JSON', group: 'Structured data', since: '6.0' },
+  { value: 'SNMP_WALK_VALUE', label: 'SNMP walk value', group: 'SNMP', since: '6.4' },
+  { value: 'SNMP_WALK_TO_JSON', label: 'SNMP walk to JSON', group: 'SNMP', since: '6.4' },
+  { value: 'SNMP_GET_VALUE', label: 'SNMP get value', group: 'SNMP', since: '7.0' },
+  { value: 'MULTIPLIER', label: 'Custom multiplier', group: 'Arithmetic' },
+  { value: 'SIMPLE_CHANGE', label: 'Simple change', group: 'Change' },
+  { value: 'CHANGE_PER_SECOND', label: 'Change per second', group: 'Change' },
+  { value: 'BOOL_TO_DECIMAL', label: 'Boolean to decimal', group: 'Numeral systems' },
+  { value: 'OCTAL_TO_DECIMAL', label: 'Octal to decimal', group: 'Numeral systems' },
+  { value: 'HEX_TO_DECIMAL', label: 'Hexadecimal to decimal', group: 'Numeral systems' },
+  { value: 'JAVASCRIPT', label: 'JavaScript', group: 'Custom scripts' },
+  { value: 'IN_RANGE', label: 'In range', group: 'Validation' },
+  { value: 'MATCHES_REGEX', label: 'Matches regular expression', group: 'Validation' },
+  { value: 'NOT_MATCHES_REGEX', label: 'Does not match regular expression', group: 'Validation' },
+  { value: 'CHECK_JSON_ERROR', label: 'Check for error in JSON', group: 'Validation' },
+  { value: 'CHECK_XML_ERROR', label: 'Check for error in XML', group: 'Validation' },
+  { value: 'CHECK_REGEX_ERROR', label: 'Check for error using regular expression', group: 'Validation' },
+  { value: 'CHECK_NOT_SUPPORTED', label: 'Check for not supported value', group: 'Validation', since: '6.0' },
+  { value: 'DISCARD_UNCHANGED', label: 'Discard unchanged', group: 'Throttling' },
+  { value: 'DISCARD_UNCHANGED_HEARTBEAT', label: 'Discard unchanged with heartbeat', group: 'Throttling' },
+  { value: 'PROMETHEUS_PATTERN', label: 'Prometheus pattern', group: 'Prometheus' },
+  { value: 'PROMETHEUS_TO_JSON', label: 'Prometheus to JSON', group: 'Prometheus' },
+];
+
+/**
+ * `Custom on fail` шага (значение при снятой галке – ORIGINAL_ERROR – не
+ * выбирается: как в Zabbix, это просто выключенный чекбокс).
+ */
+export const ERROR_HANDLER_OPTIONS: FormOption[] = [
+  { value: 'DISCARD_VALUE', label: 'Discard value' },
+  { value: 'CUSTOM_VALUE', label: 'Set value to' },
+  { value: 'CUSTOM_ERROR', label: 'Set error to' },
+];
+
 export const preprocessingTabRows: FormRow[] = [
   {
     id: 'preprocessing',
@@ -823,20 +875,11 @@ export const preprocessingTabRows: FormRow[] = [
     width: 'full',
     since: '5.0',
     columns: [
-      { label: 'Type', path: 'type', control: 'select' },
+      { label: 'Type', path: 'type', control: 'select', options: PREPROCESSING_TYPE_OPTIONS },
       { label: 'Parameters', path: 'parameters' },
-      { label: 'Custom on fail', path: 'error_handler', control: 'select' },
+      { label: 'Custom on fail', path: 'error_handler', control: 'select', options: ERROR_HANDLER_OPTIONS },
       { label: 'Custom on fail parameters', path: 'error_handler_params', control: 'text' },
     ],
-  },
-  {
-    id: 'preprocessing_value_type',
-    label: 'Type of information',
-    path: 'value_type',
-    control: 'select',
-    width: 'standard',
-    since: '5.0',
-    options: VALUE_TYPE_OPTIONS,
   },
 ];
 

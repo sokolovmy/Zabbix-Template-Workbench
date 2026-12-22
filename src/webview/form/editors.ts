@@ -112,7 +112,7 @@ export interface CodeEditorOptions {
   /** Версия файла Zabbix (выбор синтаксиса выражений ≤5.2 / ≥5.4). */
   version: string | null | undefined;
   /** Правка пользователя: путь поля + новое значение (только userEvent). */
-  onEdit: (path: string, value: string) => void;
+  onEdit: (path: string, value: string, field?: HTMLElement) => void;
 }
 
 /** Расширения редактора поля `lang`: режим, тема, nonce, слушатель правок. */
@@ -120,6 +120,7 @@ export function buildCodeExtensions(
   lang: CodeLanguage,
   path: string,
   opts: CodeEditorOptions,
+  field?: HTMLElement,
 ): Extension[] {
   const extensions: Extension[] = [
     history(),
@@ -128,7 +129,7 @@ export function buildCodeExtensions(
     themeStyle,
     EditorView.updateListener.of((update) => {
       if (!isUserTransaction(update)) return;
-      opts.onEdit(path, update.state.doc.toString());
+      opts.onEdit(path, update.state.doc.toString(), field);
     }),
   ];
   if (opts.nonce !== '') extensions.push(EditorView.cspNonce.of(opts.nonce));
@@ -183,7 +184,7 @@ export function mountCodeEditors(
     const view = new EditorView({
       state: EditorState.create({
         doc: textarea?.value ?? '',
-        extensions: buildCodeExtensions(lang, path, opts),
+        extensions: buildCodeExtensions(lang, path, opts, field),
       }),
       parent: container,
     });

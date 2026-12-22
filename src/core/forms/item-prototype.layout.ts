@@ -26,6 +26,7 @@ const discoverRow: FormRow = {
   since: '5.0',
   checkedValue: 'DISCOVER',
   uncheckedValue: 'NO_DISCOVER',
+  defaultValue: 'DISCOVER',
 };
 
 const itemPrototypeTabRows: FormRow[] = itemTabRows

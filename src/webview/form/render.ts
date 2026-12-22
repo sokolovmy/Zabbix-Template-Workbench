@@ -38,12 +38,22 @@ import type {
 } from '../../../docs/contracts/view';
 import { evaluateVisible } from '../../core/forms/visibility';
 import { codeLanguageFor, stepCodeLanguage, type CodeLanguage } from './codeLang';
+import {
+  STEP_SPECS,
+  fieldVisible,
+  stepParams,
+  stepSupportsOnFail,
+  type StepField,
+  type StepSpec,
+} from '../../core/forms/preprocessing';
 
 export interface RenderOptions {
   /** Разрешённые опции строк с `optionSource` (id строки → список). */
   options?: Record<string, FormOption[]>;
   /** Версия файла Zabbix (строки `since` старше версии скрыты). */
   version?: string;
+  /** Активная вкладка (id вкладки раскладки); нет такой – первая. */
+  activeTab?: string;
 }
 
 /**
@@ -84,6 +94,23 @@ const STEP_LIST_ROW_IDS: ReadonlySet<string> = new Set(['preprocessing']);
 const isStepListRow = (row: FormRow): boolean =>
   row.control === 'table' &&
   (STEP_LIST_ROW_IDS.has(row.id) || (row.path !== null && STEP_LIST_ROW_IDS.has(row.path)));
+
+/**
+ * Заготовка новой записи для Add (`data-seed`): обязательные текстовые
+ * колонки – пустой строкой (ключ сразу виден в файле и валидатор подсветит
+ * пустое значение). Для списка шагов – первый вариант типа шага.
+ */
+const seedOf = (columns: TableColumn[], stepList = false): string => {
+  const seed: Record<string, string> = {};
+  for (const column of columns) {
+    if (column.path === null || column.columns !== undefined) continue;
+    if (column.required === true && column.control !== 'select') seed[column.path] = '';
+    if (stepList && column.path === 'type' && column.options?.[0] !== undefined) {
+      seed[column.path] = column.options[0].value;
+    }
+  }
+  return esc(JSON.stringify(seed));
+};
 
 /** Колонка с вложенными колонками (группа: условия/операции override). */
 const hasNestedColumns = (column: TableColumn): boolean =>
@@ -128,6 +155,62 @@ const versionAtLeast = (since: string, version: string): boolean => {
   const [vm, vs = 0] = version.split('.').map(Number);
   return vm > sm || (vm === sm && vs >= ss);
 };
+
+/**
+ * `<option>`-ы списка: варианты, которых в версии файла нет (`since`),
+ * пропускаются; подряд идущие варианты с одной `group` – в `<optgroup>`
+ * (подкатегории выпадающего списка, как в Zabbix).
+ */
+function optionsHtml(options: FormOption[], current: string, version?: string): string {
+  let out = '';
+  let group: string | undefined;
+  let open = false;
+  for (const option of options) {
+    if (
+      option.since !== undefined &&
+      version !== undefined &&
+      !versionAtLeast(option.since, version)
+    ) {
+      continue;
+    }
+    if (option.group !== group) {
+      if (open) out += '</optgroup>';
+      open = false;
+      group = option.group;
+      if (group !== undefined) {
+        out += `<optgroup label="${esc(group)}">`;
+        open = true;
+      }
+    }
+    out += `<option value="${esc(option.value)}"${option.value === current ? ' selected="selected"' : ''}>${esc(
+      option.label,
+    )}</option>`;
+  }
+  return open ? out + '</optgroup>' : out;
+}
+
+/**
+ * Значения с подставленными умолчаниями строк (`defaultValue`) для
+ * вычисления `visibleIf`: ключа `type` в файле нет – это ZABBIX_PASSIVE,
+ * и поля этого типа (delay, timeout…) должны быть видны.
+ */
+export function effectiveValues(
+  layout: FormLayout,
+  values: Record<string, FormValue>,
+): Record<string, FormValue> {
+  let out = values;
+  for (const tab of layout.tabs) {
+    for (const section of tab.sections) {
+      for (const row of section.rows) {
+        if (row.path === null || row.defaultValue === undefined) continue;
+        if (row.control === 'checkbox' || out[row.path] !== undefined) continue;
+        if (out === values) out = { ...values };
+        out[row.path] = row.defaultValue;
+      }
+    }
+  }
+  return out;
+}
 
 const rowVisible = (
   row: FormRow,
@@ -201,15 +284,9 @@ function renderSelect(
   if (row.optionSource !== undefined && OBJECT_OPTION_KINDS.has(row.optionSource.kind)) {
     return renderPicker(row, values, opts);
   }
-  const current = scalarOf(row.path === null ? undefined : values[row.path]);
-  const options = optionsOf(row, opts)
-    .map(
-      (option) =>
-        `<option value="${esc(option.value)}"${option.value === current ? ' selected="selected"' : ''}>${esc(
-          option.label,
-        )}</option>`,
-    )
-    .join('');
+  const raw = row.path === null ? undefined : values[row.path];
+  const current = raw === undefined ? (row.defaultValue ?? '') : scalarOf(raw);
+  const options = optionsHtml(optionsOf(row, opts), current, opts.version);
   const required = row.required === true ? ' aria-required="true"' : '';
   return `<select id="${esc(row.id)}" name="${esc(row.path ?? row.id)}"${required}${widthAttr(
     row,
@@ -217,7 +294,8 @@ function renderSelect(
 }
 
 function renderRadio(row: FormRow, values: Record<string, FormValue>): string {
-  const current = scalarOf(row.path === null ? undefined : values[row.path]);
+  const raw = row.path === null ? undefined : values[row.path];
+  const current = raw === undefined ? (row.defaultValue ?? '') : scalarOf(raw);
   const items = (row.options ?? [])
     .map(
       (option, index) =>
@@ -233,9 +311,21 @@ function renderRadio(row: FormRow, values: Record<string, FormValue>): string {
   )}-label">${items}</ul>`;
 }
 
+/**
+ * Состояние чекбокса по значению в файле. Нет ключа – действует значение по
+ * умолчанию Zabbix (`defaultValue`): экспорт не пишет `status: ENABLED`,
+ * поэтому шаблон без `status` – включённый объект.
+ */
+export const isChecked = (row: FormRow, value: FormValue | undefined): boolean => {
+  const checkedValue = row.checkedValue ?? 'YES';
+  return value === undefined
+    ? row.defaultValue !== undefined && row.defaultValue === checkedValue
+    : scalarOf(value) === checkedValue;
+};
+
 function renderCheckbox(row: FormRow, values: Record<string, FormValue>): string {
   const value = row.path === null ? undefined : values[row.path];
-  const checked = value !== undefined && scalarOf(value) === (row.checkedValue ?? 'YES');
+  const checked = isChecked(row, value);
   return `<input type="checkbox" id="${esc(row.id)}" name="${esc(row.path ?? row.id)}" class="checkbox-radio" value="${esc(
     row.checkedValue ?? '1',
   )}"${checked ? ' checked="checked"' : ''} /><label for="${esc(row.id)}"><span></span></label>`;
@@ -259,34 +349,35 @@ function renderCellControl(
   column: TableColumn,
   record: Record<string, FormValue>,
   id?: string,
+  version?: string,
 ): string {
-  const value = scalarOf(column.path === null ? undefined : record[column.path]);
+  const raw = column.path === null ? undefined : record[column.path];
+  const value = Array.isArray(raw) ? raw.map((item) => scalarOf(item as FormValue)).join('\n') : scalarOf(raw);
+  // Список из нескольких значений (`parameters` шага) одним полем без потерь
+  // не отредактировать – показываем только для чтения, правка – в тексте.
+  const readonly =
+    Array.isArray(raw) && raw.length > 1
+      ? ' readonly="" title="Несколько значений – правьте в тексте файла"'
+      : '';
   const required = column.required === true ? ' aria-required="true"' : '';
   const idAttr = id === undefined ? '' : ` id="${esc(id)}"`;
   switch (column.control) {
     case 'select': {
-      const options = (column.options ?? [])
-        .map(
-          (option) =>
-            `<option value="${esc(option.value)}"${option.value === value ? ' selected="selected"' : ''}>${esc(
-              option.label,
-            )}</option>`,
-        )
-        .join('');
+      const options = optionsHtml(column.options ?? [], value, version);
       return `<select name="${esc(column.path ?? '')}"${idAttr}${required}>${options}</select>`;
     }
     case 'number':
       return `<input type="number" name="${esc(column.path ?? '')}"${idAttr} value="${esc(
         value,
-      )}"${required} />`;
+      )}"${required}${readonly} />`;
     case 'textarea':
       return `<textarea name="${esc(column.path ?? '')}"${idAttr} rows="3"${required}>${esc(
         value,
       )}</textarea>`;
     default:
       return `<input type="text" name="${esc(column.path ?? '')}"${idAttr} value="${esc(
-        value,
-      )}"${required} class="zbx-width-full" />`;
+        value.replace(/\n/g, ' | '),
+      )}"${required}${readonly} class="zbx-width-full" />`;
   }
 }
 
@@ -322,7 +413,7 @@ function renderNestedTable(group: TableColumn, record: Record<string, FormValue>
   const cols = columns.map(() => '<col />').join('');
   return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
     group.path ?? '',
-  )}"><colgroup><col class="zbx-col-drag" />${cols}<col /></colgroup><thead><tr><th></th>${head}<th></th></tr></thead><tbody>${body}<tr><td colspan="${
+  )}" data-seed="${seedOf(columns)}"><colgroup><col class="zbx-col-drag" />${cols}<col /></colgroup><thead><tr><th></th>${head}<th></th></tr></thead><tbody>${body}<tr><td colspan="${
     columns.length + 2
   }"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
 }
@@ -371,7 +462,7 @@ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
   const cols = columns.map(() => '<col />').join('');
   return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
     row.path ?? row.id,
-  )}"><colgroup><col class="zbx-col-drag" />${cols}${expandable ? '<col />' : ''}<col /></colgroup><thead><tr><th></th>${head}${
+  )}" data-seed="${seedOf(columns)}"><colgroup><col class="zbx-col-drag" />${cols}${expandable ? '<col />' : ''}<col /></colgroup><thead><tr><th></th>${head}${
     expandable ? '<th></th>' : ''
   }<th></th></tr></thead><tbody>${body}<tr><td colspan="${detailsColspan}"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
 }
@@ -386,75 +477,145 @@ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
  * показываются (правило D1). Шапка списка скрыта при 0 шагов, Add disabled –
  * как в эталоне `docs/ui-reference/item-Preprocessing.html`.
  */
-function renderStepList(row: FormRow, values: Record<string, FormValue>): string {
+/** Имя контрола параметра шага: `parameters[N]` (webview пишет в `parameters[N]` записи). */
+const paramName = (index: number): string => `parameters[${index}]`;
+
+/** Контрол одного поля параметров шага (значение – `parameters[index]`). */
+function renderStepField(
+  field: StepField,
+  index: number,
+  value: string,
+  record: Record<string, FormValue>,
+  domId: string,
+  version?: string,
+): string {
+  const name = esc(paramName(index));
+  const label = esc(field.label);
+  const width = field.width === undefined ? '' : ` zbx-step-w-${field.width}`;
+  switch (field.kind) {
+    case 'select':
+      return `<select name="${name}" aria-label="${label}" class="zbx-step-field${width}">${optionsHtml(
+        field.options ?? [],
+        value,
+        version,
+      )}</select>`;
+    case 'checkbox':
+      return `<span class="zbx-step-check"><input type="checkbox" id="${esc(domId)}" name="${name}" value="1" class="checkbox-radio"${
+        value === '1' ? ' checked="checked"' : ''
+      } /><label for="${esc(domId)}"><span></span>${label}</label></span>`;
+    case 'code':
+      // Как multilineinput в Zabbix: поле на 3 строки, правится прямо в нём;
+      // кнопка Edit открывает скрипт в отдельной вкладке редактора VS Code.
+      return `<div class="multilineinput-control"><textarea name="${name}" rows="3" placeholder="script" aria-label="${label}" class="zbx-step-field">${esc(
+        value,
+      )}</textarea><button type="button" class="btn-link js-script-edit">Edit</button></div>`;
+    default:
+      return `<input type="text" name="${name}" value="${esc(value)}" placeholder="${esc(
+        field.placeholder ?? '',
+      )}" aria-label="${label}" class="zbx-step-field${width}" />`;
+  }
+}
+
+/**
+ * Поля параметров шага по типу (как в Zabbix: у каждого типа свой набор;
+ * у типов без параметров полей нет). SNMP walk to JSON – повторяющиеся
+ * группы «имя / префикс OID / формат» с Add и Remove.
+ */
+function renderStepParams(
+  spec: StepSpec,
+  record: Record<string, FormValue>,
+  step: number,
+  version?: string,
+): string {
+  const params = stepParams(record);
+  if (spec.repeat !== true) {
+    return spec.fields
+      .map((field, i) =>
+        fieldVisible(field, params)
+          ? renderStepField(field, i, params[i] ?? '', record, `preprocessing_${step}_param_${i}`, version)
+          : '',
+      )
+      .join('');
+  }
+  const size = spec.fields.length;
+  const groups = Math.max(1, Math.ceil(params.length / size));
+  const rows = Array.from({ length: groups }, (_, k) => {
+    const cells = spec.fields
+      .map((field, i) => renderStepField(
+          field,
+          k * size + i,
+          params[k * size + i] ?? '',
+          record,
+          `preprocessing_${step}_param_${k * size + i}`,
+          version,
+        ),
+      )
+      .join('');
+    return `<div class="step-group-row">${cells}<button type="button" class="btn-link step-group-remove" data-group="${k}">Remove</button></div>`;
+  }).join('');
+  return `<div class="step-group-list">${rows}<button type="button" class="btn-link step-group-add">Add</button></div>`;
+}
+
+function renderStepList(
+  row: FormRow,
+  values: Record<string, FormValue>,
+  version?: string,
+): string {
   const records = recordsOf(row.path === null ? undefined : values[row.path]);
   const columns = row.columns ?? [];
   const byPath = (path: string): TableColumn | undefined =>
     columns.find((column) => column.path === path);
   const typeColumn = byPath('type');
-  const parametersColumn = byPath('parameters');
   const failColumn = byPath('error_handler');
   const failParamsColumn = byPath('error_handler_params');
-  const otherColumns = columns.filter(
-    (column) =>
-      column !== typeColumn &&
-      column !== parametersColumn &&
-      column !== failColumn &&
-      column !== failParamsColumn,
-  );
 
   const steps = records
     .map((record, index) => {
+      const type = scalarOf(record['type']);
+      const spec = STEP_SPECS[type];
       const failValue = scalarOf(
         failColumn === undefined ? undefined : record[failColumn.path ?? ''],
       );
       const onFail = failValue !== '' && failValue !== '0' && failValue !== 'ORIGINAL_ERROR';
-      const cell = (column: TableColumn | undefined, id?: string): string => {
-        if (column === undefined) return '';
-        // H2: параметры шага JAVASCRIPT – редактор кода (как H1)
-        if (column === parametersColumn) {
-          const lang = stepCodeLanguage(record);
-          if (lang !== null) return renderStepCellCode(column, record, lang);
-        }
-        return renderCellControl(column, record, id);
-      };
+      const supportsOnFail = stepSupportsOnFail(type);
+      const cell = (column: TableColumn | undefined, id?: string): string =>
+        column === undefined ? '' : renderCellControl(column, record, id, version);
+      const failBlock =
+        supportsOnFail && failColumn !== undefined
+          ? `<div class="on-fail-options">` +
+            `<label for="preprocessing-${index}-error-handler">Custom on fail</label>${cell(
+              failColumn,
+              `preprocessing-${index}-error-handler`,
+            )}${failValue === 'DISCARD_VALUE' ? '' : cell(failParamsColumn)}</div>`
+          : '';
+      const failCheckbox = supportsOnFail
+        ? `<input type="checkbox" id="preprocessing_${index}_on_fail" name="preprocessing[${index}][on_fail]" class="checkbox-radio" value="1"${
+            onFail ? ' checked="checked"' : ''
+          } /><label for="preprocessing_${index}_on_fail"><span></span>Custom on fail</label>`
+        : '';
       return (
         `<li class="preprocessing-list-item" data-step="${index}">` +
         `<div class="preprocessing-step">` +
         `<div class="drag-icon"></div>` +
         `<div class="list-numbered-item step-name">${cell(typeColumn)}</div>` +
-        `<div class="step-parameters">${cell(parametersColumn)}${otherColumns
-          .map((column) => cell(column))
-          .join('')}</div>` +
-        `<div class="step-on-fail"><input type="checkbox" id="preprocessing_${index}_on_fail" name="preprocessing[${index}][on_fail]" class="checkbox-radio" value="1"${
-          onFail ? ' checked="checked"' : ''
-        } /><label for="preprocessing_${index}_on_fail"><span></span></label></div>` +
+        `<div class="step-parameters">${spec === undefined ? '' : renderStepParams(spec, record, index, version)}</div>` +
+        `<div class="step-on-fail">${failCheckbox}</div>` +
         `<div class="step-action"><button type="button" class="btn-link element-table-remove">Remove</button></div>` +
         `</div>` +
-        `<div class="on-fail-options">` +
-        `<label for="preprocessing-${index}-error-handler">Custom on fail</label>${cell(
-          failColumn,
-          `preprocessing-${index}-error-handler`,
-        )}${cell(failParamsColumn)}` +
-        `</div>` +
+        failBlock +
         `</li>`
       );
     })
     .join('');
 
-  const head =
-    `<li class="preprocessing-list-head${records.length === 0 ? ' preprocessing-list-head-empty' : ''}">` +
-    '<div class="step-name">Name</div><div class="step-parameters">Parameters</div>' +
-    '<div class="step-on-fail" title="Custom on fail">Custom on fail</div>' +
-    '<div class="step-action">Actions</div></li>';
   const foot =
     '<li class="preprocessing-list-foot"><div class="step-action">' +
-    `<button type="button" class="btn-link element-table-add"${records.length === 0 ? ' disabled=""' : ''}>Add</button>` +
+    '<button type="button" class="btn-link element-table-add">Add</button>' +
     '</div></li>';
 
   return `<ul id="${esc(row.id)}" class="preprocessing-list list-numbered" data-field-type="set" data-field-name="${esc(
     row.path ?? row.id,
-  )}">${head}${steps}${foot}</ul>`;
+  )}" data-seed="${seedOf(columns, true)}">${steps}${foot}</ul>`;
 }
 
 /**
@@ -478,7 +639,7 @@ function renderCodeField(
     `<div class="zbx-code-toolbar"><button type="button" class="btn-link zbx-code-enlarge" data-path="${esc(
       path,
     )}" data-lang="${lang}" title="Открыть крупно">Открыть крупно</button></div>` +
-    `<textarea class="zbx-code-fallback" id="${esc(row.id)}" name="${esc(path)}" rows="7"${required}>${value}</textarea>` +
+    `<textarea class="zbx-code-fallback" id="${esc(row.id)}" name="${esc(path)}" rows="5"${required}>${value}</textarea>` +
     `<div class="zbx-code-editor"></div>` +
     `</div>`
   );
@@ -522,7 +683,7 @@ function renderControl(
     case 'number':
       return renderTextLike(row, values, 'number');
     case 'table':
-      return isStepListRow(row) ? renderStepList(row, values) : renderTable(row, values);
+      return isStepListRow(row) ? renderStepList(row, values, opts.version) : renderTable(row, values);
     case 'code': {
       const lang = codeLanguageFor(row, values);
       return lang === null
@@ -561,10 +722,11 @@ export function visibleRowIds(
   opts: RenderOptions = {},
 ): string[] {
   const ids: string[] = [];
+  const effective = effectiveValues(layout, values);
   for (const tab of layout.tabs) {
     for (const section of tab.sections) {
       for (const row of section.rows) {
-        if (rowVisible(row, values, opts)) ids.push(row.id);
+        if (rowVisible(row, effective, opts)) ids.push(row.id);
       }
     }
   }
@@ -582,28 +744,35 @@ export function renderFormHtml(
   values: Record<string, FormValue>,
   opts: RenderOptions = {},
 ): string {
+  // Вкладки переключаются в webview (`initTabs`); выбранная вкладка
+  // переживает полную перерисовку через `opts.activeTab`.
+  const activeIndex = Math.max(
+    0,
+    layout.tabs.findIndex((tab) => tab.id === opts.activeTab),
+  );
+  const effective = effectiveValues(layout, values);
   const nav = layout.tabs
-    .map(
-      (tab, index) =>
-        `<li role="tab" class="ui-tabs-tab${index === 0 ? ' ui-tabs-active' : ''}" aria-controls="${esc(
-          tab.id,
-        )}" aria-expanded="${index === 0}"><a id="tab-${esc(
-          tab.id,
-        )}" href="#${esc(tab.id)}" class="ui-tabs-anchor" aria-selected="${index === 0}">${esc(
-          tab.label,
-        )}</a></li>`,
-    )
+    .map((tab, index) => {
+      const active = index === activeIndex;
+      return `<li role="tab" class="ui-tabs-tab${active ? ' ui-tabs-active' : ''}" aria-controls="${esc(
+        tab.id,
+      )}" aria-expanded="${active}"><a id="tab-${esc(
+        tab.id,
+      )}" href="#${esc(tab.id)}" class="ui-tabs-anchor" data-tab="${esc(
+        tab.id,
+      )}" aria-selected="${active}">${esc(tab.label)}</a></li>`;
+    })
     .join('');
   const panels = layout.tabs
     .map((tab, index) => {
       const grid = tab.sections
         .flatMap((section) => section.rows)
-        .filter((row) => rowVisible(row, values, opts))
+        .filter((row) => rowVisible(row, effective, opts))
         .map((row) => renderRow(row, values, opts))
         .join('');
       return `<div id="${esc(
         tab.id,
-      )}" class="ui-tabs-panel" role="tabpanel" aria-hidden="${index === 0 ? 'false' : 'true'}" aria-labelledby="tab-${esc(
+      )}" class="ui-tabs-panel" role="tabpanel" aria-hidden="${index === activeIndex ? 'false' : 'true'}" aria-labelledby="tab-${esc(
         tab.id,
       )}"><div class="form-grid">${grid}</div></div>`;
     })

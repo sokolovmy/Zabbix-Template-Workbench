@@ -287,10 +287,12 @@ here to search"`) + выпадающий список `.multiselect-available` (
   менять, а в контракте нет флага «список шагов». Блок Custom on fail
   раскрывается на месте CSS `:has()` по чекбоксу (Chromium ≥ 105 – тот же
   базлайн, что container queries D1a); состояние чекбокса – из
-  `error_handler` (≠ ORIGINAL_ERROR/пусто). Шапка скрыта при 0 шагов и Add
-  disabled – как в эталоне. Кнопки Test/Test all steps не рисуются (правило
-  D1). Select'ы Type/Custom on fail пустые – в раскладке нет `options`
-  (запрос в `docs/handoff/D1-requests.md`).
+  `error_handler` (≠ ORIGINAL_ERROR/пусто). Шапка скрыта при 0 шагов; Add
+  всегда активен (в эталоне он `disabled` только потому, что снят
+  унаследованный readonly-элемент, – при disabled первый шаг не добавить).
+  Кнопки Test/Test all steps не рисуются (правило D1). Select'ы Type/Custom
+  on fail получают `options` из раскладки (`PREPROCESSING_TYPE_OPTIONS`,
+  `ERROR_HANDLER_OPTIONS` в `item.layout.ts`, значения – схема 8.2).
 - **Вложенные колонки и карточки overrides** – `TableColumn.columns`
   рендерятся вложенной таблицей в детализации строки: строка-сводка
   (групповые колонки – пустые ячейки) + кнопка `.btn-icon.icon-pencil`
@@ -690,3 +692,96 @@ updates`, cron пн 06:00 + workflow_dispatch):** `git ls-remote` – новые
 - **Чистый профиль:** установка `.vsix` из песочницы агента невозможна
   (Electron abort в `HIServices _RegisterApplication`, A0/E1/H1) – команды
   установки в README, финальная проверка человеком из обычного терминала.
+
+## Окно свойств: вкладки, таблицы, чекбоксы по умолчанию
+
+- **Вкладки** переключает webview (`initTabs`): делегированный клик/стрелки,
+  `activeTab` переживает полную перерисовку (`RenderOptions.activeTab`).
+  Ссылка вкладки – блок высотой ровно 30px с 3px-подчёркиванием, иначе
+  `inline-block` с `line-height: 30px` вырастал до 46px и накрывал содержимое.
+- **Таблицы** (Add / Remove / ячейки, вложенные таблицы, шаги препроцессинга)
+  правятся по адресу в данных (`src/core/form/tableEdit.ts`), а не по `name`
+  ячейки (он относительный: `tag`, `type`). В extension уходит `edit` по пути
+  таблицы верхнего уровня со всем массивом. Правка, меняющая структуру
+  (Add/Remove, select в ячейке, чекбокс on-fail), перерисовывает форму целиком;
+  набор строк с другим числом записей – тоже. Ввод текста обновляет значения
+  на месте. Значение `parameters` шага из нескольких элементов показывается
+  только для чтения (правка – в тексте), из одного – пишется списком.
+- **Чекбоксы и значения по умолчанию**: `FormRow.defaultValue` – что Zabbix
+  подразумевает при отсутствии ключа (экспорт не пишет `status: ENABLED`,
+  `discover: DISCOVER`). Без ключа галка `Enabled` стоит.
+- **Select-колонки** обязаны иметь `options` (проверяет `table-edit.test.ts`).
+- **Шаги препроцессинга**: шапка `Name / Parameters / Custom on fail / Actions`
+  убрана (в панели она не стыкуется с колонками и только путает); подпись
+  «Custom on fail» стоит у самого чекбокса шага. Шаги и строки таблиц
+  переставляются мышью за `.drag-icon` (`initDragSort`, HTML5 drag-and-drop,
+  порядок меняет `moveRow` в данных; строка `draggable` только пока зажата ручка).
+- **Тип шага и его параметры – как в Zabbix** (`src/core/forms/preprocessing.ts`).
+  Выпадающий список типов разбит на `optgroup` (Text, Structured data, SNMP,
+  Arithmetic, Change, Numeral systems, Custom scripts, Validation, Throttling,
+  Prometheus – порядок из эталона); `FormOption.group` / `FormOption.since`
+  (типы, которых нет в версии файла, скрыты: 6.0 – CHECK_NOT_SUPPORTED и
+  XML_TO_JSON, 6.4 – SNMP walk, 7.0 – SNMP get). Вместо одного поля – набор полей
+  типа (`STEP_SPECS`, по шаблонам `preprocessing-steps-parameters-*-tmpl`):
+  number / list of characters / pattern+output / min+max / search+replacement /
+  delimiter+qualifier+With header row / Prometheus (output, label только при
+  `label`) / Check for not supported (режим + pattern) / SNMP walk value /
+  SNMP walk to JSON (группы с Add/Remove) / JavaScript (редактор кода). Поле
+  `parameters[N]` пишется в N-й элемент списка. Смена типа сбрасывает параметры
+  на умолчания нового типа; у типов без параметров ключа `parameters` нет
+  (схема 8.2). «Custom on fail» показывается только у типов, где его допускает
+  схема; значение ORIGINAL_ERROR не выбирается (это снятая галка).
+- **Вкладки липкие**: `position: sticky; top: 0` у `.ui-tabs-nav` с непрозрачным
+  фоном; `scroll-padding-top` не даёт фокусу уехать под них.
+- **Шаг JavaScript** – как multilineinput в Zabbix: в форме поле на 3 строки (правится
+  прямо в нём как обычный параметр `parameters[0]`, высота меняется ручкой) и кнопка
+  Edit. По Edit webview шлёт `edit-script`, а расширение
+  (`src/extension/scriptEditor.ts`) открывает скрипт в **отдельной вкладке
+  редактора VS Code** (виртуальный файл `zbx-script:/<ключ>-step-N.js` в памяти,
+  `ViewColumn.Beside`; подсветка, поиск, мультикурсор – штатные). В заголовке
+  вкладки кнопки Apply и Discard (`editor/title`, `resourceScheme == zbx-script`):
+  Apply отправляет форме `script-result` (запись в `parameters[0]` черновика) и
+  закрывает вкладку через `revertAndCloseActiveEditor` без вопроса «Сохранить?»;
+  Discard и закрытие вкладки крестиком – без изменений. Одна вкладка на шаг: повторные
+  клики (в т.ч. быстрые, до открытия вкладки – сессия ждёт `ready`) показывают
+  уже открытую вкладку в её же группе (`tabGroups`), а не открывают новую. Модальное окно внутри панели убрано.
+- **«Type of information» на вкладке Preprocessing** убрана (`value_type` правится
+  на вкладке Item; второй селект дублировал поле).
+- **Состав полей по `type` и умолчания.** Видимость строк считается по
+  `effectiveValues` (значения + `FormRow.defaultValue`): нет ключа `type` – это
+  ZABBIX_PASSIVE, поэтому delay/timeout видны. Умолчания заданы у select/radio, от
+  которых зависит `visibleIf` (`type`, `value_type`, `recovery_mode`,
+  `correlation_mode`, `filter.evaltype`, `custom_interfaces`). Решение «мягко
+  обновить или перерисовать» сравнивает видимые строки с `renderedValues` (что
+  реально нарисовано), а не с `currentValues`, которые обновляются локально при
+  правке: иначе смена `type` не перестраивала форму.
+- **Высота полей кода.** Все редакторы кода (Script, Browser script, выражения
+  триггера и recovery, формула calculated item и фильтра LLD, JSON-тело HTTP
+  agent) рисуются одним `.zbx-code-field` и получают одну высоту: 5 строк по
+  умолчанию (`--zbx-code-rows`, `--zbx-code-line` в `zbx-form.css`), ручка
+  `resize: vertical` в правом нижнем углу; редактор занимает всю высоту
+  контейнера, длинный текст прокручивается внутри. Превью скрипта шага
+  препроцессинга – readonly-`textarea` на 3 строки с тем же ресайзом и целым
+  скриптом (клик/Edit открывает вкладку редактора VS Code).
+- **Синхронизация поля шага JavaScript и вкладки VS Code – двусторонняя**, пока вкладка
+  открыта. Поле → вкладка: правка в поле шлёт `script-sync`, расширение заменяет
+  текст буфера через `WorkspaceEdit`. Вкладка → поле: `onDidChangeTextDocument`
+  с паузой 120 мс отправляет `script-result` с `final: false`, форма пишет текст в
+  `parameters[0]` черновика. От эха защищает `lastText` сессии (текст, известный
+  обеим сторонам), а форма не шлёт `script-sync` в ответ на `script-result`.
+  Apply оставляет текущий скрипт и закрывает вкладку, Discard возвращает значение
+  на момент открытия (`initial`), закрытие вкладки крестиком просто прекращает
+  синхронизацию (текущий текст остаётся в черновике формы).
+- **Производительность правки поля** (замеры на шаблонах 240 КБ / 1,4 МБ). Каждый
+  символ в поле = `edit` → `state`. Раньше `pushState` на каждый `state` разбирал
+  весь файл дважды (`locateObject` ради вида узла и `parseDocument` ради версии):
+  81 мс на 240 КБ и 515 мс на 1,4 МБ за правку. Теперь вид узла (`kindByNode`) и
+  версия файла (`versionCache`) кэшируются до изменения текста (сброс в
+  `handleOpen`/`handleChange`), правка стоит ~0,01 мс независимо от размера файла.
+  Убран лишний `ensureDraft` при выборе узла (результат выбрасывался).
+  Webview: проход `applyValuesInPlace` кэширует строки и адреса таблиц
+  (`passCache`), `recordAt` не копирует массивы – 100 шагов: 249 → 27 мс (jsdom,
+  рост линейный). `script-sync` уходит после паузы 80 мс, а не на каждую букву;
+  запись в вкладку – минимальным фрагментом (`changedSpan`), а не всего текста.
+  Вкладка скрипта (`zbx-script:`) не попадает в провайдеры шаблона
+  (дерево, диагностика, свойства, удаление).

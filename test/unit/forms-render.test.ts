@@ -266,6 +266,19 @@ describe('renderFormHtml: вкладки', () => {
     expect(html).toContain('href="#processing-tab"');
   });
 
+  it('opts.activeTab делает активной выбранную вкладку (переживает перерисовку)', () => {
+    const html = renderFormHtml(itemLayout, {}, { ...V82, activeTab: 'tags-tab' });
+    expect(html.match(/class=\"ui-tabs-tab ui-tabs-active\"/g)).toHaveLength(1);
+    expect(html).toContain('id=\"tags-tab\" class=\"ui-tabs-panel\" role=\"tabpanel\" aria-hidden=\"false\"');
+    expect(html).toContain('id=\"item-tab\" class=\"ui-tabs-panel\" role=\"tabpanel\" aria-hidden=\"true\"');
+    expect(html).toContain('data-tab=\"tags-tab\"');
+  });
+
+  it('неизвестная activeTab – активна первая вкладка', () => {
+    const html = renderFormHtml(itemLayout, {}, { ...V82, activeTab: 'nope' });
+    expect(html).toContain('id=\"item-tab\" class=\"ui-tabs-panel\" role=\"tabpanel\" aria-hidden=\"false\"');
+  });
+
   it('строка без path – только подпись', () => {
     const layout: FormLayout = {
       kind: 'item',

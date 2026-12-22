@@ -295,8 +295,10 @@
   border-bottom-color: var(--vscode-disabledForeground);
 }
 
-/* --- Вкладки (.ui-tabs-nav: высота 30px, нижняя рамка, активная –
-   подчёркнута 3px). --- */
+/* --- Вкладки (.ui-tabs-nav: строка высотой 30px с нижней рамкой, активная
+   вкладка подчёркнута 3px поверх рамки). Ссылка – блок ровно 30px (с
+   подчёркиванием): иначе inline-block с padding и line-height 30px вырастает
+   до 46px, вылезает за строку вкладок и накрывает содержимое. --- */
 
 .zbx-form .table-forms-container {
   margin: 0 0 10px;
@@ -309,28 +311,47 @@
 
 .zbx-form .table-forms-container > .ui-tabs-nav {
   margin: -10px -10px 10px;
+  /* Строка вкладок остаётся на месте, когда форма прокручивается. */
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--vscode-editor-background);
+}
+
+/* Фокус/якорь не должен уезжать под липкие вкладки. */
+:root {
+  scroll-padding-top: 40px;
 }
 
 .zbx-form .ui-tabs-nav {
-  height: 30px;
-  line-height: 30px;
-  border-bottom: 1px solid var(--vscode-panel-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-bottom: 1px solid var(--vscode-panel-border);
 }
 
 .zbx-form .ui-tabs-nav li {
-  display: inline-block;
+  display: block;
+  margin: 0 0 -1px;
+  padding: 0;
+  list-style: none;
   outline: none;
 }
 
 .zbx-form .ui-tabs-nav .ui-tabs-anchor {
+  display: block;
+  height: 30px;
+  padding: 0 10px;
   border: none;
-  padding: 8px 10px;
+  border-bottom: 3px solid;
+  border-bottom-color: transparent;
+  line-height: 27px;
+  white-space: nowrap;
   color: var(--vscode-descriptionForeground);
   text-decoration: none;
-  display: inline-block;
   cursor: pointer;
 }
 
@@ -338,12 +359,18 @@
 .zbx-form .ui-tabs-nav .ui-tabs-anchor:focus,
 .zbx-form .ui-tabs-nav .ui-tabs-anchor:active {
   background-color: var(--vscode-list-hoverBackground);
+  color: var(--vscode-foreground);
+  outline: none;
+}
+
+.zbx-form .ui-tabs-nav .ui-tabs-anchor:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -2px;
 }
 
 .zbx-form .ui-tabs-nav .ui-tabs-active .ui-tabs-anchor {
-  padding-bottom: 6px;
   background-color: transparent;
-  border-bottom: 3px solid var(--vscode-focusBorder);
+  border-bottom-color: var(--vscode-focusBorder);
   color: var(--vscode-foreground);
   cursor: default;
 }
@@ -734,7 +761,6 @@
   position: relative;
 }
 
-.zbx-form .preprocessing-list-head,
 .zbx-form .preprocessing-list-foot,
 .zbx-form .preprocessing-step,
 .zbx-form .on-fail-options,
@@ -795,10 +821,10 @@
 }
 
 .zbx-form .step-on-fail {
-  flex: 0 0 100px;
-  max-width: 100px;
-  justify-content: center;
-  text-align: center;
+  flex: 0 0 130px;
+  max-width: 130px;
+  justify-content: flex-start;
+  white-space: nowrap;
 }
 
 .zbx-form .step-action {
@@ -844,17 +870,6 @@
   line-height: 24px;
   text-align: right;
   user-select: none;
-}
-
-.zbx-form .preprocessing-list-head {
-  color: var(--vscode-descriptionForeground);
-  line-height: 14px;
-}
-
-.zbx-form .preprocessing-list-head .step-name {
-  flex: 0 0 215px;
-  max-width: 215px;
-  padding-left: 30px;
 }
 
 .zbx-form .preprocessing-list-foot {
@@ -928,15 +943,37 @@
   font-size: 11px;
 }
 
+/*
+ * Поле кода: по умолчанию 5 строк (--zbx-code-rows), высоту можно менять
+ * тянущейся ручкой в правом нижнем углу (resize: vertical). Редактор занимает
+ * всю высоту контейнера, длинный текст прокручивается внутри. 10px – рамка
+ * редактора (2px) и вертикальные отступы содержимого CodeMirror (8px).
+ */
+.zbx-form {
+  --zbx-code-line: 18px;
+  --zbx-code-rows: 5;
+}
+
 .zbx-form .zbx-code-field .zbx-code-editor {
   width: 100%;
   min-width: 0;
+  height: calc(var(--zbx-code-rows) * var(--zbx-code-line) + 10px);
+  min-height: calc(2 * var(--zbx-code-line) + 10px);
+  max-height: 90vh;
+  overflow: hidden;
+  resize: vertical;
 }
 
 .zbx-form .zbx-code-field .cm-editor {
+  height: 100%;
   border: 1px solid var(--vscode-input-border);
   border-radius: 2px;
   font-size: 13px;
+}
+
+.zbx-form .zbx-code-field .cm-scroller {
+  overflow: auto;
+  line-height: var(--zbx-code-line);
 }
 
 .zbx-form .zbx-code-field .cm-editor.cm-focused {
@@ -1106,7 +1143,100 @@
   width: 20px;
 }
 
-/* Шапка списка шагов при 0 шагов (как в эталоне – display: none). */
-.zbx-form .preprocessing-list-head-empty {
-  display: none;
+
+/* --- Перетаскивание строк (шаги препроцессинга, строки таблиц): ручка –
+   .drag-icon; индикатор места вставки – линия фокуса сверху/снизу строки. --- */
+
+.zbx-form .zbx-dragging {
+  opacity: 0.5;
+}
+
+.zbx-form li.zbx-drop-before {
+  box-shadow: inset 0 2px 0 var(--vscode-focusBorder);
+}
+
+.zbx-form li.zbx-drop-after {
+  box-shadow: inset 0 -2px 0 var(--vscode-focusBorder);
+}
+
+.zbx-form tr.zbx-drop-before > td {
+  box-shadow: inset 0 2px 0 var(--vscode-focusBorder);
+}
+
+.zbx-form tr.zbx-drop-after > td {
+  box-shadow: inset 0 -2px 0 var(--vscode-focusBorder);
+}
+
+/* --- Поля параметров шага препроцессинга (набор зависит от типа шага). --- */
+
+.zbx-form .step-parameters {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.zbx-form .step-parameters > :not(:last-child) {
+  margin-right: 0;
+}
+
+.zbx-form .step-parameters .zbx-step-field {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 80px;
+}
+
+.zbx-form .step-parameters .zbx-step-w-xs {
+  flex: 0 0 75px;
+  width: 75px;
+  min-width: 0;
+}
+
+.zbx-form .step-parameters .zbx-step-w-md {
+  flex: 0 0 150px;
+  width: 150px;
+}
+
+.zbx-form .zbx-step-check {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.zbx-form .step-group-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  width: 100%;
+}
+
+.zbx-form .step-group-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.zbx-form .step-group-row .zbx-step-field {
+  flex: 1 1 0;
+}
+
+/* --- Шаг JavaScript: поле-превью + Edit (скрипт – в отдельном окне). --- */
+
+.zbx-form .multilineinput-control {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* Поле скрипта шага: 3 строки по умолчанию, правится inline, высота меняется ручкой. */
+.zbx-form .multilineinput-control textarea {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 3em;
+  resize: vertical;
+  font-family: var(--vscode-editor-font-family, monospace);
+  white-space: pre;
+  overflow: auto;
 }

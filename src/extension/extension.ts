@@ -7,6 +7,10 @@ import { createSemanticTokensProvider } from './highlight';
 import { createTreeProvider } from './tree';
 import { createPropertiesProvider } from './properties';
 import { createDeleteProvider } from './delete';
+import { SCRIPT_APPLY_COMMAND, SCRIPT_DISCARD_COMMAND, SCRIPT_SCHEME } from './scriptEditor';
+
+/** Виртуальная вкладка скрипта шага препроцессинга (не шаблон Zabbix). */
+const isScript = (doc: { uri: { scheme: string } }): boolean => doc.uri.scheme === SCRIPT_SCHEME;
 
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
@@ -20,9 +24,11 @@ export function activate(context: vscode.ExtensionContext): void {
   const provider = createDiagnosticsProvider(vscode, extensionPath);
   context.subscriptions.push(
     { dispose: () => provider.dispose() },
-    vscode.workspace.onDidOpenTextDocument((doc) => provider.handleOpen(doc)),
-    vscode.workspace.onDidChangeTextDocument((e) => provider.handleChange(e.document)),
-    vscode.workspace.onDidCloseTextDocument((doc) => provider.handleClose(doc)),
+    vscode.workspace.onDidOpenTextDocument((doc) => !isScript(doc) && provider.handleOpen(doc)),
+    vscode.workspace.onDidChangeTextDocument(
+      (e) => !isScript(e.document) && provider.handleChange(e.document),
+    ),
+    vscode.workspace.onDidCloseTextDocument((doc) => !isScript(doc) && provider.handleClose(doc)),
   );
   for (const doc of vscode.workspace.textDocuments) {
     provider.handleOpen(doc);
@@ -40,9 +46,11 @@ export function activate(context: vscode.ExtensionContext): void {
   const deleter = createDeleteProvider(vscode, extensionPath);
 
   context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument((doc) => deleter.handleOpen(doc)),
-    vscode.workspace.onDidChangeTextDocument((e) => deleter.handleChange(e.document)),
-    vscode.workspace.onDidCloseTextDocument((doc) => deleter.handleClose(doc)),
+    vscode.workspace.onDidOpenTextDocument((doc) => !isScript(doc) && deleter.handleOpen(doc)),
+    vscode.workspace.onDidChangeTextDocument(
+      (e) => !isScript(e.document) && deleter.handleChange(e.document),
+    ),
+    vscode.workspace.onDidCloseTextDocument((doc) => !isScript(doc) && deleter.handleClose(doc)),
     vscode.commands.registerCommand('zabbix-template-workbench.delete', async (arg?: unknown) => {
       if (typeof arg === 'string') {
         await deleter.deleteNode(arg);
@@ -67,14 +75,24 @@ export function activate(context: vscode.ExtensionContext): void {
     { dispose: () => tree.dispose() },
     { dispose: () => properties.dispose() },
     vscode.workspace.onDidOpenTextDocument((doc) => {
+      if (isScript(doc)) return;
       tree.handleOpen(doc);
       properties.handleOpen(doc);
     }),
     vscode.workspace.onDidChangeTextDocument((e) => {
+      // Вкладка скрипта шага – не шаблон: ей занимается только редактор скриптов.
+      if (isScript(e.document)) {
+        properties.scriptEditor.handleChange(e.document);
+        return;
+      }
       tree.handleChange(e.document);
       properties.handleChange(e.document);
     }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
+      if (isScript(doc)) {
+        properties.scriptEditor.handleClose(doc);
+        return;
+      }
       tree.handleClose(doc);
       properties.handleClose(doc);
     }),
@@ -84,6 +102,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('zabbix-template-workbench.tree.refresh', () => tree.refresh()),
     vscode.commands.registerCommand('zabbix-template-workbench.apply', () => properties.apply()),
     vscode.commands.registerCommand('zabbix-template-workbench.revert', () => properties.revert()),
+    vscode.commands.registerCommand(SCRIPT_APPLY_COMMAND, (target?: unknown) =>
+      properties.scriptEditor.apply(target),
+    ),
+    vscode.commands.registerCommand(SCRIPT_DISCARD_COMMAND, (target?: unknown) =>
+      properties.scriptEditor.discard(target),
+    ),
   );
 
   // Выделение узла в дереве → форма; курсор в тексте → узел.

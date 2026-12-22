@@ -11,7 +11,24 @@
  * dashboards, vendor, wizard_ready, readme, uuid), перечислены в
  * `docs/forms/template.md`; здесь их нет.
  */
-import type { FormLayout, FormRow, TableColumn } from '../../../docs/contracts/view';
+import type { FormLayout, FormOption, FormRow, TableColumn } from '../../../docs/contracts/view';
+
+/** `macros.type` (схема: TEXT/SECRET_TEXT, с 6.0 – VAULT); по умолчанию TEXT. */
+const MACRO_TYPE_OPTIONS: FormOption[] = [
+  { value: 'TEXT', label: 'Text' },
+  { value: 'SECRET_TEXT', label: 'Secret text' },
+  { value: 'VAULT', label: 'Vault secret' },
+];
+
+/** `valuemaps.mappings.type` (схема 5.0–8.2); по умолчанию EQUAL. */
+const MAPPING_TYPE_OPTIONS: FormOption[] = [
+  { value: 'EQUAL', label: 'equals' },
+  { value: 'GREATER_OR_EQUAL', label: 'is greater than or equals' },
+  { value: 'LESS_OR_EQUAL', label: 'is less than or equals' },
+  { value: 'IN_RANGE', label: 'in range' },
+  { value: 'REGEXP', label: 'matches regular expression' },
+  { value: 'DEFAULT', label: 'default' },
+];
 
 const templateTabRows: FormRow[] = [
   {
@@ -86,7 +103,7 @@ const macrosTabRows: FormRow[] = [
     since: '5.0',
     columns: [
       { label: 'Macro', path: 'macro', control: 'text', required: true },
-      { label: 'Type', path: 'type', control: 'select' },
+      { label: 'Type', path: 'type', control: 'select', options: MACRO_TYPE_OPTIONS },
       { label: 'Value', path: 'value', control: 'text' },
       { label: 'Description', path: 'description', control: 'text' },
     ],
@@ -108,7 +125,7 @@ const valuemapTabRows: FormRow[] = [
         path: 'mappings',
         control: 'table',
         columns: [
-          { label: 'Type', path: 'type', control: 'select' },
+          { label: 'Type', path: 'type', control: 'select', options: MAPPING_TYPE_OPTIONS },
           { label: 'Value', path: 'value', control: 'text' },
           { label: 'New value', path: 'newvalue', control: 'text' },
         ],

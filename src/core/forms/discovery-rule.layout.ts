@@ -31,6 +31,7 @@ import type {
   TableColumn,
   VisibleCondition,
 } from '../../../docs/contracts/view';
+import { ERROR_HANDLER_OPTIONS, PREPROCESSING_TYPE_OPTIONS } from './item.layout';
 
 const TYPE_OPTIONS: FormOption[] = [
   { value: 'ZABBIX_PASSIVE', label: 'Zabbix agent' },
@@ -306,6 +307,7 @@ const itemTabRows: FormRow[] = [
     label: 'Type',
     path: 'type',
     control: 'select',
+    defaultValue: 'ZABBIX_PASSIVE',
     width: 'standard',
     since: '5.0',
     options: TYPE_OPTIONS,
@@ -434,6 +436,7 @@ const itemTabRows: FormRow[] = [
     since: '5.0',
     checkedValue: 'YES',
     uncheckedValue: 'NO',
+    defaultValue: 'YES',
   },
   {
     id: 'retrieve_mode',
@@ -907,6 +910,7 @@ const itemTabRows: FormRow[] = [
     since: '5.0',
     checkedValue: 'ENABLED',
     uncheckedValue: 'DISABLED',
+    defaultValue: 'ENABLED',
   },
 ];
 
@@ -919,9 +923,9 @@ const preprocessingTabRows: FormRow[] = [
     width: 'full',
     since: '5.0',
     columns: [
-      { label: 'Type', path: 'type', control: 'select' },
+      { label: 'Type', path: 'type', control: 'select', options: PREPROCESSING_TYPE_OPTIONS },
       { label: 'Parameters', path: 'parameters' },
-      { label: 'Custom on fail', path: 'error_handler', control: 'select' },
+      { label: 'Custom on fail', path: 'error_handler', control: 'select', options: ERROR_HANDLER_OPTIONS },
       { label: 'Custom on fail parameters', path: 'error_handler_params', control: 'text' },
     ],
   },
@@ -945,6 +949,7 @@ const filtersTabRows: FormRow[] = [
     label: 'Type of calculation',
     path: 'filter.evaltype',
     control: 'select',
+    defaultValue: 'AND_OR',
     width: 'standard',
     since: '5.0',
     options: EVALTYPE_OPTIONS,
@@ -1024,6 +1029,7 @@ const discoverPrototypeRow: FormRow = {
   since: '7.4',
   checkedValue: 'DISCOVER',
   uncheckedValue: 'NO_DISCOVER',
+  defaultValue: 'DISCOVER',
 };
 
 export const discoveryPrototypeLayout: FormLayout = {

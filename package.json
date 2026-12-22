@@ -42,6 +42,16 @@
         "command": "zabbix-template-workbench.delete",
         "title": "Zabbix Template Workbench: Удалить объект",
         "icon": "$(trash)"
+      },
+      {
+        "command": "zabbix-template-workbench.script.apply",
+        "title": "Zabbix Template Workbench: Apply script",
+        "icon": "$(check)"
+      },
+      {
+        "command": "zabbix-template-workbench.script.discard",
+        "title": "Zabbix Template Workbench: Discard script",
+        "icon": "$(discard)"
       }
     ],
     "viewsContainers": {
@@ -95,6 +105,28 @@
           "command": "zabbix-template-workbench.delete",
           "when": "view == zabbixTemplateTree && viewItem =~ /^(template|item|trigger|lld|item-prototype|trigger-prototype|host-prototype|discovery-prototype|valuemap)$/",
           "group": "9_delete"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "zabbix-template-workbench.script.apply",
+          "when": "resourceScheme == zbx-script",
+          "group": "navigation@1"
+        },
+        {
+          "command": "zabbix-template-workbench.script.discard",
+          "when": "resourceScheme == zbx-script",
+          "group": "navigation@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "zabbix-template-workbench.script.apply",
+          "when": "resourceScheme == zbx-script"
+        },
+        {
+          "command": "zabbix-template-workbench.script.discard",
+          "when": "resourceScheme == zbx-script"
         }
       ]
     }

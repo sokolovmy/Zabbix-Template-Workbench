@@ -117,6 +117,7 @@ const triggerTabRows: FormRow[] = [
     label: 'OK event generation',
     path: 'recovery_mode',
     control: 'select',
+    defaultValue: 'EXPRESSION',
     width: 'standard',
     since: '5.0',
     options: RECOVERY_MODE_OPTIONS,
@@ -145,6 +146,7 @@ const triggerTabRows: FormRow[] = [
     label: 'OK event closes',
     path: 'correlation_mode',
     control: 'select',
+    defaultValue: 'DISABLED',
     width: 'standard',
     since: '5.0',
     options: CORRELATION_MODE_OPTIONS,
@@ -200,6 +202,7 @@ const triggerTabRows: FormRow[] = [
     since: '5.0',
     checkedValue: 'ENABLED',
     uncheckedValue: 'DISABLED',
+    defaultValue: 'ENABLED',
   },
 ];
 
@@ -217,6 +220,7 @@ const triggerPrototypeTabRows: FormRow[] = [
     since: '5.0',
     checkedValue: 'DISCOVER',
     uncheckedValue: 'NO_DISCOVER',
+    defaultValue: 'DISCOVER',
   },
 ];
 

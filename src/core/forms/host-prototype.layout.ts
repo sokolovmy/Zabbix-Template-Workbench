@@ -250,6 +250,7 @@ const hostTabRows: FormRow[] = [
     label: 'Interfaces',
     path: 'custom_interfaces',
     control: 'radio',
+    defaultValue: 'NO',
     width: 'standard',
     since: '5.2',
     options: CUSTOM_INTERFACES_OPTIONS,
@@ -272,6 +273,7 @@ const hostTabRows: FormRow[] = [
     since: '5.0',
     checkedValue: 'ENABLED',
     uncheckedValue: 'DISABLED',
+    defaultValue: 'ENABLED',
   },
   {
     id: 'discover',
@@ -281,6 +283,7 @@ const hostTabRows: FormRow[] = [
     since: '5.0',
     checkedValue: 'DISCOVER',
     uncheckedValue: 'NO_DISCOVER',
+    defaultValue: 'DISCOVER',
   },
 ];
 

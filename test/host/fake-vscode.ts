@@ -61,6 +61,13 @@ export class Uri {
   static file(p: string): Uri {
     return new Uri('file', p);
   }
+  static parse(text: string): Uri {
+    const m = /^([a-z][\w+.-]*):(?:\/\/)?(.*)$/i.exec(text)!;
+    return new Uri(m[1]!, m[2]!);
+  }
+  get path(): string {
+    return this.fsPath;
+  }
   toString(): string {
     return `${this.scheme}://${this.fsPath}`;
   }
@@ -267,13 +274,36 @@ export const languages = {
   },
 };
 
+/** Выполненные `commands.executeCommand` (id и аргументы). */
+/** Группы вкладок (`window.tabGroups.all`): `showTextDocument` кладёт документ в `viewColumn`. */
+export const tabGroups: { all: Array<{ viewColumn: number; tabs: Array<{ input: { uri: Uri } }> }> } = {
+  all: [],
+};
+
+export const executed: Array<{ id: string; args: unknown[] }> = [];
 export const commands = {
   registerCommand: (id: string, fn: (...a: unknown[]) => unknown) => {
     handlers.set(`command:${id}`, [fn]);
     return new Disposable();
   },
-  executeCommand: async () => undefined,
+  executeCommand: async (id: string, ...args: unknown[]) => {
+    executed.push({ id, args });
+    return undefined;
+  },
 };
+
+export const FileType = { Unknown: 0, File: 1, Directory: 2 };
+export const FileChangeType = { Changed: 1, Created: 2, Deleted: 3 };
+export class FileSystemError extends Error {
+  static FileNotFound(u?: unknown): FileSystemError {
+    return new FileSystemError(`FileNotFound ${String(u)}`);
+  }
+  static NoPermissions(m?: string): FileSystemError {
+    return new FileSystemError(`NoPermissions ${m ?? ''}`);
+  }
+}
+/** Зарегистрированные FileSystemProvider по схеме. */
+export const fsProviders = new Map<string, any>();
 
 export const workspace = {
   get textDocuments() {
@@ -286,7 +316,31 @@ export const workspace = {
   getConfiguration: () => ({ get: (_k: string, d?: unknown) => d }),
   applyEdit: async (edit: WorkspaceEdit) => {
     appliedEdits.push(edit);
+    // Правки виртуальных скриптов применяются к тексту документа (как в VS Code).
+    for (const op of edit.ops as Array<[string, Uri, Range, string]>) {
+      const [kind, uri, range, text] = op;
+      const doc = documents.find((d) => d.uri.toString() === uri?.toString());
+      if (kind !== 'replace' || !doc || doc.uri.scheme !== 'zbx-script') continue;
+      doc.text = doc.text.slice(0, doc.offsetAt(range.start)) + text + doc.text.slice(doc.offsetAt(range.end));
+      for (const h of handlers.get('change') ?? []) await h({ document: doc });
+    }
     return true;
+  },
+  registerFileSystemProvider: (scheme: string, provider: unknown) => {
+    fsProviders.set(scheme, provider);
+    return new Disposable(() => fsProviders.delete(scheme));
+  },
+  openTextDocument: async (uri: Uri) => {
+    const existing = documents.find((d) => d.uri.toString() === uri.toString());
+    if (existing) return existing;
+    const provider = fsProviders.get(uri.scheme);
+    if (!provider) throw new Error(`no provider for ${uri.scheme}`);
+    const text = new TextDecoder().decode(provider.readFile(uri));
+    const doc = new FakeDocument('javascript', text, uri.scheme, uri.fsPath);
+    doc.uri = uri;
+    documents.push(doc);
+    for (const h of handlers.get('open') ?? []) await h(doc);
+    return doc;
   },
 };
 
@@ -306,8 +360,18 @@ export const window = new Proxy(
       selection: [],
       visible: true,
     }),
-    showTextDocument: async (doc: FakeDocument, options: unknown) => {
+    tabGroups,
+    showTextDocument: async (doc: FakeDocument, options: { viewColumn?: number } | undefined) => {
       shown.push({ doc, options });
+      // Как в VS Code: документ появляется вкладкой в запрошенной колонке
+      // (Beside = следующая группа), даже если он уже открыт в другой.
+      const col = options?.viewColumn === -2 ? 2 : (options?.viewColumn ?? 1);
+      let group = tabGroups.all.find((g) => g.viewColumn === col);
+      if (!group) tabGroups.all.push((group = { viewColumn: col, tabs: [] }));
+      // В той же группе уже открытая вкладка просто активируется (дубля нет).
+      if (!group.tabs.some((t) => String(t.input.uri) === String(doc.uri))) {
+        group.tabs.push({ input: { uri: doc.uri } });
+      }
       return { document: doc };
     },
     registerTreeDataProvider: () => new Disposable(),

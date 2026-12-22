@@ -176,7 +176,7 @@ describe('render: плейсхолдеры полей кода', () => {
     expect(html).toContain('data-lang="javascript"');
     expect(html).toContain('data-row="script"');
     expect(html).toContain(
-      '<textarea class="zbx-code-fallback" id="script" name="params" rows="7" aria-required="true">return 1;</textarea>',
+      '<textarea class="zbx-code-fallback" id="script" name="params" rows="5" aria-required="true">return 1;</textarea>',
     );
     expect(html).toContain(
       '<button type="button" class="btn-link zbx-code-enlarge" data-path="params" data-lang="javascript" title="Открыть крупно">Открыть крупно</button>',
@@ -210,24 +210,27 @@ describe('render: плейсхолдеры полей кода', () => {
     expect(html).toContain('name="posts" rows="7"');
   });
 
-  it('шаг JAVASCRIPT: параметры – ячейка-редактор; JSONPATH – обычный ввод', () => {
+  it('шаг JAVASCRIPT: поле-превью и Edit (скрипт – в отдельном окне); JSONPATH – обычный ввод', () => {
     const html = renderFormHtml(
       itemLayout,
       {
         type: 'ZABBIX_PASSIVE',
         preprocessing: [
-          { type: 'JAVASCRIPT', parameters: ['return 1;'] },
+          { type: 'JAVASCRIPT', parameters: ['return 1;\nreturn 2;'] },
           { type: 'JSONPATH', parameters: ['$.x'] },
         ],
       },
       opts,
     );
-    const cells = html.match(/zbx-code-field-cell/g) ?? [];
-    expect(cells).toHaveLength(1);
-    expect(html).toContain(
-      'class="zbx-code-field zbx-code-field-cell" data-path="parameters" data-lang="javascript"',
-    );
-    expect(html).toContain('name="parameters" rows="3">return 1;</textarea>');
+    // Встроенного редактора кода в ячейке больше нет.
+    expect(html).not.toContain('zbx-code-field-cell');
+    expect(html.match(/js-script-edit/g)).toHaveLength(1);
+    // Поле – обычная textarea на 3 строки (правится inline, высота – ручкой), со всем скриптом.
+    expect(html).toMatch(/<textarea name="parameters\[0\]" rows="3" placeholder="script"/);
+    expect(html).not.toContain('readonly');
+    expect(html).toContain('>return 1;\nreturn 2;</textarea>');
+    expect(html).toContain('js-script-edit');
+    expect(html).toMatch(/name="parameters\[0\]" value="\$\.x"/);
   });
 
   it('обычные поля – без плейсхолдеров', () => {

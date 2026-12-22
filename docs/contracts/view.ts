@@ -52,6 +52,10 @@ export type VisibleCondition =
 export interface FormOption {
   value: string;
   label: string;
+  /** Подкатегория выпадающего списка (`<optgroup>`); подряд идущие варианты с одной группой объединяются. */
+  group?: string;
+  /** Вариант доступен с этой версии Zabbix (major.minor); в старых версиях не показывается. */
+  since?: string;
 }
 
 /**
@@ -113,6 +117,14 @@ export interface FormRow {
   /** Checkbox: значение в файле при включённом/выключенном состоянии. */
   checkedValue?: string;
   uncheckedValue?: string;
+  /**
+   * Значение, которое Zabbix подразумевает, когда ключа в файле нет
+   * (экспорт не пишет значения по умолчанию: нет `status` – это ENABLED,
+   * нет `type` – ZABBIX_PASSIVE). Checkbox без него при отсутствии ключа
+   * выключен; select показывает этот вариант, а `visibleIf` других строк
+   * считает поле равным ему.
+   */
+  defaultValue?: string;
   /** Колонки для control: table. */
   columns?: TableColumn[];
 }
@@ -153,7 +165,16 @@ export type WebviewMessage =
   | { type: 'reveal'; nodeId: string; path: string | null }
   | { type: 'options'; requestId: number; source: OptionSource; query?: string }
   | { type: 'apply'; nodeId: string }
-  | { type: 'revert'; nodeId: string };
+  | { type: 'revert'; nodeId: string }
+  /**
+   * Открыть скрипт (шаг препроцессинга JavaScript) в отдельной вкладке
+   * редактора VS Code. `key` – устойчивый адрес шага (повторный клик
+   * показывает ту же вкладку), `name` – имя вкладки. Пока вкладка открыта,
+   * текст синхронизируется в обе стороны (`script-sync` / `script-result`).
+   */
+  | { type: 'edit-script'; requestId: number; nodeId: string; key: string; name: string; value: string }
+  /** Правка скрипта в поле формы: обновить открытую вкладку шага `key`. */
+  | { type: 'script-sync'; nodeId: string; key: string; value: string };
 
 /**
  * Сообщения extension → webview. `state` – полная раскладка + значения по
@@ -172,6 +193,12 @@ export type ExtensionMessage =
       nodeId: string;
     }
   | { type: 'options-result'; requestId: number; options: FormOption[] }
+  /**
+   * Текст скрипта из вкладки редактора по `requestId` запроса `edit-script`:
+   * `final: false` – правка в открытой вкладке, `true` – Apply (оставить) или
+   * Discard (значение при открытии); после `final` вкладка закрыта.
+   */
+  | { type: 'script-result'; requestId: number; nodeId: string; value: string; final: boolean }
   | { type: 'diagnostics'; entries: { path: string; message: string; severity: string }[] };
 
 /**

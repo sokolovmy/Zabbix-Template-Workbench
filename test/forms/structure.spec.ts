@@ -431,17 +431,20 @@ describe('D1c: вложенные блоки без диалогов', () => {
     );
     expect(tmpl, 'template js-preprocessing-steps-tmpl не найден в эталоне').not.toBeNull();
     const our = renderedD1c();
-    const start = our.indexOf('<li class="preprocessing-list-item"');
-    expect(start, 'карточек шагов нет').toBeGreaterThanOrEqual(0);
+    // Второй шаг (JSONPATH): у JavaScript нет «Custom on fail» (схема 8.2), у JSONPATH есть.
+    const first = our.indexOf('<li class="preprocessing-list-item"');
+    const start = our.indexOf('<li class="preprocessing-list-item"', first + 1);
+    expect(start, 'карточек шагов меньше двух').toBeGreaterThan(first);
     expect(classSeq(our.slice(start, our.indexOf('</li>', start) + 5))).toEqual(classSeq(tmpl![1]));
   });
 
-  it('шапка и подвал списка как в эталоне', () => {
+  it('список шагов без шапки-артефакта: подпись у чекбокса, подвал на месте', () => {
     const our = renderedD1c();
-    expect(our).toContain('<div class="step-name">Name</div>');
-    expect(our).toContain('<div class="step-parameters">Parameters</div>');
-    expect(our).toContain('<div class="step-on-fail" title="Custom on fail">Custom on fail</div>');
-    expect(our).toContain('<div class="step-action">Actions</div>');
+    expect(our).not.toContain('<div class="step-name">Name</div>');
+    expect(our).not.toContain('<div class="step-parameters">Parameters</div>');
+    expect(our).not.toContain('<div class="step-action">Actions</div>');
+    expect(our).toContain('Custom on fail</label>');
+    expect(our).toContain('preprocessing-list-foot');
   });
 
   it('в коде webview нет модальных окон', () => {

@@ -115,14 +115,10 @@ small, medium → medium, standard → standard, big → full.
 | #   | id                       | Label               | path          | control | width    | required | since | visibility |
 | --- | ------------------------ | ------------------- | ------------- | ------- | -------- | -------- | ----- | ---------- |
 | 1   | preprocessing            | Preprocessing steps | preprocessing | table   | full     |          | 5.0   | —          |
-| 2   | preprocessing_value_type | Type of information | value_type    | select  | standard |          | 5.0   | —          |
 
 Колонки preprocessing: Type (`type`), Parameters (`parameters`, зависят от
 `type`), Custom on fail (`error_handler`), Custom on fail parameters
-(`error_handler_params`). `preprocessing_value_type` — второй редактор того
-же поля `value_type` (Zabbix синхронизирует два select); строки разных
-вкладок, одновременно видна только одна. В Zabbix скрывается, когда нет
-ни одного шага.
+(`error_handler_params`). Поля «Type of information» на этой вкладке нет: `value_type` правится на вкладке Item.
 
 ## Исключённые строки (нет в файле шаблона)
 
