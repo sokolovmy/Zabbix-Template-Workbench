@@ -936,7 +936,7 @@
   justify-content: flex-end;
 }
 
-.zbx-form .zbx-code-toolbar .zbx-code-enlarge {
+.zbx-form .zbx-code-toolbar .js-field-edit {
   height: auto;
   min-height: 20px;
   padding: 0 6px;
@@ -1240,3 +1240,7 @@
   white-space: pre;
   overflow: auto;
 }
+
+/* Переключатели режима, кнопки у полей. */
+.zbx-mode-field { display: flex; align-items: center; gap: 8px; }
+.zbx-edit-wrap { display: inline-flex; flex-direction: column; max-width: 100%; }

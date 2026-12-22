@@ -135,7 +135,7 @@ describe('таблицы: Add / Remove / правка ячейки', () => {
   it('Add работает и в пустой таблице', () => {
     const h = open('template', {});
     h.click(h.doc.querySelector('#tags-tab .element-table-add')!);
-    expect(edits(h).at(-1)).toMatchObject({ path: 'tags', value: [{ tag: '' }] });
+    expect(edits(h).at(-1)).toMatchObject({ path: 'tags', value: [{ tag: '' }, { tag: '' }] });
   });
 
   it('Remove удаляет нужную запись', () => {

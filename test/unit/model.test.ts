@@ -16,7 +16,7 @@ describe('buildModel', () => {
     expect(model.roots).toEqual(['templates-root']);
     const root = model.nodes.get('templates-root')!;
     expect(root.kind).toBe('templates-root');
-    expect(root.label).toBe('Шаблоны');
+    expect(root.label).toBe('Templates');
     // Один шаблон в файле
     expect(root.children).toHaveLength(1);
     const tpl = model.nodes.get(root.children[0])!;
@@ -172,7 +172,7 @@ describe('Root triggers linking', () => {
     expect(trig.label).toBe('CPU load');
   });
 
-  it('creates a "Без привязки" group for an unlinked root trigger', () => {
+  it('creates a "Unlinked" group for an unlinked root trigger', () => {
     const text = `zabbix_export:
   version: '8.2'
   templates:
@@ -189,6 +189,6 @@ describe('Root triggers linking', () => {
       .map((id) => model.nodes.get(id)!)
       .find((n) => n.kind === 'triggers' && n.unlinked);
     expect(unlinked).toBeDefined();
-    expect(unlinked!.label).toBe('Без привязки');
+    expect(unlinked!.label).toBe('Unlinked');
   });
 });

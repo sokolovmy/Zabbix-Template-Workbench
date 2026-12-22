@@ -11,40 +11,13 @@ import { parseDocument } from '../document';
 import { locateObjects } from './locate';
 
 /** Поля inventory Zabbix (статический список, как в форме). */
-const INVENTORY_FIELDS: FormOption[] = [
-  { value: '0', label: '-None-' },
-  { value: '1', label: 'Type' },
-  { value: '2', label: 'Type (Full details)' },
-  { value: '3', label: 'Name' },
-  { value: '4', label: 'Alias' },
-  { value: '5', label: 'OS' },
-  { value: '6', label: 'OS (Full details)' },
-  { value: '7', label: 'OS (Short)' },
-  { value: '8', label: 'Serial number A' },
-  { value: '9', label: 'Serial number B' },
-  { value: '10', label: 'Tag' },
-  { value: '11', label: 'Asset tag' },
-  { value: '12', label: 'MAC address A' },
-  { value: '13', label: 'MAC address B' },
-  { value: '14', label: 'Hardware' },
-  { value: '15', label: 'Hardware (Full details)' },
-  { value: '16', label: 'Software' },
-  { value: '17', label: 'Software (Full details)' },
-  { value: '18', label: 'Software application A' },
-  { value: '19', label: 'Software application B' },
-  { value: '20', label: 'Software application C' },
-  { value: '21', label: 'Software application D' },
-  { value: '22', label: 'Software application E' },
-  { value: '23', label: 'Contact' },
-  { value: '24', label: 'Location' },
-  { value: '25', label: 'Location latitude' },
-  { value: '26', label: 'Location longitude' },
-  { value: '27', label: 'Notes' },
-  { value: '28', label: 'Chassis' },
-  { value: '29', label: 'Model' },
-  { value: '30', label: 'HW architecture' },
-  { value: '31', label: 'Vendor' },
-];
+/** Значения `inventory_link` из схемы; подпись строится из имени. */
+const INVENTORY_FIELDS: FormOption[] = 'NONE TYPE TYPE_FULL NAME ALIAS OS OS_FULL OS_SHORT SERIALNO_A SERIALNO_B TAG ASSET_TAG MACADDRESS_A MACADDRESS_B HARDWARE HARDWARE_FULL SOFTWARE SOFTWARE_FULL SOFTWARE_APP_A SOFTWARE_APP_B SOFTWARE_APP_C SOFTWARE_APP_D SOFTWARE_APP_E CONTACT LOCATION LOCATION_LAT LOCATION_LON NOTES CHASSIS MODEL HW_ARCH VENDOR CONTRACT_NUMBER INSTALLER_NAME DEPLOYMENT_STATUS URL_A URL_B URL_C HOST_NETWORKS HOST_NETMASK HOST_ROUTER OOB_IP OOB_NETMASK OOB_ROUTER DATE_HW_PURCHASE DATE_HW_INSTALL DATE_HW_EXPIRY DATE_HW_DECOMM SITE_ADDRESS_A SITE_ADDRESS_B SITE_ADDRESS_C SITE_CITY SITE_STATE SITE_COUNTRY SITE_ZIP SITE_RACK SITE_NOTES POC_1_NAME POC_1_EMAIL POC_1_PHONE_A POC_1_PHONE_B POC_1_CELL POC_1_SCREEN POC_1_NOTES POC_2_NAME POC_2_EMAIL POC_2_PHONE_A POC_2_PHONE_B POC_2_CELL POC_2_SCREEN POC_2_NOTES'
+  .split(' ')
+  .map((value) => ({
+    value,
+    label: value === 'NONE' ? '-None-' : value[0] + value.slice(1).toLowerCase().replace(/_/g, ' '),
+  }));
 
 /** Колонки телеметрии (статический список, как в форме). */
 const TELEMETRY_COLUMNS: FormOption[] = [

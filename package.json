@@ -25,22 +25,22 @@
       },
       {
         "command": "zabbix-template-workbench.tree.refresh",
-        "title": "Zabbix Template Workbench: Обновить дерево",
+        "title": "Zabbix Template Workbench: Refresh tree",
         "icon": "$(refresh)"
       },
       {
         "command": "zabbix-template-workbench.apply",
-        "title": "Zabbix Template Workbench: Применить",
+        "title": "Zabbix Template Workbench: Apply",
         "icon": "$(check)"
       },
       {
         "command": "zabbix-template-workbench.revert",
-        "title": "Zabbix Template Workbench: Отменить",
+        "title": "Zabbix Template Workbench: Revert",
         "icon": "$(discard)"
       },
       {
         "command": "zabbix-template-workbench.delete",
-        "title": "Zabbix Template Workbench: Удалить объект",
+        "title": "Zabbix Template Workbench: Delete object",
         "icon": "$(trash)"
       },
       {
@@ -75,7 +75,7 @@
         {
           "type": "tree",
           "id": "zabbixTemplateTree",
-          "name": "Шаблоны",
+          "name": "Templates",
           "icon": "media/zabbix.svg"
         }
       ],
@@ -83,7 +83,7 @@
         {
           "type": "webview",
           "id": "zabbixTemplateProperties",
-          "name": "Свойства"
+          "name": "Properties"
         }
       ]
     },

@@ -39,6 +39,7 @@ import {
   type Draft,
 } from '../core/form/draft';
 import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
+import { dropDefaults, prepareLayout } from '../core/form/prepare';
 import { resolveOptions } from '../core/form/options';
 import { parseDocument, formatForLanguage } from '../core/document';
 import { createScriptEditor, type ScriptEditor } from './scriptEditor';
@@ -248,10 +249,11 @@ export function createPropertiesProvider(
       return;
     }
     const values = draft ? draft.current : buildValues(layout, located!.value);
+    const prepared = prepareLayout(layout, currentText(), selectedNode, currentVersion());
     void webview.webview.postMessage({
       type: 'state',
       kind,
-      layout,
+      layout: prepared,
       values,
       version: currentVersion(),
       nodeId: selectedNode,
@@ -298,17 +300,17 @@ export function createPropertiesProvider(
     const draft = drafts.get(selectedNode)!;
     const fields = conflicts.join(', ');
     const choice = await vscode.window.showInformationMessage(
-      `Поля изменены в документе: ${fields}. Взять из документа или оставить моё?`,
+      `Fields changed in the document: ${fields}. Use the document version or keep mine?`,
       { modal: false },
-      'Взять из документа',
-      'Оставить моё',
+      'Use document',
+      'Keep mine',
     );
     if (choice === undefined) return;
     const resolved = resolveConflicts(
       draft,
       conflicts,
       docValues,
-      choice === 'Взять из документа' ? 'document' : 'mine',
+      choice === 'Use document' ? 'document' : 'mine',
     );
     drafts.set(selectedNode, resolved);
     pushState();
@@ -381,7 +383,20 @@ export function createPropertiesProvider(
     const located = locateObject(currentText(), selectedNode);
     if (!located) return;
 
-    const ops = diffToOps(draft.original, draft.current).map((op) => {
+    const kind = formKindForNodeKind(located.kind);
+    const layout = kind ? layoutForKind(kind) : null;
+    const current = layout
+      ? dropDefaults(
+          prepareLayout(layout, currentText(), selectedNode, currentVersion()),
+          draft.original,
+          draft.current,
+        )
+      : draft.current;
+    const ops = diffToOps(draft.original, current).map((op) => {
+      // Пустой объект-ссылку (`valuemap: {}`) не оставляем.
+      if (op.kind === 'remove' && (op.path[0] === 'valuemap' || op.path[0] === 'master_item')) {
+        op = { kind: 'remove', path: [op.path[0]] };
+      }
       const full = [...located.editPath, ...op.path];
       return op.kind === 'set'
         ? { kind: 'set' as const, path: full, value: op.value }
@@ -421,13 +436,13 @@ export function createPropertiesProvider(
 
     if (result.skipped.length > 0) {
       const details = result.skipped.map((s) => `${s.path.join('.')} (${s.reason})`).join('; ');
-      void vscode.window.showWarningMessage(`Не применено: ${details}`);
+      void vscode.window.showWarningMessage(`Not applied: ${details}`);
     }
     if (plan.updates.length > 0) {
-      void vscode.window.showInformationMessage(`Обновлено ссылок: ${plan.updates.length}`);
+      void vscode.window.showInformationMessage(`References updated: ${plan.updates.length}`);
     }
     if (plan.skipped.length > 0) {
-      void vscode.window.showWarningMessage(`Не обновлено ссылок: ${plan.skipped.length}`);
+      void vscode.window.showWarningMessage(`References not updated: ${plan.skipped.length}`);
     }
 
     drafts.delete(selectedNode);
@@ -474,12 +489,24 @@ export function createPropertiesProvider(
             requestId: msg.requestId,
             key: `${msg.nodeId}|${msg.key}`,
             name: msg.name,
+            ext: msg.ext,
             value: msg.value,
           });
           break;
         case 'script-sync':
           void scriptEditor.sync(`${msg.nodeId}|${msg.key}`, msg.value);
           break;
+        case 'open-valuemaps': {
+          const objects = locateObjects(currentText());
+          const self = objects.find((o) => o.nodeId === selectedNode);
+          const template = objects.find(
+            (o) => o.kind === 'template' && o.editPath.every((s, i) => self?.editPath[i] === s),
+          );
+          if (!template) return;
+          selectNode(template.nodeId);
+          void view.webview.postMessage({ type: 'activate-tab', tab: 'valuemap-tab' });
+          break;
+        }
         case 'options': {
           const options = resolveOptions(currentText(), msg.source as OptionSource, msg.query);
           view.webview.postMessage({ type: 'options-result', requestId: msg.requestId, options });
@@ -515,7 +542,7 @@ export function createPropertiesProvider(
     // style-теги с этим nonce, `EditorView.cspNonce`; webview читает его из
     // meta и передаёт редакторам).
     return `<!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';" />

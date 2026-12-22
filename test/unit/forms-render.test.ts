@@ -160,11 +160,11 @@ describe('renderFormHtml: таблицы', () => {
     expect(html).toContain('value="c"');
   });
 
-  it('пустая таблица: заголовок и Add, строк нет', () => {
+  it('пустая таблица: заголовок, пустая строка для ввода и Add', () => {
     const html = renderFormHtml(itemLayout, { tags: [] }, V82);
     expect(html).toContain('<th>Name</th>');
     expect(html).toContain('element-table-add');
-    expect(html).not.toContain('class="form_row"');
+    expect(html).toContain('class="form_row" data-blank=""');
   });
 
   it('колонка с visibleIf скрыта в строке (EXISTS без value)', () => {

@@ -172,7 +172,9 @@ export type WebviewMessage =
    * показывает ту же вкладку), `name` – имя вкладки. Пока вкладка открыта,
    * текст синхронизируется в обе стороны (`script-sync` / `script-result`).
    */
-  | { type: 'edit-script'; requestId: number; nodeId: string; key: string; name: string; value: string }
+  | { type: 'edit-script'; requestId: number; nodeId: string; key: string; name: string; value: string; ext?: string }
+  /** Перейти к вкладке Value mapping шаблона. */
+  | { type: 'open-valuemaps' }
   /** Правка скрипта в поле формы: обновить открытую вкладку шага `key`. */
   | { type: 'script-sync'; nodeId: string; key: string; value: string };
 
@@ -199,6 +201,7 @@ export type ExtensionMessage =
    * Discard (значение при открытии); после `final` вкладка закрыта.
    */
   | { type: 'script-result'; requestId: number; nodeId: string; value: string; final: boolean }
+  | { type: 'activate-tab'; tab: string }
   | { type: 'diagnostics'; entries: { path: string; message: string; severity: string }[] };
 
 /**

@@ -252,7 +252,7 @@ function openEnlargeOverlay(button: HTMLButtonElement, opts: EnlargeOptions): vo
   const closeButton = document.createElement('button');
   closeButton.type = 'button';
   closeButton.className = 'btn-link zbx-code-overlay-close';
-  closeButton.textContent = 'Закрыть';
+  closeButton.textContent = 'Close';
   head.append(title, closeButton);
 
   const body = document.createElement('div');

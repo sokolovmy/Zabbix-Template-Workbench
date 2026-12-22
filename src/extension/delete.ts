@@ -3,8 +3,8 @@
  * подтверждение → один `WorkspaceEdit` (один Ctrl+Z откатывает всё).
  *
  * План строится ядром (`core/delete`, контракт F4) по тексту документа. Если
- * план шире выбранного объекта – модальное окно с группами «Будет удалено» и
- * «Будет изменено» (количество и имена) плюс формулы вычисляемых айтемов,
+ * план шире выбранного объекта – модальное окно с группами «Will be deleted» и
+ * «Will be modified» (количество и имена) плюс формулы вычисляемых айтемов,
  * которые перестанут работать; без подтверждения ничего не меняется.
  */
 import * as path from 'node:path';
@@ -17,18 +17,18 @@ import { parseDocument } from '../core/document';
 
 /** Вид объекта в плане → подпись в диалоге. */
 const KIND_LABEL: Record<string, string> = {
-  'template': 'шаблон',
-  'host': 'хост',
-  'item': 'айтем',
-  'item-prototype': 'прототип айтема',
+  'template': 'template',
+  'host': 'host',
+  'item': 'item',
+  'item-prototype': 'item prototype',
   'lld': 'LLD',
-  'trigger': 'триггер',
-  'trigger-prototype': 'прототип триггера',
-  'host-prototype': 'прототип хоста',
-  'discovery-prototype': 'прототип LLD',
-  'graph': 'граф',
-  'graph-prototype': 'прототип графа',
-  'dashboard': 'дашборд',
+  'trigger': 'trigger',
+  'trigger-prototype': 'trigger prototype',
+  'host-prototype': 'host prototype',
+  'discovery-prototype': 'LLD prototype',
+  'graph': 'graph',
+  'graph-prototype': 'graph prototype',
+  'dashboard': 'dashboard',
   'valuemap': 'value map',
 };
 
@@ -44,24 +44,24 @@ function capNames(lines: string[]): string[] {
   if (lines.length <= MAX_NAMES) {
     return lines;
   }
-  return [...lines.slice(0, MAX_NAMES), `…и ещё ${lines.length - MAX_NAMES}`];
+  return [...lines.slice(0, MAX_NAMES), `…and ${lines.length - MAX_NAMES} more`];
 }
 
-/** Текст модального окна: группы «Будет удалено»/«Будет изменено» + формулы. */
+/** Текст модального окна: группы «Will be deleted»/«Will be modified» + формулы. */
 export function formatDeleteMessage(plan: DeletePlan): string {
   const parts: string[] = [];
   const del = plan.deletions.map(
-    (d) => `- ${KIND_LABEL[d.kind] ?? d.kind}: ${d.name || '<без имени>'}`,
+    (d) => `- ${KIND_LABEL[d.kind] ?? d.kind}: ${d.name || '<unnamed>'}`,
   );
-  parts.push(`**Будет удалено (${plan.deletions.length}):**`, ...capNames(del));
+  parts.push(`**Will be deleted (${plan.deletions.length}):**`, ...capNames(del));
   if (plan.modifications.length > 0) {
-    const mod = plan.modifications.map((m) => `- ${m.name || '<без имени>'}: ${m.detail}`);
-    parts.push(`**Будет изменено (${plan.modifications.length}):**`, ...capNames(mod));
+    const mod = plan.modifications.map((m) => `- ${m.name || '<unnamed>'}: ${m.detail}`);
+    parts.push(`**Will be modified (${plan.modifications.length}):**`, ...capNames(mod));
   }
   if (plan.formulas.length > 0) {
-    const f = plan.formulas.map((x) => `- ${x.name || '<без имени>'}: ${x.detail}`);
+    const f = plan.formulas.map((x) => `- ${x.name || '<unnamed>'}: ${x.detail}`);
     parts.push(
-      `**Формулы, которые перестанут работать (${plan.formulas.length}):**`,
+      `**Formulas that will stop working (${plan.formulas.length}):**`,
       ...capNames(f),
     );
   }
@@ -116,23 +116,23 @@ export function createDeleteProvider(
     }
     const plan = planDeletion(text, version, { nodeId });
     if (plan.notFound) {
-      void vscode.window.showWarningMessage('Объект не найден.');
+      void vscode.window.showWarningMessage('Object not found.');
       return;
     }
     if (isBroader(plan)) {
       const choice = await vscode.window.showWarningMessage(
         formatDeleteMessage(plan),
         { modal: true },
-        'Удалить',
-        'Отмена',
+        'Delete',
+        'Cancel',
       );
-      if (choice !== 'Удалить') {
+      if (choice !== 'Delete') {
         return;
       }
     }
     const result = applyEdits(text, plan.ops, { schemasDir, version });
     if (result.replacements.length === 0) {
-      void vscode.window.showWarningMessage('Удаление не применено.');
+      void vscode.window.showWarningMessage('Deletion was not applied.');
       return;
     }
     const edit = new vscode.WorkspaceEdit();
@@ -149,7 +149,7 @@ export function createDeleteProvider(
     }
     if (result.skipped.length > 0) {
       const details = result.skipped.map((s) => `${s.path.join('.')} (${s.reason})`).join('; ');
-      void vscode.window.showWarningMessage(`Не применено: ${details}`);
+      void vscode.window.showWarningMessage(`Not applied: ${details}`);
     }
   }
 
@@ -163,7 +163,7 @@ export function createDeleteProvider(
       editor.document.offsetAt(editor.selection.active),
     );
     if (nodeId === null) {
-      void vscode.window.showWarningMessage('Курсор не внутри объекта.');
+      void vscode.window.showWarningMessage('The cursor is not inside an object.');
       return;
     }
     await deleteNode(nodeId, editor.document);

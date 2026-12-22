@@ -198,14 +198,14 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
   const exportMap = zabbixExport && isMapping(zabbixExport.node) ? zabbixExport.node : null;
 
   const templatesRootId = 'templates-root';
-  add(templatesRootId, 'templates-root', 'Шаблоны', keyRangeOf(exportMap, 'templates'), null);
+  add(templatesRootId, 'templates-root', 'Templates', keyRangeOf(exportMap, 'templates'), null);
 
   const templates: { id: string; names: string[] }[] = [];
   if (exportMap) {
     for (const tplRef of findSequence(exportMap, 'templates')) {
       const tplId = objectId('template', '', tplRef);
       const tplName = objectName(tplRef);
-      add(tplId, 'template', tplName || '<без имени>', revealRangeFor(tplRef), templatesRootId);
+      add(tplId, 'template', tplName || '<unnamed>', revealRangeFor(tplRef), templatesRootId);
       const names = new Set<string>();
       if (isMapping(tplRef.node)) {
         for (const key of ['name', 'template']) {
@@ -228,7 +228,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
           add(
             itemId,
             'item',
-            objectName(itemRef) || '<без имени>',
+            objectName(itemRef) || '<unnamed>',
             revealRangeFor(itemRef),
             itemsId,
           );
@@ -241,7 +241,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
               add(
                 objectId('trigger', tplId, trigRef),
                 'trigger',
-                objectName(trigRef) || '<без имени>',
+                objectName(trigRef) || '<unnamed>',
                 revealRangeFor(trigRef),
                 trigId,
               );
@@ -262,7 +262,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
               add(
                 trigId,
                 'trigger',
-                objectName(trigRef) || '<без имени>',
+                objectName(trigRef) || '<unnamed>',
                 revealRangeFor(trigRef),
                 tplTrigId,
               );
@@ -297,7 +297,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
         add(
           trigId,
           'trigger',
-          objectName(trigRef) || '<без имени>',
+          objectName(trigRef) || '<unnamed>',
           revealRangeFor(trigRef),
           tplTrigId,
         );
@@ -306,7 +306,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
         add(
           unlinkedId,
           'triggers',
-          'Без привязки',
+          'Unlinked',
           keyRangeOf(exportMap, 'triggers'),
           templatesRootId,
           {
@@ -316,7 +316,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
         add(
           trigId,
           'trigger',
-          objectName(trigRef) || '<без имени>',
+          objectName(trigRef) || '<unnamed>',
           revealRangeFor(trigRef),
           unlinkedId,
         );
@@ -335,7 +335,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
           add(
             objectId('valuemap', '', vmRef),
             'valuemap',
-            objectName(vmRef) || '<без имени>',
+            objectName(vmRef) || '<unnamed>',
             revealRangeFor(vmRef),
             vmRootId,
           );
@@ -361,7 +361,7 @@ function buildLld(
 ): void {
   const { add } = b;
   const lldId = objectId(kind, tplId, lldRef);
-  add(lldId, kind, objectName(lldRef) || '<без имени>', revealRangeFor(lldRef), lldRootId);
+  add(lldId, kind, objectName(lldRef) || '<unnamed>', revealRangeFor(lldRef), lldRootId);
   if (!isMapping(lldRef.node)) return;
 
   const sections: [string, ModelNodeKind, string][] = [
@@ -384,7 +384,7 @@ function buildLld(
       add(
         objectId(kind, tplId, ref),
         kind,
-        objectName(ref) || '<без имени>',
+        objectName(ref) || '<unnamed>',
         revealRangeFor(ref),
         secId,
       );

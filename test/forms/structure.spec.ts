@@ -258,7 +258,9 @@ describe('item: структура совпадает с эталоном', () =
 
   /** Тип контрола по маркерам (эталон и наша разметка – одни классы). */
   const classifyControl = (window: string): string => {
-    if (/radio-list-control|data-field-type="radio-list"/.test(window)) return 'radio';
+    // Timeout/History/Trends: переключатель режима + текстовое поле.
+  if (/zbx-mode-field/.test(window)) return 'text';
+  if (/radio-list-control|data-field-type="radio-list"/.test(window)) return 'radio';
     if (/class="checkbox-radio"/.test(window)) return 'checkbox';
     if (/multiselect/.test(window)) return 'multiselect';
     if (/<table|data-field-type="set"/.test(window)) return 'table';

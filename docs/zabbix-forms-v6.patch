@@ -1,0 +1,1318 @@
+diff --git a/docs/contracts/view.ts b/docs/contracts/view.ts
+index 6c897e7..133cef9 100644
+--- a/docs/contracts/view.ts
++++ b/docs/contracts/view.ts
+@@ -172,7 +172,9 @@ export type WebviewMessage =
+    * показывает ту же вкладку), `name` – имя вкладки. Пока вкладка открыта,
+    * текст синхронизируется в обе стороны (`script-sync` / `script-result`).
+    */
+-  | { type: 'edit-script'; requestId: number; nodeId: string; key: string; name: string; value: string }
++  | { type: 'edit-script'; requestId: number; nodeId: string; key: string; name: string; value: string; ext?: string }
++  /** Перейти к вкладке Value mapping шаблона. */
++  | { type: 'open-valuemaps' }
+   /** Правка скрипта в поле формы: обновить открытую вкладку шага `key`. */
+   | { type: 'script-sync'; nodeId: string; key: string; value: string };
+ 
+@@ -199,6 +201,7 @@ export type ExtensionMessage =
+    * Discard (значение при открытии); после `final` вкладка закрыта.
+    */
+   | { type: 'script-result'; requestId: number; nodeId: string; value: string; final: boolean }
++  | { type: 'activate-tab'; tab: string }
+   | { type: 'diagnostics'; entries: { path: string; message: string; severity: string }[] };
+ 
+ /**
+diff --git a/package.json b/package.json
+index bc793bc..f0415be 100644
+--- a/package.json
++++ b/package.json
+@@ -25,22 +25,22 @@
+       },
+       {
+         "command": "zabbix-template-workbench.tree.refresh",
+-        "title": "Zabbix Template Workbench: Обновить дерево",
++        "title": "Zabbix Template Workbench: Refresh tree",
+         "icon": "$(refresh)"
+       },
+       {
+         "command": "zabbix-template-workbench.apply",
+-        "title": "Zabbix Template Workbench: Применить",
++        "title": "Zabbix Template Workbench: Apply",
+         "icon": "$(check)"
+       },
+       {
+         "command": "zabbix-template-workbench.revert",
+-        "title": "Zabbix Template Workbench: Отменить",
++        "title": "Zabbix Template Workbench: Revert",
+         "icon": "$(discard)"
+       },
+       {
+         "command": "zabbix-template-workbench.delete",
+-        "title": "Zabbix Template Workbench: Удалить объект",
++        "title": "Zabbix Template Workbench: Delete object",
+         "icon": "$(trash)"
+       },
+       {
+@@ -75,7 +75,7 @@
+         {
+           "type": "tree",
+           "id": "zabbixTemplateTree",
+-          "name": "Шаблоны",
++          "name": "Templates",
+           "icon": "media/zabbix.svg"
+         }
+       ],
+@@ -83,7 +83,7 @@
+         {
+           "type": "webview",
+           "id": "zabbixTemplateProperties",
+-          "name": "Свойства"
++          "name": "Properties"
+         }
+       ]
+     },
+diff --git a/src/core/delete/index.ts b/src/core/delete/index.ts
+index 89eedd2..d9c789f 100644
+--- a/src/core/delete/index.ts
++++ b/src/core/delete/index.ts
+@@ -1097,7 +1097,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+           addMod(
+             'graph_yaxis',
+             graph.name,
+-            'ось ymin_item_1',
++            'ymin_item_1 axis',
+             graph.ymin.editPath,
+             graph.ymin.range,
+           );
+@@ -1106,7 +1106,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+           addMod(
+             'graph_yaxis',
+             graph.name,
+-            'ось ymax_item_1',
++            'ymax_item_1 axis',
+             graph.ymax.editPath,
+             graph.ymax.range,
+           );
+@@ -1123,7 +1123,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+       return;
+     }
+     for (const s of matching) {
+-      addMod('graph_item', graph.name, `элемент ${s.host}/${s.key}`, s.editPath, s.range);
++      addMod('graph_item', graph.name, `item ${s.host}/${s.key}`, s.editPath, s.range);
+     }
+   }
+ 
+@@ -1160,7 +1160,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+             addMod(
+               'dashboard_field',
+               owner,
+-              `поле виджета (${site.host}/${site.key})`,
++              `widget field (${site.host}/${site.key})`,
+               site.editPath,
+               site.range,
+             );
+@@ -1171,7 +1171,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+             addMod(
+               'screen_item',
+               owner,
+-              `элемент экрана (${site.host}/${site.key})`,
++              `screen element (${site.host}/${site.key})`,
+               site.editPath,
+               site.range,
+             );
+@@ -1191,7 +1191,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+               addMod(
+                 'trigger_dependency',
+                 t.name,
+-                `зависимость от «${obj.name}»`,
++                `dependency on “${obj.name}”`,
+                 dep.editPath,
+                 dep.range,
+               );
+@@ -1206,7 +1206,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+             addMod(
+               'valuemap',
+               o.name,
+-              'тег valuemap',
++              'valuemap tag',
+               [...o.editPath, 'valuemap'],
+               o.vmRange ?? o.range,
+             );
+@@ -1221,7 +1221,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+             addMod(
+               'dashboard_field',
+               owner,
+-              `поле виджета (граф «${obj.name}»)`,
++              `widget field (graph “${obj.name}”)`,
+               site.editPath,
+               site.range,
+             );
+@@ -1232,7 +1232,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+             addMod(
+               'screen_item',
+               owner,
+-              `элемент экрана (граф «${obj.name}»)`,
++              `screen element (graph “${obj.name}”)`,
+               site.editPath,
+               site.range,
+             );
+@@ -1247,7 +1247,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
+             addMod(
+               'linked_template',
+               site.owner,
+-              `связанный шаблон «${site.name}»`,
++              `linked template “${site.name}”`,
+               site.editPath,
+               site.range,
+             );
+diff --git a/src/core/form/options.ts b/src/core/form/options.ts
+index 3fbabbe..a423d4d 100644
+--- a/src/core/form/options.ts
++++ b/src/core/form/options.ts
+@@ -11,40 +11,13 @@ import { parseDocument } from '../document';
+ import { locateObjects } from './locate';
+ 
+ /** Поля inventory Zabbix (статический список, как в форме). */
+-const INVENTORY_FIELDS: FormOption[] = [
+-  { value: '0', label: '-None-' },
+-  { value: '1', label: 'Type' },
+-  { value: '2', label: 'Type (Full details)' },
+-  { value: '3', label: 'Name' },
+-  { value: '4', label: 'Alias' },
+-  { value: '5', label: 'OS' },
+-  { value: '6', label: 'OS (Full details)' },
+-  { value: '7', label: 'OS (Short)' },
+-  { value: '8', label: 'Serial number A' },
+-  { value: '9', label: 'Serial number B' },
+-  { value: '10', label: 'Tag' },
+-  { value: '11', label: 'Asset tag' },
+-  { value: '12', label: 'MAC address A' },
+-  { value: '13', label: 'MAC address B' },
+-  { value: '14', label: 'Hardware' },
+-  { value: '15', label: 'Hardware (Full details)' },
+-  { value: '16', label: 'Software' },
+-  { value: '17', label: 'Software (Full details)' },
+-  { value: '18', label: 'Software application A' },
+-  { value: '19', label: 'Software application B' },
+-  { value: '20', label: 'Software application C' },
+-  { value: '21', label: 'Software application D' },
+-  { value: '22', label: 'Software application E' },
+-  { value: '23', label: 'Contact' },
+-  { value: '24', label: 'Location' },
+-  { value: '25', label: 'Location latitude' },
+-  { value: '26', label: 'Location longitude' },
+-  { value: '27', label: 'Notes' },
+-  { value: '28', label: 'Chassis' },
+-  { value: '29', label: 'Model' },
+-  { value: '30', label: 'HW architecture' },
+-  { value: '31', label: 'Vendor' },
+-];
++/** Значения `inventory_link` из схемы; подпись строится из имени. */
++const INVENTORY_FIELDS: FormOption[] = 'NONE TYPE TYPE_FULL NAME ALIAS OS OS_FULL OS_SHORT SERIALNO_A SERIALNO_B TAG ASSET_TAG MACADDRESS_A MACADDRESS_B HARDWARE HARDWARE_FULL SOFTWARE SOFTWARE_FULL SOFTWARE_APP_A SOFTWARE_APP_B SOFTWARE_APP_C SOFTWARE_APP_D SOFTWARE_APP_E CONTACT LOCATION LOCATION_LAT LOCATION_LON NOTES CHASSIS MODEL HW_ARCH VENDOR CONTRACT_NUMBER INSTALLER_NAME DEPLOYMENT_STATUS URL_A URL_B URL_C HOST_NETWORKS HOST_NETMASK HOST_ROUTER OOB_IP OOB_NETMASK OOB_ROUTER DATE_HW_PURCHASE DATE_HW_INSTALL DATE_HW_EXPIRY DATE_HW_DECOMM SITE_ADDRESS_A SITE_ADDRESS_B SITE_ADDRESS_C SITE_CITY SITE_STATE SITE_COUNTRY SITE_ZIP SITE_RACK SITE_NOTES POC_1_NAME POC_1_EMAIL POC_1_PHONE_A POC_1_PHONE_B POC_1_CELL POC_1_SCREEN POC_1_NOTES POC_2_NAME POC_2_EMAIL POC_2_PHONE_A POC_2_PHONE_B POC_2_CELL POC_2_SCREEN POC_2_NOTES'
++  .split(' ')
++  .map((value) => ({
++    value,
++    label: value === 'NONE' ? '-None-' : value[0] + value.slice(1).toLowerCase().replace(/_/g, ' '),
++  }));
+ 
+ /** Колонки телеметрии (статический список, как в форме). */
+ const TELEMETRY_COLUMNS: FormOption[] = [
+diff --git a/src/core/form/prepare.ts b/src/core/form/prepare.ts
+new file mode 100644
+index 0000000..0a2b260
+--- /dev/null
++++ b/src/core/form/prepare.ts
+@@ -0,0 +1,113 @@
++/** Раскладка под конкретный объект: значения по умолчанию Zabbix и опции списков. */
++import type { FormLayout, FormOption, FormRow, FormValue } from '../../../docs/contracts/view';
++import { locateObjects, valueAtPath } from './locate';
++import { resolveOptions } from './options';
++
++const DEFAULTS: Record<string, string> = {
++  delay: '1m', trends: '365d', timeout: '', status_codes: '200', follow_redirects: 'YES',
++  post_type: 'RAW', retrieve_mode: 'BODY', request_method: 'GET', output_format: 'RAW',
++  allow_traps: 'NO', verify_peer: 'NO', verify_host: 'NO', inventory_link: 'NONE',
++  value_type: 'UNSIGNED', status: 'ENABLED', discover: 'DISCOVER', priority: 'NOT_CLASSIFIED',
++  manual_close: 'NO', recovery_mode: 'EXPRESSION', correlation_mode: 'DISABLED',
++  'query.filter.evaltype': 'AND_OR', 'filter.evaltype': 'AND_OR',
++};
++
++function defaultFor(row: FormRow, kind: string, version: string | null): string | undefined {
++  const path = row.path ?? '';
++  const major = parseFloat(version ?? '8.2');
++  if (path === 'history') return major < 5.4 ? '90d' : '31d';
++  if (path === 'lifetime') return major < 7 ? '30d' : '7d';
++  if (path === 'authtype') return row.options?.some((o) => o.value === 'NONE') ? 'NONE' : 'PASSWORD';
++  if (path === 'type') return kind.startsWith('trigger') ? 'SINGLE' : row.defaultValue;
++  return row.defaultValue ?? DEFAULTS[path];
++}
++
++/** Опции объектов берутся из шаблона, которому принадлежит редактируемый объект. */
++function objectOptions(text: string, nodeId: string, kind: string): FormOption[] | null {
++  const objects = locateObjects(text);
++  const self = objects.find((o) => o.nodeId === nodeId);
++  const template = objects.find(
++    (o) => o.kind === 'template' && self !== undefined && o.editPath.every((s, i) => self.editPath[i] === s),
++  );
++  if (self === undefined || template === undefined) return null;
++  const inTemplate = (path: unknown[]): boolean => template.editPath.every((s, i) => path[i] === s);
++  const out: FormOption[] = [];
++  if (kind === 'valuemaps') {
++    const maps = valueAtPath(template.value, 'valuemaps');
++    for (const map of Array.isArray(maps) ? maps : []) {
++      const name = valueAtPath(map, 'name');
++      if (typeof name === 'string') out.push({ value: name, label: name });
++    }
++    return out.length > 0 ? out : null;
++  }
++  // Прототипы доступны как master только внутри того же правила LLD.
++  const rulePath = self.editPath.slice(0, -2);
++  for (const o of objects) {
++    const sibling =
++      o.kind === 'item-prototype' && self.kind === 'item-prototype' &&
++      rulePath.every((s, i) => o.editPath[i] === s);
++    if ((o.kind !== 'item' && !sibling) || o.nodeId === nodeId || !inTemplate(o.editPath)) continue;
++    const key = valueAtPath(o.value, 'key');
++    const name = valueAtPath(o.value, 'name');
++    if (typeof key === 'string') {
++      out.push({ value: key, label: typeof name === 'string' ? `${name} (${key})` : key });
++    }
++  }
++  return out;
++}
++
++export function prepareLayout(
++  layout: FormLayout,
++  text: string,
++  nodeId: string,
++  version: string | null,
++): FormLayout {
++  const prepare = (row: FormRow): FormRow => {
++    const next: FormRow = { ...row };
++    const def = defaultFor(row, layout.kind, version);
++    if (def !== undefined) next.defaultValue = def;
++    const source = row.optionSource;
++    if (source !== undefined) {
++      const own =
++        source.kind === 'items' || source.kind === 'valuemaps'
++          ? objectOptions(text, nodeId, source.kind)
++          : null;
++      next.options = own ?? resolveOptions(text, source);
++    }
++    if (row.columns !== undefined) {
++      next.columns = row.columns.map((c) =>
++        c.optionSource === undefined ? c : { ...c, options: resolveOptions(text, c.optionSource) },
++      );
++    }
++    return next;
++  };
++  return {
++    ...layout,
++    tabs: layout.tabs.map((tab) => ({
++      ...tab,
++      sections: tab.sections.map((s) => ({ ...s, rows: s.rows.map(prepare) })),
++    })),
++  };
++}
++
++/** Значения для записи: изменённое поле, равное умолчанию (или пустое), убирается из файла. */
++export function dropDefaults(
++  layout: FormLayout,
++  original: Record<string, FormValue>,
++  current: Record<string, FormValue>,
++): Record<string, FormValue> {
++  const out = { ...current };
++  for (const tab of layout.tabs) {
++    for (const section of tab.sections) {
++      for (const { path, defaultValue } of section.rows) {
++        if (path === null || out[path] === original[path]) continue;
++        const nested = path === 'valuemap.name' || path === 'master_item.key';
++        if ((defaultValue !== undefined && (out[path] === defaultValue || out[path] === '')) ||
++            (nested && out[path] === '')) {
++          delete out[path];
++        }
++      }
++    }
++  }
++  return out;
++}
+diff --git a/src/core/model/model.ts b/src/core/model/model.ts
+index dc305fe..5c789b0 100644
+--- a/src/core/model/model.ts
++++ b/src/core/model/model.ts
+@@ -198,14 +198,14 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+   const exportMap = zabbixExport && isMapping(zabbixExport.node) ? zabbixExport.node : null;
+ 
+   const templatesRootId = 'templates-root';
+-  add(templatesRootId, 'templates-root', 'Шаблоны', keyRangeOf(exportMap, 'templates'), null);
++  add(templatesRootId, 'templates-root', 'Templates', keyRangeOf(exportMap, 'templates'), null);
+ 
+   const templates: { id: string; names: string[] }[] = [];
+   if (exportMap) {
+     for (const tplRef of findSequence(exportMap, 'templates')) {
+       const tplId = objectId('template', '', tplRef);
+       const tplName = objectName(tplRef);
+-      add(tplId, 'template', tplName || '<без имени>', revealRangeFor(tplRef), templatesRootId);
++      add(tplId, 'template', tplName || '<unnamed>', revealRangeFor(tplRef), templatesRootId);
+       const names = new Set<string>();
+       if (isMapping(tplRef.node)) {
+         for (const key of ['name', 'template']) {
+@@ -228,7 +228,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+           add(
+             itemId,
+             'item',
+-            objectName(itemRef) || '<без имени>',
++            objectName(itemRef) || '<unnamed>',
+             revealRangeFor(itemRef),
+             itemsId,
+           );
+@@ -241,7 +241,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+               add(
+                 objectId('trigger', tplId, trigRef),
+                 'trigger',
+-                objectName(trigRef) || '<без имени>',
++                objectName(trigRef) || '<unnamed>',
+                 revealRangeFor(trigRef),
+                 trigId,
+               );
+@@ -262,7 +262,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+               add(
+                 trigId,
+                 'trigger',
+-                objectName(trigRef) || '<без имени>',
++                objectName(trigRef) || '<unnamed>',
+                 revealRangeFor(trigRef),
+                 tplTrigId,
+               );
+@@ -297,7 +297,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+         add(
+           trigId,
+           'trigger',
+-          objectName(trigRef) || '<без имени>',
++          objectName(trigRef) || '<unnamed>',
+           revealRangeFor(trigRef),
+           tplTrigId,
+         );
+@@ -306,7 +306,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+         add(
+           unlinkedId,
+           'triggers',
+-          'Без привязки',
++          'Unlinked',
+           keyRangeOf(exportMap, 'triggers'),
+           templatesRootId,
+           {
+@@ -316,7 +316,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+         add(
+           trigId,
+           'trigger',
+-          objectName(trigRef) || '<без имени>',
++          objectName(trigRef) || '<unnamed>',
+           revealRangeFor(trigRef),
+           unlinkedId,
+         );
+@@ -335,7 +335,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+           add(
+             objectId('valuemap', '', vmRef),
+             'valuemap',
+-            objectName(vmRef) || '<без имени>',
++            objectName(vmRef) || '<unnamed>',
+             revealRangeFor(vmRef),
+             vmRootId,
+           );
+@@ -361,7 +361,7 @@ function buildLld(
+ ): void {
+   const { add } = b;
+   const lldId = objectId(kind, tplId, lldRef);
+-  add(lldId, kind, objectName(lldRef) || '<без имени>', revealRangeFor(lldRef), lldRootId);
++  add(lldId, kind, objectName(lldRef) || '<unnamed>', revealRangeFor(lldRef), lldRootId);
+   if (!isMapping(lldRef.node)) return;
+ 
+   const sections: [string, ModelNodeKind, string][] = [
+@@ -384,7 +384,7 @@ function buildLld(
+       add(
+         objectId(kind, tplId, ref),
+         kind,
+-        objectName(ref) || '<без имени>',
++        objectName(ref) || '<unnamed>',
+         revealRangeFor(ref),
+         secId,
+       );
+diff --git a/src/extension/delete.ts b/src/extension/delete.ts
+index 3d02795..96d590d 100644
+--- a/src/extension/delete.ts
++++ b/src/extension/delete.ts
+@@ -3,8 +3,8 @@
+  * подтверждение → один `WorkspaceEdit` (один Ctrl+Z откатывает всё).
+  *
+  * План строится ядром (`core/delete`, контракт F4) по тексту документа. Если
+- * план шире выбранного объекта – модальное окно с группами «Будет удалено» и
+- * «Будет изменено» (количество и имена) плюс формулы вычисляемых айтемов,
++ * план шире выбранного объекта – модальное окно с группами «Will be deleted» и
++ * «Will be modified» (количество и имена) плюс формулы вычисляемых айтемов,
+  * которые перестанут работать; без подтверждения ничего не меняется.
+  */
+ import * as path from 'node:path';
+@@ -17,18 +17,18 @@ import { parseDocument } from '../core/document';
+ 
+ /** Вид объекта в плане → подпись в диалоге. */
+ const KIND_LABEL: Record<string, string> = {
+-  'template': 'шаблон',
+-  'host': 'хост',
+-  'item': 'айтем',
+-  'item-prototype': 'прототип айтема',
++  'template': 'template',
++  'host': 'host',
++  'item': 'item',
++  'item-prototype': 'item prototype',
+   'lld': 'LLD',
+-  'trigger': 'триггер',
+-  'trigger-prototype': 'прототип триггера',
+-  'host-prototype': 'прототип хоста',
+-  'discovery-prototype': 'прототип LLD',
+-  'graph': 'граф',
+-  'graph-prototype': 'прототип графа',
+-  'dashboard': 'дашборд',
++  'trigger': 'trigger',
++  'trigger-prototype': 'trigger prototype',
++  'host-prototype': 'host prototype',
++  'discovery-prototype': 'LLD prototype',
++  'graph': 'graph',
++  'graph-prototype': 'graph prototype',
++  'dashboard': 'dashboard',
+   'valuemap': 'value map',
+ };
+ 
+@@ -44,24 +44,24 @@ function capNames(lines: string[]): string[] {
+   if (lines.length <= MAX_NAMES) {
+     return lines;
+   }
+-  return [...lines.slice(0, MAX_NAMES), `…и ещё ${lines.length - MAX_NAMES}`];
++  return [...lines.slice(0, MAX_NAMES), `…and ${lines.length - MAX_NAMES} more`];
+ }
+ 
+-/** Текст модального окна: группы «Будет удалено»/«Будет изменено» + формулы. */
++/** Текст модального окна: группы «Will be deleted»/«Will be modified» + формулы. */
+ export function formatDeleteMessage(plan: DeletePlan): string {
+   const parts: string[] = [];
+   const del = plan.deletions.map(
+-    (d) => `- ${KIND_LABEL[d.kind] ?? d.kind}: ${d.name || '<без имени>'}`,
++    (d) => `- ${KIND_LABEL[d.kind] ?? d.kind}: ${d.name || '<unnamed>'}`,
+   );
+-  parts.push(`**Будет удалено (${plan.deletions.length}):**`, ...capNames(del));
++  parts.push(`**Will be deleted (${plan.deletions.length}):**`, ...capNames(del));
+   if (plan.modifications.length > 0) {
+-    const mod = plan.modifications.map((m) => `- ${m.name || '<без имени>'}: ${m.detail}`);
+-    parts.push(`**Будет изменено (${plan.modifications.length}):**`, ...capNames(mod));
++    const mod = plan.modifications.map((m) => `- ${m.name || '<unnamed>'}: ${m.detail}`);
++    parts.push(`**Will be modified (${plan.modifications.length}):**`, ...capNames(mod));
+   }
+   if (plan.formulas.length > 0) {
+-    const f = plan.formulas.map((x) => `- ${x.name || '<без имени>'}: ${x.detail}`);
++    const f = plan.formulas.map((x) => `- ${x.name || '<unnamed>'}: ${x.detail}`);
+     parts.push(
+-      `**Формулы, которые перестанут работать (${plan.formulas.length}):**`,
++      `**Formulas that will stop working (${plan.formulas.length}):**`,
+       ...capNames(f),
+     );
+   }
+@@ -116,23 +116,23 @@ export function createDeleteProvider(
+     }
+     const plan = planDeletion(text, version, { nodeId });
+     if (plan.notFound) {
+-      void vscode.window.showWarningMessage('Объект не найден.');
++      void vscode.window.showWarningMessage('Object not found.');
+       return;
+     }
+     if (isBroader(plan)) {
+       const choice = await vscode.window.showWarningMessage(
+         formatDeleteMessage(plan),
+         { modal: true },
+-        'Удалить',
+-        'Отмена',
++        'Delete',
++        'Cancel',
+       );
+-      if (choice !== 'Удалить') {
++      if (choice !== 'Delete') {
+         return;
+       }
+     }
+     const result = applyEdits(text, plan.ops, { schemasDir, version });
+     if (result.replacements.length === 0) {
+-      void vscode.window.showWarningMessage('Удаление не применено.');
++      void vscode.window.showWarningMessage('Deletion was not applied.');
+       return;
+     }
+     const edit = new vscode.WorkspaceEdit();
+@@ -149,7 +149,7 @@ export function createDeleteProvider(
+     }
+     if (result.skipped.length > 0) {
+       const details = result.skipped.map((s) => `${s.path.join('.')} (${s.reason})`).join('; ');
+-      void vscode.window.showWarningMessage(`Не применено: ${details}`);
++      void vscode.window.showWarningMessage(`Not applied: ${details}`);
+     }
+   }
+ 
+@@ -163,7 +163,7 @@ export function createDeleteProvider(
+       editor.document.offsetAt(editor.selection.active),
+     );
+     if (nodeId === null) {
+-      void vscode.window.showWarningMessage('Курсор не внутри объекта.');
++      void vscode.window.showWarningMessage('The cursor is not inside an object.');
+       return;
+     }
+     await deleteNode(nodeId, editor.document);
+diff --git a/src/extension/properties.ts b/src/extension/properties.ts
+index 6452638..c8b7bd2 100644
+--- a/src/extension/properties.ts
++++ b/src/extension/properties.ts
+@@ -39,6 +39,7 @@ import {
+   type Draft,
+ } from '../core/form/draft';
+ import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
++import { dropDefaults, prepareLayout } from '../core/form/prepare';
+ import { resolveOptions } from '../core/form/options';
+ import { parseDocument, formatForLanguage } from '../core/document';
+ import { createScriptEditor, type ScriptEditor } from './scriptEditor';
+@@ -248,10 +249,11 @@ export function createPropertiesProvider(
+       return;
+     }
+     const values = draft ? draft.current : buildValues(layout, located!.value);
++    const prepared = prepareLayout(layout, currentText(), selectedNode, currentVersion());
+     void webview.webview.postMessage({
+       type: 'state',
+       kind,
+-      layout,
++      layout: prepared,
+       values,
+       version: currentVersion(),
+       nodeId: selectedNode,
+@@ -298,17 +300,17 @@ export function createPropertiesProvider(
+     const draft = drafts.get(selectedNode)!;
+     const fields = conflicts.join(', ');
+     const choice = await vscode.window.showInformationMessage(
+-      `Поля изменены в документе: ${fields}. Взять из документа или оставить моё?`,
++      `Fields changed in the document: ${fields}. Use the document version or keep mine?`,
+       { modal: false },
+-      'Взять из документа',
+-      'Оставить моё',
++      'Use document',
++      'Keep mine',
+     );
+     if (choice === undefined) return;
+     const resolved = resolveConflicts(
+       draft,
+       conflicts,
+       docValues,
+-      choice === 'Взять из документа' ? 'document' : 'mine',
++      choice === 'Use document' ? 'document' : 'mine',
+     );
+     drafts.set(selectedNode, resolved);
+     pushState();
+@@ -381,7 +383,20 @@ export function createPropertiesProvider(
+     const located = locateObject(currentText(), selectedNode);
+     if (!located) return;
+ 
+-    const ops = diffToOps(draft.original, draft.current).map((op) => {
++    const kind = formKindForNodeKind(located.kind);
++    const layout = kind ? layoutForKind(kind) : null;
++    const current = layout
++      ? dropDefaults(
++          prepareLayout(layout, currentText(), selectedNode, currentVersion()),
++          draft.original,
++          draft.current,
++        )
++      : draft.current;
++    const ops = diffToOps(draft.original, current).map((op) => {
++      // Пустой объект-ссылку (`valuemap: {}`) не оставляем.
++      if (op.kind === 'remove' && (op.path[0] === 'valuemap' || op.path[0] === 'master_item')) {
++        op = { kind: 'remove', path: [op.path[0]] };
++      }
+       const full = [...located.editPath, ...op.path];
+       return op.kind === 'set'
+         ? { kind: 'set' as const, path: full, value: op.value }
+@@ -421,13 +436,13 @@ export function createPropertiesProvider(
+ 
+     if (result.skipped.length > 0) {
+       const details = result.skipped.map((s) => `${s.path.join('.')} (${s.reason})`).join('; ');
+-      void vscode.window.showWarningMessage(`Не применено: ${details}`);
++      void vscode.window.showWarningMessage(`Not applied: ${details}`);
+     }
+     if (plan.updates.length > 0) {
+-      void vscode.window.showInformationMessage(`Обновлено ссылок: ${plan.updates.length}`);
++      void vscode.window.showInformationMessage(`References updated: ${plan.updates.length}`);
+     }
+     if (plan.skipped.length > 0) {
+-      void vscode.window.showWarningMessage(`Не обновлено ссылок: ${plan.skipped.length}`);
++      void vscode.window.showWarningMessage(`References not updated: ${plan.skipped.length}`);
+     }
+ 
+     drafts.delete(selectedNode);
+@@ -474,12 +489,24 @@ export function createPropertiesProvider(
+             requestId: msg.requestId,
+             key: `${msg.nodeId}|${msg.key}`,
+             name: msg.name,
++            ext: msg.ext,
+             value: msg.value,
+           });
+           break;
+         case 'script-sync':
+           void scriptEditor.sync(`${msg.nodeId}|${msg.key}`, msg.value);
+           break;
++        case 'open-valuemaps': {
++          const objects = locateObjects(currentText());
++          const self = objects.find((o) => o.nodeId === selectedNode);
++          const template = objects.find(
++            (o) => o.kind === 'template' && o.editPath.every((s, i) => self?.editPath[i] === s),
++          );
++          if (!template) return;
++          selectNode(template.nodeId);
++          void view.webview.postMessage({ type: 'activate-tab', tab: 'valuemap-tab' });
++          break;
++        }
+         case 'options': {
+           const options = resolveOptions(currentText(), msg.source as OptionSource, msg.query);
+           view.webview.postMessage({ type: 'options-result', requestId: msg.requestId, options });
+@@ -515,7 +542,7 @@ export function createPropertiesProvider(
+     // style-теги с этим nonce, `EditorView.cspNonce`; webview читает его из
+     // meta и передаёт редакторам).
+     return `<!doctype html>
+-<html lang="ru">
++<html lang="en">
+ <head>
+ <meta charset="utf-8" />
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';" />
+diff --git a/src/extension/scriptEditor.ts b/src/extension/scriptEditor.ts
+index 2d93164..884cd3e 100644
+--- a/src/extension/scriptEditor.ts
++++ b/src/extension/scriptEditor.ts
+@@ -25,6 +25,8 @@ export interface ScriptRequest {
+   /** Имя вкладки без расширения (`item-key-step-1`). */
+   name: string;
+   value: string;
++  /** Расширение файла вкладки (подсветка), по умолчанию `js`. */
++  ext?: string;
+ }
+ 
+ export interface ScriptEditor {
+@@ -88,12 +90,12 @@ export function changedSpan(
+ }
+ 
+ /** Имя файла вкладки: безопасные символы, не пустое, не длиннее 60. */
+-export function scriptFileName(name: string): string {
++export function scriptFileName(name: string, ext = 'js'): string {
+   const safe = name
+     .replace(/[^A-Za-z0-9._-]+/g, '-')
+     .replace(/^-+|-+$/g, '')
+     .slice(0, 60);
+-  return `${safe === '' ? 'script' : safe}.js`;
++  return `${safe === '' ? 'script' : safe}.${ext}`;
+ }
+ 
+ export function createScriptEditor(
+@@ -208,9 +210,9 @@ export function createScriptEditor(
+       break; // за время ожидания вкладку закрыли – открываем заново
+     }
+ 
+-    let fileName = scriptFileName(request.name);
++    let fileName = scriptFileName(request.name, request.ext);
+     if (files.has(`/${fileName}`)) {
+-      fileName = scriptFileName(`${request.name}-${request.requestId}`);
++      fileName = scriptFileName(`${request.name}-${request.requestId}`, request.ext);
+     }
+     const uri = vscode.Uri.parse(`${SCRIPT_SCHEME}:/${fileName}`);
+     files.set(uri.path, encoder.encode(request.value));
+diff --git a/src/extension/tree.ts b/src/extension/tree.ts
+index ad1c50e..f3d3bab 100644
+--- a/src/extension/tree.ts
++++ b/src/extension/tree.ts
+@@ -87,7 +87,7 @@ export function createTreeProvider(
+     if (node.range) {
+       item.command = {
+         command: 'zabbix-template-workbench.revealInEditor',
+-        title: 'Перейти к тексту',
++        title: 'Go to text',
+         arguments: [node.id],
+       };
+     }
+diff --git a/src/webview/form/editors.ts b/src/webview/form/editors.ts
+index 98ff194..2b9f770 100644
+--- a/src/webview/form/editors.ts
++++ b/src/webview/form/editors.ts
+@@ -252,7 +252,7 @@ function openEnlargeOverlay(button: HTMLButtonElement, opts: EnlargeOptions): vo
+   const closeButton = document.createElement('button');
+   closeButton.type = 'button';
+   closeButton.className = 'btn-link zbx-code-overlay-close';
+-  closeButton.textContent = 'Закрыть';
++  closeButton.textContent = 'Close';
+   head.append(title, closeButton);
+ 
+   const body = document.createElement('div');
+diff --git a/src/webview/form/render.ts b/src/webview/form/render.ts
+index 60885d1..f2d9efc 100644
+--- a/src/webview/form/render.ts
++++ b/src/webview/form/render.ts
+@@ -186,7 +186,12 @@ function optionsHtml(options: FormOption[], current: string, version?: string):
+       option.label,
+     )}</option>`;
+   }
+-  return open ? out + '</optgroup>' : out;
++  if (open) out += '</optgroup>';
++  // Введённое вручную значение: отдельный вариант, чтобы список его не подменил.
++  if (current !== '' && !options.some((option) => option.value === current)) {
++    out += `<option value="${esc(current)}" selected="selected">${esc(current)}</option>`;
++  }
++  return out;
+ }
+ 
+ /**
+@@ -332,7 +337,8 @@ function renderCheckbox(row: FormRow, values: Record<string, FormValue>): string
+ }
+ 
+ function renderTextLike(row: FormRow, values: Record<string, FormValue>, tag: string): string {
+-  const value = esc(scalarOf(row.path === null ? undefined : values[row.path]));
++  const raw = row.path === null ? undefined : values[row.path];
++  const value = esc(raw === undefined ? (row.defaultValue ?? '') : scalarOf(raw));
+   const required = row.required === true ? ' aria-required="true"' : '';
+   if (tag === 'textarea') {
+     return `<textarea id="${esc(row.id)}" name="${esc(row.path ?? row.id)}" rows="7"${required}${widthAttr(
+@@ -357,7 +363,7 @@ function renderCellControl(
+   // не отредактировать – показываем только для чтения, правка – в тексте.
+   const readonly =
+     Array.isArray(raw) && raw.length > 1
+-      ? ' readonly="" title="Несколько значений – правьте в тексте файла"'
++      ? ' readonly="" title="Multiple values – edit them in the file text"'
+       : '';
+   const required = column.required === true ? ' aria-required="true"' : '';
+   const idAttr = id === undefined ? '' : ` id="${esc(id)}"`;
+@@ -419,11 +425,14 @@ function renderNestedTable(group: TableColumn, record: Record<string, FormValue>
+ }
+ 
+ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
+-  const records = recordsOf(row.path === null ? undefined : values[row.path]);
++  const stored = recordsOf(row.path === null ? undefined : values[row.path]);
+   const columns = row.columns ?? [];
+   const nestedColumns = columns.filter(hasNestedColumns);
+   const expandable = nestedColumns.length > 0;
+   const detailsColspan = columns.length + (expandable ? 3 : 2);
++  // Пустая таблица показывает строку для ввода; в файл она попадает после правки.
++  const blank = stored.length === 0 && !expandable;
++  const records: Record<string, FormValue>[] = blank ? [{}] : stored;
+   const body = records
+     .map((record, index) => {
+       const cells = columns
+@@ -437,7 +446,7 @@ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
+           return renderCell(column, record);
+         })
+         .join('');
+-      const summary = `<tr class="form_row"><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${
++      const summary = `<tr class="form_row"${blank ? ' data-blank=""' : ''}><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${
+         expandable
+           ? `<td class="nowrap top"><button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-${esc(
+               row.id,
+@@ -636,9 +645,9 @@ function renderCodeField(
+     `<div class="zbx-code-field${widthClass(row)}" data-path="${esc(path)}" data-lang="${lang}" data-row="${esc(
+       row.id,
+     )}">` +
+-    `<div class="zbx-code-toolbar"><button type="button" class="btn-link zbx-code-enlarge" data-path="${esc(
++    `<div class="zbx-code-toolbar"><button type="button" class="btn-link js-field-edit" data-path="${esc(
+       path,
+-    )}" data-lang="${lang}" title="Открыть крупно">Открыть крупно</button></div>` +
++    )}" data-lang="${lang}" title="Open in a separate editor">Edit</button></div>` +
+     `<textarea class="zbx-code-fallback" id="${esc(row.id)}" name="${esc(path)}" rows="5"${required}>${value}</textarea>` +
+     `<div class="zbx-code-editor"></div>` +
+     `</div>`
+@@ -662,16 +671,60 @@ function renderStepCellCode(
+   );
+ }
+ 
++/** Строки, у которых есть переключатель режима рядом с полем. */
++const MODE_LABELS: Record<string, [string, string]> = {
++  timeout: ['Global', 'Override'],
++  history: ['Do not store', 'Store up to'],
++  trends: ['Do not store', 'Store up to'],
++};
++
++/** Первый режим (Global / Do not store) выключает поле ввода. */
++export const isModeOff = (path: string, value: string): boolean =>
++  path === 'timeout' ? value === '' : value === '0';
++
++function renderModeField(row: FormRow, values: Record<string, FormValue>, path: string): string {
++  const raw = values[path];
++  const def = row.defaultValue ?? '';
++  const value = raw === undefined ? def : scalarOf(raw);
++  const off = isModeOff(path, value);
++  const [offLabel, onLabel] = MODE_LABELS[path]!;
++  const offValue = path === 'timeout' ? '' : '0';
++  const onValue = path === 'timeout' ? '3s' : def;
++  const radio = (index: number, label: string, set: string, checked: boolean): string =>
++    `<li><input type="radio" id="${esc(row.id)}_mode${index}" name="zbxmode:${path}" data-mode="${index}" data-set="${esc(set)}"${
++      checked ? ' checked="checked"' : ''
++    } /><label for="${esc(row.id)}_mode${index}">${label}</label></li>`;
++  return (
++    `<div class="zbx-mode-field"><ul class="radio-list-control">${radio(0, offLabel, offValue, off)}${radio(1, onLabel, onValue, !off)}</ul>` +
++    `<input type="text" id="${esc(row.id)}" name="${path}" data-modal="" value="${esc(off ? '' : value)}"${
++      off ? ' disabled=""' : ''
++    }${widthAttr(row)} /></div>`
++  );
++}
++
++/** Поля, открываемые в отдельном редакторе (кроме редакторов кода). */
++const EDITABLE_TEXT = new Set(['params', 'posts', 'expression', 'recovery_expression', 'query.filter.formula']);
++
++function renderTextarea(row: FormRow, values: Record<string, FormValue>): string {
++  const html = renderTextLike(row, values, 'textarea');
++  return row.path !== null && EDITABLE_TEXT.has(row.path)
++    ? `<div class="zbx-edit-wrap"><div class="zbx-code-toolbar"><button type="button" class="btn-link js-field-edit" data-path="${esc(row.path)}" title="Open in a separate editor">Edit</button></div>${html}</div>`
++    : html;
++}
++
+ function renderControl(
+   row: FormRow,
+   values: Record<string, FormValue>,
+   opts: RenderOptions,
+ ): string {
++  if (row.path !== null && Object.hasOwn(MODE_LABELS, row.path)) {
++    return renderModeField(row, values, row.path);
++  }
+   switch (row.control) {
+     case 'textarea': {
+       const lang = codeLanguageFor(row, values);
+       return lang === null
+-        ? renderTextLike(row, values, 'textarea')
++        ? renderTextarea(row, values)
+         : renderCodeField(row, values, lang);
+     }
+     case 'select':
+@@ -687,7 +740,7 @@ function renderControl(
+     case 'code': {
+       const lang = codeLanguageFor(row, values);
+       return lang === null
+-        ? renderTextLike(row, values, 'textarea')
++        ? renderTextarea(row, values)
+         : renderCodeField(row, values, lang);
+     }
+     default:
+@@ -708,7 +761,11 @@ function renderRow(row: FormRow, values: Record<string, FormValue>, opts: Render
+     row,
+     values,
+     opts,
+-  )}</div>`;
++  )}${
++    row.optionSource?.kind === 'valuemaps'
++      ? '<button type="button" class="btn-link js-open-valuemaps" title="Open the Value mapping tab">Value mappings…</button>'
++      : ''
++  }</div>`;
+ }
+ 
+ /**
+diff --git a/src/webview/form/selectValue.ts b/src/webview/form/selectValue.ts
+new file mode 100644
+index 0000000..956ae01
+--- /dev/null
++++ b/src/webview/form/selectValue.ts
+@@ -0,0 +1,12 @@
++/// <reference lib="dom" />
++/** Значение из файла, которого нет в списке, добавляется вариантом, а не подменяется. */
++export function setSelectOption(select: HTMLSelectElement, value: string): void {
++  if (!Array.from(select.options).some((o) => o.value === value)) {
++    if (value === '') {
++      select.selectedIndex = 0;
++      return;
++    }
++    select.add(new Option(value, value));
++  }
++  select.value = value;
++}
+diff --git a/src/webview/form/webview.ts b/src/webview/form/webview.ts
+index 3035139..fc40038 100644
+--- a/src/webview/form/webview.ts
++++ b/src/webview/form/webview.ts
+@@ -15,7 +15,8 @@
+  * обновляются на месте (программно, без `edit`); иначе – полная
+  * перерисовка с монтажом редакторов заново.
+  */
+-import { isChecked, renderFormHtml, scalarOf, visibleRowIds } from './render';
++import { setSelectOption } from './selectValue';
++import { isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
+ import {
+   addRow,
+   moveRow,
+@@ -137,6 +138,7 @@ function sendEdit(path: string, value: FormValue): void {
+   if (currentNode === null || path === '') return;
+   currentValues = { ...currentValues, [path]: value };
+   post({ type: 'edit', nodeId: currentNode, path, value });
++  if (typeof value === 'string') queueScriptSync(currentNode, `field/${path}`, value);
+ }
+ 
+ /** Запросить динамические опции для источника (по `data-option-source`). */
+@@ -405,6 +407,8 @@ function initDragSort(container: HTMLElement): void {
+ 
+ /** Запросы на редактирование скрипта: куда записать результат Apply из вкладки VS Code. */
+ interface PendingScript {
++  /** Поле верхнего уровня (иначе – шаг препроцессинга `loc`/`index`). */
++  path?: string;
+   nodeId: string;
+   loc: TableLoc;
+   index: number;
+@@ -454,6 +458,10 @@ function applyScriptResult(msg: Extract<ExtensionMessage, { type: 'script-result
+   if (pending === undefined || pending.nodeId !== currentNode || msg.nodeId !== currentNode) return;
+   // Промежуточные правки из открытой вкладки приходят много раз; финальный (Apply/Discard) – один.
+   if (msg.final) pendingScripts.delete(msg.requestId);
++  if (pending.path !== undefined) {
++    sendEdit(pending.path, msg.value);
++    return;
++  }
+   commitTable(
+     pending.loc.top,
+     updateRow(
+@@ -465,6 +473,42 @@ function applyScriptResult(msg: Extract<ExtensionMessage, { type: 'script-result
+   );
+ }
+ 
++/** Edit у поля формы: открыть во вкладке VS Code; кнопка Value mappings. */
++function initFieldEditor(container: HTMLElement): void {
++  container.addEventListener('click', (e) => {
++    const target = e.target as HTMLElement;
++    if (target.closest('.js-open-valuemaps')) {
++      post({ type: 'open-valuemaps' });
++      return;
++    }
++    const path = target.closest<HTMLElement>('.js-field-edit')?.dataset.path;
++    if (path === undefined || currentNode === null) return;
++    const requestId = nextScriptRequest++;
++    pendingScripts.set(requestId, { nodeId: currentNode, path, loc: { top: path, steps: [] }, index: 0 });
++    const type = scalarOf(currentValues['type']);
++    const ext =
++      path === 'posts'
++        ? ({ JSON: 'json', XML: 'xml' }[scalarOf(currentValues['post_type'])] ?? 'txt')
++        : path === 'params' && (type === 'SCRIPT' || type === 'BROWSER')
++          ? 'js'
++          : path === 'params' && type === 'ODBC'
++            ? 'sql'
++            : path === 'params' && (type === 'SSH' || type === 'TELNET')
++              ? 'sh'
++              : 'txt';
++    const base = scalarOf(currentValues['key']) || scalarOf(currentValues['name']) || 'object';
++    post({
++      type: 'edit-script',
++      requestId,
++      nodeId: currentNode,
++      key: `field/${path}`,
++      name: `${base}-${path}`,
++      value: scalarOf(currentValues[path]),
++      ext,
++    });
++  });
++}
++
+ /** Add / Remove (делегирование на корне; вешается один раз). */
+ function initTableButtons(container: HTMLElement): void {
+   container.addEventListener('click', (e) => {
+@@ -493,8 +537,13 @@ function initTableButtons(container: HTMLElement): void {
+     if (table === null) return;
+     const loc = locOf(table);
+     forceFullRender = true;
++    if (button.closest('[data-blank]') !== null) return; // Remove пустой строки
+     if (button.classList.contains('element-table-add')) {
+       focusTable = loc.steps.length === 0 ? loc.top : null;
++      if (table.querySelector('[data-blank]') !== null) {
++        // Пустая строка уже показана: создаём её в данных и добавляем вторую.
++        currentValues = { ...currentValues, [loc.top]: addRow(currentValues, loc, seedOfTable(table)) };
++      }
+       commitTable(loc.top, addRow(currentValues, loc, seedOfTable(table)));
+       return;
+     }
+@@ -517,6 +566,18 @@ function handleChange(e: Event): void {
+   }
+   const name = target.getAttribute('name') ?? '';
+   if (name === '') return;
++  if (name.startsWith('zbxmode:')) {
++    const path = name.slice('zbxmode:'.length);
++    const value = target.getAttribute('data-set') ?? '';
++    const field = target.closest('.zbx-mode-field')?.querySelector<HTMLInputElement>('[data-modal]');
++    if (field) {
++      field.disabled = isModeOff(path, value);
++      field.value = field.disabled ? '' : value;
++    }
++    sendEdit(path, value);
++    return;
++  }
++  if (target.hasAttribute('data-modal') && e.type === 'input') return;
+   const table = tableOf(target);
+   if (table !== null) {
+     const param = /^parameters\[(\d+)\]$/.exec(name);
+@@ -560,64 +621,19 @@ function handleChange(e: Event): void {
+ 
+ /** Инициализация multiselect-контролов (поиск + выбор опции). */
+ function initPickers(container: HTMLElement): void {
++  // Выбор объекта – такой же список, как остальные; «-None-» очищает значение.
+   container.querySelectorAll<HTMLElement>('.multiselect-control').forEach((control) => {
+-    const box = control.querySelector<HTMLElement>('.multiselect');
+-    const search = control.querySelector<HTMLInputElement>('input[type="text"]');
+     const hidden = control.querySelector<HTMLInputElement>('input[type="hidden"]');
+-    const list = control.querySelector<HTMLUListElement>('.multiselect-available');
+-    if (!box || !search || !list) return;
+-    const sourceKind = box.getAttribute('data-option-source') ?? '';
+-    const options = Array.from(list.querySelectorAll<HTMLLIElement>('[role="option"]'));
+-    const labelOf = (value: string): string =>
+-      options.find((o) => (o.dataset.value ?? '') === value)?.textContent ?? '';
+-    const close = (): void => {
+-      list.hidden = true;
+-      box.classList.remove('active');
+-    };
+-    const filter = (q: string): void => {
+-      const needle = q.trim().toLowerCase();
+-      let shown = 0;
+-      options.forEach((o) => {
+-        const match = needle === '' || (o.textContent ?? '').toLowerCase().includes(needle);
+-        o.hidden = !match;
+-        if (match) shown++;
+-      });
+-      list.hidden = shown === 0;
+-    };
+-    search.addEventListener('focus', () => {
+-      box.classList.add('active');
+-      list.hidden = false;
+-      filter('');
+-      search.select();
+-      if (sourceKind !== '') requestOptions(sourceKind, '');
+-    });
+-    search.addEventListener('input', () => {
+-      filter(search.value);
+-      if (sourceKind !== '') requestOptions(sourceKind, search.value);
+-    });
+-    search.addEventListener('keydown', (ev) => {
+-      if (ev.key === 'Escape') {
+-        close();
+-        search.value = labelOf(hidden?.value ?? '');
+-      }
+-    });
+-    search.addEventListener('blur', () => {
+-      window.setTimeout(() => {
+-        close();
+-        search.value = labelOf(hidden?.value ?? '');
+-      }, 150);
+-    });
+-    options.forEach((option) => {
+-      option.addEventListener('mousedown', (ev) => {
+-        ev.preventDefault();
+-        if (hidden) hidden.value = option.dataset.value ?? '';
+-        search.value = option.textContent ?? '';
+-        options.forEach((other) => other.removeAttribute('aria-selected'));
+-        option.setAttribute('aria-selected', 'true');
+-        close();
+-        if (hidden) sendEdit(hidden.getAttribute('name') ?? '', hidden.value);
+-      });
++    if (!hidden) return;
++    const select = document.createElement('select');
++    select.name = hidden.name;
++    select.id = control.querySelector('input[type="text"]')?.id ?? '';
++    select.add(new Option('-None-', ''));
++    control.querySelectorAll<HTMLElement>('[role="option"]').forEach((o) => {
++      select.add(new Option(o.textContent ?? '', o.dataset.value ?? ''));
+     });
++    setSelectOption(select, hidden.value);
++    control.replaceWith(select);
+   });
+ }
+ 
+@@ -740,12 +756,26 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
+   currentValues = msg.values;
+   renderedValues = msg.values;
+   if (!root) return;
++  // Фокус в таблице переживает перерисовку (первая правка пустой строки).
++  const active = document.activeElement as HTMLInputElement | null;
++  const activeTable = active && root.contains(active) ? tableOf(active) : null;
++  const focused = activeTable && active?.name
++    ? { field: activeTable.dataset.fieldName, row: rowIndexOf(active, activeTable), name: active.name }
++    : null;
+   destroyCodeEditors(codeEditors);
+   closeEnlargeOverlays();
+   root.innerHTML = renderFormHtml(msg.layout, msg.values, renderOpts);
+   initPickers(root);
+   codeEditors = mountCodeEditors(root, codeEditorOptions());
+   restoreExpandedRows(root);
++  if (focused !== null) {
++    const table = Array.from(root.querySelectorAll<HTMLElement>(TABLE_SELECTOR)).find(
++      (t) => t.dataset.fieldName === focused.field,
++    );
++    Array.from((table && rowsOf(table)[focused.row])?.querySelectorAll<HTMLInputElement>('[name]') ?? [])
++      .find((el) => el.name === focused.name)
++      ?.focus();
++  }
+   if (focusTable !== null) {
+     const wanted = focusTable;
+     const added = Array.from(root.querySelectorAll<HTMLElement>(TABLE_SELECTOR)).find(
+@@ -791,9 +821,7 @@ const cellText = (value: FormValue | undefined): string =>
+ 
+ /** Select: нет подходящего варианта – первый (как показывает рендер без `selected`). */
+ function setSelectValue(el: HTMLSelectElement, next: string): void {
+-  if (el.value === next) return;
+-  el.value = next;
+-  if (el.selectedIndex < 0) el.selectedIndex = 0;
++  if (el.value !== next) setSelectOption(el, next);
+ }
+ 
+ /** Состояние «Custom on fail» шага по значению error_handler. */
+@@ -843,7 +871,23 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
+       }
+       return;
+     }
+-    const value = values[name];
++    if (el.dataset.mode !== undefined) {
++      const path = name.slice('zbxmode:'.length);
++      const fallback = [...rowsById.values()].find((r) => r.path === path)?.defaultValue ?? '';
++      const off = isModeOff(path, scalarOf(values[path] ?? fallback));
++      (el as HTMLInputElement).checked = off === (el.dataset.mode === '0');
++      return;
++    }
++    const value =
++      values[name] ?? (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'radio'
++        ? [...rowsById.values()].find((r) => r.path === name)?.defaultValue
++        : undefined);
++    if (el instanceof HTMLInputElement && el.dataset.modal !== undefined) {
++      el.disabled = isModeOff(name, scalarOf(value));
++      const text = el.disabled ? '' : scalarOf(value);
++      if (el.value !== text) el.value = text;
++      return;
++    }
+     if (el instanceof HTMLInputElement) {
+       if (el.type === 'checkbox') {
+         const row = rowsById.get(el.id);
+@@ -923,6 +967,9 @@ function handleMessage(raw: unknown): void {
+     case 'script-result':
+       applyScriptResult(msg);
+       break;
++    case 'activate-tab':
++      if (root) activateTab(root, msg.tab);
++      break;
+     case 'diagnostics':
+       applyDiagnostics(msg);
+       break;
+@@ -937,6 +984,7 @@ if (root) {
+   initTableButtons(root);
+   initDragSort(root);
+   initScriptEditor(root);
++  initFieldEditor(root);
+   root.addEventListener('change', handleChange);
+   root.addEventListener('input', (e) => {
+     const target = e.target as HTMLElement;
+@@ -947,6 +995,7 @@ if (root) {
+     ) {
+       return; // picker обрабатывает отдельно
+     }
++    if (target.closest('[data-blank]')) return; // пустая строка пишется по change
+     handleChange(e);
+   });
+   // H2: «Открыть крупно» – оверлей с большим редактором того же поля
+diff --git a/src/webview/styles/zbx-form.css b/src/webview/styles/zbx-form.css
+index bd9ea01..4c8891d 100644
+--- a/src/webview/styles/zbx-form.css
++++ b/src/webview/styles/zbx-form.css
+@@ -936,7 +936,7 @@
+   justify-content: flex-end;
+ }
+ 
+-.zbx-form .zbx-code-toolbar .zbx-code-enlarge {
++.zbx-form .zbx-code-toolbar .js-field-edit {
+   height: auto;
+   min-height: 20px;
+   padding: 0 6px;
+@@ -1240,3 +1240,7 @@
+   white-space: pre;
+   overflow: auto;
+ }
++
++/* Переключатели режима, кнопки у полей. */
++.zbx-mode-field { display: flex; align-items: center; gap: 8px; }
++.zbx-edit-wrap { display: inline-flex; flex-direction: column; max-width: 100%; }
+diff --git a/test/forms/structure.spec.ts b/test/forms/structure.spec.ts
+index c3c7088..c43d9f1 100644
+--- a/test/forms/structure.spec.ts
++++ b/test/forms/structure.spec.ts
+@@ -258,7 +258,9 @@ describe('item: структура совпадает с эталоном', () =
+ 
+   /** Тип контрола по маркерам (эталон и наша разметка – одни классы). */
+   const classifyControl = (window: string): string => {
+-    if (/radio-list-control|data-field-type="radio-list"/.test(window)) return 'radio';
++    // Timeout/History/Trends: переключатель режима + текстовое поле.
++  if (/zbx-mode-field/.test(window)) return 'text';
++  if (/radio-list-control|data-field-type="radio-list"/.test(window)) return 'radio';
+     if (/class="checkbox-radio"/.test(window)) return 'checkbox';
+     if (/multiselect/.test(window)) return 'multiselect';
+     if (/<table|data-field-type="set"/.test(window)) return 'table';
+diff --git a/test/unit/forms-code.test.ts b/test/unit/forms-code.test.ts
+index 1c3f43d..3888eba 100644
+--- a/test/unit/forms-code.test.ts
++++ b/test/unit/forms-code.test.ts
+@@ -179,7 +179,7 @@ describe('render: плейсхолдеры полей кода', () => {
+       '<textarea class="zbx-code-fallback" id="script" name="params" rows="5" aria-required="true">return 1;</textarea>',
+     );
+     expect(html).toContain(
+-      '<button type="button" class="btn-link zbx-code-enlarge" data-path="params" data-lang="javascript" title="Открыть крупно">Открыть крупно</button>',
++      '<button type="button" class="btn-link js-field-edit" data-path="params" data-lang="javascript" title="Open in a separate editor">Edit</button>',
+     );
+     expect(html).toContain('<div class="zbx-code-editor"></div>');
+   });
+diff --git a/test/unit/forms-render.test.ts b/test/unit/forms-render.test.ts
+index 5f25e8b..e405757 100644
+--- a/test/unit/forms-render.test.ts
++++ b/test/unit/forms-render.test.ts
+@@ -160,11 +160,11 @@ describe('renderFormHtml: таблицы', () => {
+     expect(html).toContain('value="c"');
+   });
+ 
+-  it('пустая таблица: заголовок и Add, строк нет', () => {
++  it('пустая таблица: заголовок, пустая строка для ввода и Add', () => {
+     const html = renderFormHtml(itemLayout, { tags: [] }, V82);
+     expect(html).toContain('<th>Name</th>');
+     expect(html).toContain('element-table-add');
+-    expect(html).not.toContain('class="form_row"');
++    expect(html).toContain('class="form_row" data-blank=""');
+   });
+ 
+   it('колонка с visibleIf скрыта в строке (EXISTS без value)', () => {
+diff --git a/test/unit/model.test.ts b/test/unit/model.test.ts
+index 290a95a..a7f2679 100644
+--- a/test/unit/model.test.ts
++++ b/test/unit/model.test.ts
+@@ -16,7 +16,7 @@ describe('buildModel', () => {
+     expect(model.roots).toEqual(['templates-root']);
+     const root = model.nodes.get('templates-root')!;
+     expect(root.kind).toBe('templates-root');
+-    expect(root.label).toBe('Шаблоны');
++    expect(root.label).toBe('Templates');
+     // Один шаблон в файле
+     expect(root.children).toHaveLength(1);
+     const tpl = model.nodes.get(root.children[0])!;
+@@ -172,7 +172,7 @@ describe('Root triggers linking', () => {
+     expect(trig.label).toBe('CPU load');
+   });
+ 
+-  it('creates a "Без привязки" group for an unlinked root trigger', () => {
++  it('creates a "Unlinked" group for an unlinked root trigger', () => {
+     const text = `zabbix_export:
+   version: '8.2'
+   templates:
+@@ -189,6 +189,6 @@ describe('Root triggers linking', () => {
+       .map((id) => model.nodes.get(id)!)
+       .find((n) => n.kind === 'triggers' && n.unlinked);
+     expect(unlinked).toBeDefined();
+-    expect(unlinked!.label).toBe('Без привязки');
++    expect(unlinked!.label).toBe('Unlinked');
+   });
+ });
+diff --git a/test/webview/interaction.test.ts b/test/webview/interaction.test.ts
+index 42eb765..bb8eb13 100644
+--- a/test/webview/interaction.test.ts
++++ b/test/webview/interaction.test.ts
+@@ -135,7 +135,7 @@ describe('таблицы: Add / Remove / правка ячейки', () => {
+   it('Add работает и в пустой таблице', () => {
+     const h = open('template', {});
+     h.click(h.doc.querySelector('#tags-tab .element-table-add')!);
+-    expect(edits(h).at(-1)).toMatchObject({ path: 'tags', value: [{ tag: '' }] });
++    expect(edits(h).at(-1)).toMatchObject({ path: 'tags', value: [{ tag: '' }, { tag: '' }] });
+   });
+ 
+   it('Remove удаляет нужную запись', () => {

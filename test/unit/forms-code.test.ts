@@ -179,7 +179,7 @@ describe('render: плейсхолдеры полей кода', () => {
       '<textarea class="zbx-code-fallback" id="script" name="params" rows="5" aria-required="true">return 1;</textarea>',
     );
     expect(html).toContain(
-      '<button type="button" class="btn-link zbx-code-enlarge" data-path="params" data-lang="javascript" title="Открыть крупно">Открыть крупно</button>',
+      '<button type="button" class="btn-link js-field-edit" data-path="params" data-lang="javascript" title="Open in a separate editor">Edit</button>',
     );
     expect(html).toContain('<div class="zbx-code-editor"></div>');
   });

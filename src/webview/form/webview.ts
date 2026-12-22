@@ -15,7 +15,8 @@
  * обновляются на месте (программно, без `edit`); иначе – полная
  * перерисовка с монтажом редакторов заново.
  */
-import { isChecked, renderFormHtml, scalarOf, visibleRowIds } from './render';
+import { setSelectOption } from './selectValue';
+import { isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
 import {
   addRow,
   moveRow,
@@ -137,6 +138,7 @@ function sendEdit(path: string, value: FormValue): void {
   if (currentNode === null || path === '') return;
   currentValues = { ...currentValues, [path]: value };
   post({ type: 'edit', nodeId: currentNode, path, value });
+  if (typeof value === 'string') queueScriptSync(currentNode, `field/${path}`, value);
 }
 
 /** Запросить динамические опции для источника (по `data-option-source`). */
@@ -405,6 +407,8 @@ function initDragSort(container: HTMLElement): void {
 
 /** Запросы на редактирование скрипта: куда записать результат Apply из вкладки VS Code. */
 interface PendingScript {
+  /** Поле верхнего уровня (иначе – шаг препроцессинга `loc`/`index`). */
+  path?: string;
   nodeId: string;
   loc: TableLoc;
   index: number;
@@ -454,6 +458,10 @@ function applyScriptResult(msg: Extract<ExtensionMessage, { type: 'script-result
   if (pending === undefined || pending.nodeId !== currentNode || msg.nodeId !== currentNode) return;
   // Промежуточные правки из открытой вкладки приходят много раз; финальный (Apply/Discard) – один.
   if (msg.final) pendingScripts.delete(msg.requestId);
+  if (pending.path !== undefined) {
+    sendEdit(pending.path, msg.value);
+    return;
+  }
   commitTable(
     pending.loc.top,
     updateRow(
@@ -463,6 +471,42 @@ function applyScriptResult(msg: Extract<ExtensionMessage, { type: 'script-result
       (rec) => setStepParam(rec, 0, msg.value) as Record<string, FormValue>,
     ),
   );
+}
+
+/** Edit у поля формы: открыть во вкладке VS Code; кнопка Value mappings. */
+function initFieldEditor(container: HTMLElement): void {
+  container.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('.js-open-valuemaps')) {
+      post({ type: 'open-valuemaps' });
+      return;
+    }
+    const path = target.closest<HTMLElement>('.js-field-edit')?.dataset.path;
+    if (path === undefined || currentNode === null) return;
+    const requestId = nextScriptRequest++;
+    pendingScripts.set(requestId, { nodeId: currentNode, path, loc: { top: path, steps: [] }, index: 0 });
+    const type = scalarOf(currentValues['type']);
+    const ext =
+      path === 'posts'
+        ? ({ JSON: 'json', XML: 'xml' }[scalarOf(currentValues['post_type'])] ?? 'txt')
+        : path === 'params' && (type === 'SCRIPT' || type === 'BROWSER')
+          ? 'js'
+          : path === 'params' && type === 'ODBC'
+            ? 'sql'
+            : path === 'params' && (type === 'SSH' || type === 'TELNET')
+              ? 'sh'
+              : 'txt';
+    const base = scalarOf(currentValues['key']) || scalarOf(currentValues['name']) || 'object';
+    post({
+      type: 'edit-script',
+      requestId,
+      nodeId: currentNode,
+      key: `field/${path}`,
+      name: `${base}-${path}`,
+      value: scalarOf(currentValues[path]),
+      ext,
+    });
+  });
 }
 
 /** Add / Remove (делегирование на корне; вешается один раз). */
@@ -493,8 +537,13 @@ function initTableButtons(container: HTMLElement): void {
     if (table === null) return;
     const loc = locOf(table);
     forceFullRender = true;
+    if (button.closest('[data-blank]') !== null) return; // Remove пустой строки
     if (button.classList.contains('element-table-add')) {
       focusTable = loc.steps.length === 0 ? loc.top : null;
+      if (table.querySelector('[data-blank]') !== null) {
+        // Пустая строка уже показана: создаём её в данных и добавляем вторую.
+        currentValues = { ...currentValues, [loc.top]: addRow(currentValues, loc, seedOfTable(table)) };
+      }
       commitTable(loc.top, addRow(currentValues, loc, seedOfTable(table)));
       return;
     }
@@ -517,6 +566,18 @@ function handleChange(e: Event): void {
   }
   const name = target.getAttribute('name') ?? '';
   if (name === '') return;
+  if (name.startsWith('zbxmode:')) {
+    const path = name.slice('zbxmode:'.length);
+    const value = target.getAttribute('data-set') ?? '';
+    const field = target.closest('.zbx-mode-field')?.querySelector<HTMLInputElement>('[data-modal]');
+    if (field) {
+      field.disabled = isModeOff(path, value);
+      field.value = field.disabled ? '' : value;
+    }
+    sendEdit(path, value);
+    return;
+  }
+  if (target.hasAttribute('data-modal') && e.type === 'input') return;
   const table = tableOf(target);
   if (table !== null) {
     const param = /^parameters\[(\d+)\]$/.exec(name);
@@ -560,64 +621,19 @@ function handleChange(e: Event): void {
 
 /** Инициализация multiselect-контролов (поиск + выбор опции). */
 function initPickers(container: HTMLElement): void {
+  // Выбор объекта – такой же список, как остальные; «-None-» очищает значение.
   container.querySelectorAll<HTMLElement>('.multiselect-control').forEach((control) => {
-    const box = control.querySelector<HTMLElement>('.multiselect');
-    const search = control.querySelector<HTMLInputElement>('input[type="text"]');
     const hidden = control.querySelector<HTMLInputElement>('input[type="hidden"]');
-    const list = control.querySelector<HTMLUListElement>('.multiselect-available');
-    if (!box || !search || !list) return;
-    const sourceKind = box.getAttribute('data-option-source') ?? '';
-    const options = Array.from(list.querySelectorAll<HTMLLIElement>('[role="option"]'));
-    const labelOf = (value: string): string =>
-      options.find((o) => (o.dataset.value ?? '') === value)?.textContent ?? '';
-    const close = (): void => {
-      list.hidden = true;
-      box.classList.remove('active');
-    };
-    const filter = (q: string): void => {
-      const needle = q.trim().toLowerCase();
-      let shown = 0;
-      options.forEach((o) => {
-        const match = needle === '' || (o.textContent ?? '').toLowerCase().includes(needle);
-        o.hidden = !match;
-        if (match) shown++;
-      });
-      list.hidden = shown === 0;
-    };
-    search.addEventListener('focus', () => {
-      box.classList.add('active');
-      list.hidden = false;
-      filter('');
-      search.select();
-      if (sourceKind !== '') requestOptions(sourceKind, '');
+    if (!hidden) return;
+    const select = document.createElement('select');
+    select.name = hidden.name;
+    select.id = control.querySelector('input[type="text"]')?.id ?? '';
+    select.add(new Option('-None-', ''));
+    control.querySelectorAll<HTMLElement>('[role="option"]').forEach((o) => {
+      select.add(new Option(o.textContent ?? '', o.dataset.value ?? ''));
     });
-    search.addEventListener('input', () => {
-      filter(search.value);
-      if (sourceKind !== '') requestOptions(sourceKind, search.value);
-    });
-    search.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') {
-        close();
-        search.value = labelOf(hidden?.value ?? '');
-      }
-    });
-    search.addEventListener('blur', () => {
-      window.setTimeout(() => {
-        close();
-        search.value = labelOf(hidden?.value ?? '');
-      }, 150);
-    });
-    options.forEach((option) => {
-      option.addEventListener('mousedown', (ev) => {
-        ev.preventDefault();
-        if (hidden) hidden.value = option.dataset.value ?? '';
-        search.value = option.textContent ?? '';
-        options.forEach((other) => other.removeAttribute('aria-selected'));
-        option.setAttribute('aria-selected', 'true');
-        close();
-        if (hidden) sendEdit(hidden.getAttribute('name') ?? '', hidden.value);
-      });
-    });
+    setSelectOption(select, hidden.value);
+    control.replaceWith(select);
   });
 }
 
@@ -740,12 +756,26 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
   currentValues = msg.values;
   renderedValues = msg.values;
   if (!root) return;
+  // Фокус в таблице переживает перерисовку (первая правка пустой строки).
+  const active = document.activeElement as HTMLInputElement | null;
+  const activeTable = active && root.contains(active) ? tableOf(active) : null;
+  const focused = activeTable && active?.name
+    ? { field: activeTable.dataset.fieldName, row: rowIndexOf(active, activeTable), name: active.name }
+    : null;
   destroyCodeEditors(codeEditors);
   closeEnlargeOverlays();
   root.innerHTML = renderFormHtml(msg.layout, msg.values, renderOpts);
   initPickers(root);
   codeEditors = mountCodeEditors(root, codeEditorOptions());
   restoreExpandedRows(root);
+  if (focused !== null) {
+    const table = Array.from(root.querySelectorAll<HTMLElement>(TABLE_SELECTOR)).find(
+      (t) => t.dataset.fieldName === focused.field,
+    );
+    Array.from((table && rowsOf(table)[focused.row])?.querySelectorAll<HTMLInputElement>('[name]') ?? [])
+      .find((el) => el.name === focused.name)
+      ?.focus();
+  }
   if (focusTable !== null) {
     const wanted = focusTable;
     const added = Array.from(root.querySelectorAll<HTMLElement>(TABLE_SELECTOR)).find(
@@ -791,9 +821,7 @@ const cellText = (value: FormValue | undefined): string =>
 
 /** Select: нет подходящего варианта – первый (как показывает рендер без `selected`). */
 function setSelectValue(el: HTMLSelectElement, next: string): void {
-  if (el.value === next) return;
-  el.value = next;
-  if (el.selectedIndex < 0) el.selectedIndex = 0;
+  if (el.value !== next) setSelectOption(el, next);
 }
 
 /** Состояние «Custom on fail» шага по значению error_handler. */
@@ -843,7 +871,23 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
       }
       return;
     }
-    const value = values[name];
+    if (el.dataset.mode !== undefined) {
+      const path = name.slice('zbxmode:'.length);
+      const fallback = [...rowsById.values()].find((r) => r.path === path)?.defaultValue ?? '';
+      const off = isModeOff(path, scalarOf(values[path] ?? fallback));
+      (el as HTMLInputElement).checked = off === (el.dataset.mode === '0');
+      return;
+    }
+    const value =
+      values[name] ?? (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'radio'
+        ? [...rowsById.values()].find((r) => r.path === name)?.defaultValue
+        : undefined);
+    if (el instanceof HTMLInputElement && el.dataset.modal !== undefined) {
+      el.disabled = isModeOff(name, scalarOf(value));
+      const text = el.disabled ? '' : scalarOf(value);
+      if (el.value !== text) el.value = text;
+      return;
+    }
     if (el instanceof HTMLInputElement) {
       if (el.type === 'checkbox') {
         const row = rowsById.get(el.id);
@@ -923,6 +967,9 @@ function handleMessage(raw: unknown): void {
     case 'script-result':
       applyScriptResult(msg);
       break;
+    case 'activate-tab':
+      if (root) activateTab(root, msg.tab);
+      break;
     case 'diagnostics':
       applyDiagnostics(msg);
       break;
@@ -937,6 +984,7 @@ if (root) {
   initTableButtons(root);
   initDragSort(root);
   initScriptEditor(root);
+  initFieldEditor(root);
   root.addEventListener('change', handleChange);
   root.addEventListener('input', (e) => {
     const target = e.target as HTMLElement;
@@ -947,6 +995,7 @@ if (root) {
     ) {
       return; // picker обрабатывает отдельно
     }
+    if (target.closest('[data-blank]')) return; // пустая строка пишется по change
     handleChange(e);
   });
   // H2: «Открыть крупно» – оверлей с большим редактором того же поля

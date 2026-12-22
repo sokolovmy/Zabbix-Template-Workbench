@@ -87,7 +87,7 @@ export function createTreeProvider(
     if (node.range) {
       item.command = {
         command: 'zabbix-template-workbench.revealInEditor',
-        title: 'Перейти к тексту',
+        title: 'Go to text',
         arguments: [node.id],
       };
     }

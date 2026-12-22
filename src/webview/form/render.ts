@@ -186,7 +186,12 @@ function optionsHtml(options: FormOption[], current: string, version?: string): 
       option.label,
     )}</option>`;
   }
-  return open ? out + '</optgroup>' : out;
+  if (open) out += '</optgroup>';
+  // Введённое вручную значение: отдельный вариант, чтобы список его не подменил.
+  if (current !== '' && !options.some((option) => option.value === current)) {
+    out += `<option value="${esc(current)}" selected="selected">${esc(current)}</option>`;
+  }
+  return out;
 }
 
 /**
@@ -332,7 +337,8 @@ function renderCheckbox(row: FormRow, values: Record<string, FormValue>): string
 }
 
 function renderTextLike(row: FormRow, values: Record<string, FormValue>, tag: string): string {
-  const value = esc(scalarOf(row.path === null ? undefined : values[row.path]));
+  const raw = row.path === null ? undefined : values[row.path];
+  const value = esc(raw === undefined ? (row.defaultValue ?? '') : scalarOf(raw));
   const required = row.required === true ? ' aria-required="true"' : '';
   if (tag === 'textarea') {
     return `<textarea id="${esc(row.id)}" name="${esc(row.path ?? row.id)}" rows="7"${required}${widthAttr(
@@ -357,7 +363,7 @@ function renderCellControl(
   // не отредактировать – показываем только для чтения, правка – в тексте.
   const readonly =
     Array.isArray(raw) && raw.length > 1
-      ? ' readonly="" title="Несколько значений – правьте в тексте файла"'
+      ? ' readonly="" title="Multiple values – edit them in the file text"'
       : '';
   const required = column.required === true ? ' aria-required="true"' : '';
   const idAttr = id === undefined ? '' : ` id="${esc(id)}"`;
@@ -419,11 +425,14 @@ function renderNestedTable(group: TableColumn, record: Record<string, FormValue>
 }
 
 function renderTable(row: FormRow, values: Record<string, FormValue>): string {
-  const records = recordsOf(row.path === null ? undefined : values[row.path]);
+  const stored = recordsOf(row.path === null ? undefined : values[row.path]);
   const columns = row.columns ?? [];
   const nestedColumns = columns.filter(hasNestedColumns);
   const expandable = nestedColumns.length > 0;
   const detailsColspan = columns.length + (expandable ? 3 : 2);
+  // Пустая таблица показывает строку для ввода; в файл она попадает после правки.
+  const blank = stored.length === 0 && !expandable;
+  const records: Record<string, FormValue>[] = blank ? [{}] : stored;
   const body = records
     .map((record, index) => {
       const cells = columns
@@ -437,7 +446,7 @@ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
           return renderCell(column, record);
         })
         .join('');
-      const summary = `<tr class="form_row"><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${
+      const summary = `<tr class="form_row"${blank ? ' data-blank=""' : ''}><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${
         expandable
           ? `<td class="nowrap top"><button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-${esc(
               row.id,
@@ -636,9 +645,9 @@ function renderCodeField(
     `<div class="zbx-code-field${widthClass(row)}" data-path="${esc(path)}" data-lang="${lang}" data-row="${esc(
       row.id,
     )}">` +
-    `<div class="zbx-code-toolbar"><button type="button" class="btn-link zbx-code-enlarge" data-path="${esc(
+    `<div class="zbx-code-toolbar"><button type="button" class="btn-link js-field-edit" data-path="${esc(
       path,
-    )}" data-lang="${lang}" title="Открыть крупно">Открыть крупно</button></div>` +
+    )}" data-lang="${lang}" title="Open in a separate editor">Edit</button></div>` +
     `<textarea class="zbx-code-fallback" id="${esc(row.id)}" name="${esc(path)}" rows="5"${required}>${value}</textarea>` +
     `<div class="zbx-code-editor"></div>` +
     `</div>`
@@ -662,16 +671,60 @@ function renderStepCellCode(
   );
 }
 
+/** Строки, у которых есть переключатель режима рядом с полем. */
+const MODE_LABELS: Record<string, [string, string]> = {
+  timeout: ['Global', 'Override'],
+  history: ['Do not store', 'Store up to'],
+  trends: ['Do not store', 'Store up to'],
+};
+
+/** Первый режим (Global / Do not store) выключает поле ввода. */
+export const isModeOff = (path: string, value: string): boolean =>
+  path === 'timeout' ? value === '' : value === '0';
+
+function renderModeField(row: FormRow, values: Record<string, FormValue>, path: string): string {
+  const raw = values[path];
+  const def = row.defaultValue ?? '';
+  const value = raw === undefined ? def : scalarOf(raw);
+  const off = isModeOff(path, value);
+  const [offLabel, onLabel] = MODE_LABELS[path]!;
+  const offValue = path === 'timeout' ? '' : '0';
+  const onValue = path === 'timeout' ? '3s' : def;
+  const radio = (index: number, label: string, set: string, checked: boolean): string =>
+    `<li><input type="radio" id="${esc(row.id)}_mode${index}" name="zbxmode:${path}" data-mode="${index}" data-set="${esc(set)}"${
+      checked ? ' checked="checked"' : ''
+    } /><label for="${esc(row.id)}_mode${index}">${label}</label></li>`;
+  return (
+    `<div class="zbx-mode-field"><ul class="radio-list-control">${radio(0, offLabel, offValue, off)}${radio(1, onLabel, onValue, !off)}</ul>` +
+    `<input type="text" id="${esc(row.id)}" name="${path}" data-modal="" value="${esc(off ? '' : value)}"${
+      off ? ' disabled=""' : ''
+    }${widthAttr(row)} /></div>`
+  );
+}
+
+/** Поля, открываемые в отдельном редакторе (кроме редакторов кода). */
+const EDITABLE_TEXT = new Set(['params', 'posts', 'expression', 'recovery_expression', 'query.filter.formula']);
+
+function renderTextarea(row: FormRow, values: Record<string, FormValue>): string {
+  const html = renderTextLike(row, values, 'textarea');
+  return row.path !== null && EDITABLE_TEXT.has(row.path)
+    ? `<div class="zbx-edit-wrap"><div class="zbx-code-toolbar"><button type="button" class="btn-link js-field-edit" data-path="${esc(row.path)}" title="Open in a separate editor">Edit</button></div>${html}</div>`
+    : html;
+}
+
 function renderControl(
   row: FormRow,
   values: Record<string, FormValue>,
   opts: RenderOptions,
 ): string {
+  if (row.path !== null && Object.hasOwn(MODE_LABELS, row.path)) {
+    return renderModeField(row, values, row.path);
+  }
   switch (row.control) {
     case 'textarea': {
       const lang = codeLanguageFor(row, values);
       return lang === null
-        ? renderTextLike(row, values, 'textarea')
+        ? renderTextarea(row, values)
         : renderCodeField(row, values, lang);
     }
     case 'select':
@@ -687,7 +740,7 @@ function renderControl(
     case 'code': {
       const lang = codeLanguageFor(row, values);
       return lang === null
-        ? renderTextLike(row, values, 'textarea')
+        ? renderTextarea(row, values)
         : renderCodeField(row, values, lang);
     }
     default:
@@ -708,7 +761,11 @@ function renderRow(row: FormRow, values: Record<string, FormValue>, opts: Render
     row,
     values,
     opts,
-  )}</div>`;
+  )}${
+    row.optionSource?.kind === 'valuemaps'
+      ? '<button type="button" class="btn-link js-open-valuemaps" title="Open the Value mapping tab">Value mappings…</button>'
+      : ''
+  }</div>`;
 }
 
 /**

@@ -25,6 +25,8 @@ export interface ScriptRequest {
   /** Имя вкладки без расширения (`item-key-step-1`). */
   name: string;
   value: string;
+  /** Расширение файла вкладки (подсветка), по умолчанию `js`. */
+  ext?: string;
 }
 
 export interface ScriptEditor {
@@ -88,12 +90,12 @@ export function changedSpan(
 }
 
 /** Имя файла вкладки: безопасные символы, не пустое, не длиннее 60. */
-export function scriptFileName(name: string): string {
+export function scriptFileName(name: string, ext = 'js'): string {
   const safe = name
     .replace(/[^A-Za-z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
-  return `${safe === '' ? 'script' : safe}.js`;
+  return `${safe === '' ? 'script' : safe}.${ext}`;
 }
 
 export function createScriptEditor(
@@ -208,9 +210,9 @@ export function createScriptEditor(
       break; // за время ожидания вкладку закрыли – открываем заново
     }
 
-    let fileName = scriptFileName(request.name);
+    let fileName = scriptFileName(request.name, request.ext);
     if (files.has(`/${fileName}`)) {
-      fileName = scriptFileName(`${request.name}-${request.requestId}`);
+      fileName = scriptFileName(`${request.name}-${request.requestId}`, request.ext);
     }
     const uri = vscode.Uri.parse(`${SCRIPT_SCHEME}:/${fileName}`);
     files.set(uri.path, encoder.encode(request.value));

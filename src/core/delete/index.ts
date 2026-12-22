@@ -1097,7 +1097,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
           addMod(
             'graph_yaxis',
             graph.name,
-            'ось ymin_item_1',
+            'ymin_item_1 axis',
             graph.ymin.editPath,
             graph.ymin.range,
           );
@@ -1106,7 +1106,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
           addMod(
             'graph_yaxis',
             graph.name,
-            'ось ymax_item_1',
+            'ymax_item_1 axis',
             graph.ymax.editPath,
             graph.ymax.range,
           );
@@ -1123,7 +1123,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
       return;
     }
     for (const s of matching) {
-      addMod('graph_item', graph.name, `элемент ${s.host}/${s.key}`, s.editPath, s.range);
+      addMod('graph_item', graph.name, `item ${s.host}/${s.key}`, s.editPath, s.range);
     }
   }
 
@@ -1160,7 +1160,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
             addMod(
               'dashboard_field',
               owner,
-              `поле виджета (${site.host}/${site.key})`,
+              `widget field (${site.host}/${site.key})`,
               site.editPath,
               site.range,
             );
@@ -1171,7 +1171,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
             addMod(
               'screen_item',
               owner,
-              `элемент экрана (${site.host}/${site.key})`,
+              `screen element (${site.host}/${site.key})`,
               site.editPath,
               site.range,
             );
@@ -1191,7 +1191,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
               addMod(
                 'trigger_dependency',
                 t.name,
-                `зависимость от «${obj.name}»`,
+                `dependency on “${obj.name}”`,
                 dep.editPath,
                 dep.range,
               );
@@ -1206,7 +1206,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
             addMod(
               'valuemap',
               o.name,
-              'тег valuemap',
+              'valuemap tag',
               [...o.editPath, 'valuemap'],
               o.vmRange ?? o.range,
             );
@@ -1221,7 +1221,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
             addMod(
               'dashboard_field',
               owner,
-              `поле виджета (граф «${obj.name}»)`,
+              `widget field (graph “${obj.name}”)`,
               site.editPath,
               site.range,
             );
@@ -1232,7 +1232,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
             addMod(
               'screen_item',
               owner,
-              `элемент экрана (граф «${obj.name}»)`,
+              `screen element (graph “${obj.name}”)`,
               site.editPath,
               site.range,
             );
@@ -1247,7 +1247,7 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
             addMod(
               'linked_template',
               site.owner,
-              `связанный шаблон «${site.name}»`,
+              `linked template “${site.name}”`,
               site.editPath,
               site.range,
             );
