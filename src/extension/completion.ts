@@ -3,6 +3,7 @@
  * Использует ядро `src/core/complete/` и схемы из `schemas/`; контекст
  * находится по AST (форматы yaml/xml/json), вставки – по формату.
  */
+import { completeScript } from './scriptComplete';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type {
@@ -11,6 +12,7 @@ import type {
 } from '../../docs/contracts/complete';
 import type { AstDocumentNode, AstMappingNode, AstNode } from '../../docs/contracts/ast';
 import type { Rule, ValueMapNode, ValueNode } from '../../docs/contracts/diagnostics';
+import { escapeValue, templateValues } from './templateComplete';
 import { completeAt } from '../core/complete';
 import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
 import type { DocumentInfo } from '../core/document';
@@ -294,11 +296,26 @@ export function createCompletionProvider(
       _token: import('vscode').CancellationToken,
       _context: import('vscode').CompletionContext,
     ): import('vscode').ProviderResult<import('vscode').CompletionItem[]> {
+      if (document.uri?.scheme === 'zbx-script') return completeScript(vscode, document, position);
       const text = document.getText();
       const info = parseDocument(text, document.languageId);
       if (!info.version) return [];
 
       const offset = document.offsetAt(position);
+      const language = document.languageId;
+      const found = templateValues(text, offset, language);
+      // `{` и `#` вызывают только подсказку макросов, не ключи схемы.
+      const trigger = _context?.triggerCharacter;
+      if ((trigger === '{' || trigger === '#') && !found?.typed.startsWith('{')) return [];
+      if (found && found.values.length > 0) {
+        const range = new vscode.Range(position.translate(0, -found.typed.length), position);
+        return found.values.map((value) => {
+          const ci = new vscode.CompletionItem(value, vscode.CompletionItemKind.Value);
+          ci.range = range;
+          ci.insertText = escapeValue(value, language);
+          return ci;
+        });
+      }
       const ctx = contextFromInfo(info, offset, info.version, schemasDir, text);
       if (!ctx) return [];
 
@@ -307,8 +324,8 @@ export function createCompletionProvider(
     },
   };
 
-  const selector = DOCUMENT_SELECTOR;
-  return vscode.languages.registerCompletionItemProvider(selector, provider);
+  const selector = [...DOCUMENT_SELECTOR, { scheme: 'zbx-script' }];
+  return vscode.languages.registerCompletionItemProvider(selector, provider, '{', '#');
 }
 
 function toVscodeCompletionItem(

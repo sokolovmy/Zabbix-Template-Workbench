@@ -145,6 +145,8 @@ export interface FormTab {
 
 /** Раскладка формы: только данные, по вкладкам → секциям → строкам. */
 export interface FormLayout {
+  /** Данные автодополнения (LLD-макросы, ключи). */
+  completions?: { macros: string[]; keys: string[] };
   kind: FormKind;
   tabs: FormTab[];
 }
@@ -202,6 +204,8 @@ export type ExtensionMessage =
    */
   | { type: 'script-result'; requestId: number; nodeId: string; value: string; final: boolean }
   | { type: 'activate-tab'; tab: string }
+  /** Команда «показать подсказки» для поля с фокусом. */
+  | { type: 'suggest' }
   | { type: 'diagnostics'; entries: { path: string; message: string; severity: string }[] };
 
 /**

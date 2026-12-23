@@ -1,0 +1,54 @@
+/** Подсказки в файле шаблона (YAML, XML, JSON): `key`, `master_item.key`, `units`. */
+import { macrosAt } from '../core/complete/scope';
+import { ITEM_KEYS, UNITS } from '../core/complete/values';
+import { locateObjects, valueAtPath } from '../core/form/locate';
+
+export interface TemplateValues {
+  /** Уже набранная часть значения – её заменяет подсказка. */
+  typed: string;
+  values: string[];
+}
+
+const FIELD: Record<string, RegExp> = {
+  yaml: /^\s*(?:- )?(key|units):\s*['"]?([^'"]*)$/,
+  xml: /<(key|units)>([^<]*)$/,
+  json: /"(key|units)"\s*:\s*"((?:\\.|[^"\\])*)$/,
+};
+const MASTER = /(?:master_item:|<master_item>|"master_item"\s*:\s*\{)\s*$/;
+const TYPE = /(?:^\s*type:\s*|<type>|"type"\s*:\s*")(\w+)/m;
+
+export function templateValues(text: string, offset: number, language: string): TemplateValues | null {
+  const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+  const line = text.slice(lineStart, offset);
+  const macro = /\{#[A-Z0-9_.]*$/.exec(line)?.[0];
+  if (macro !== undefined) {
+    // Без недописанного макроса документ разбирается (иначе `{` ломает YAML).
+    const clean = text.slice(0, offset - macro.length) + text.slice(offset);
+    return { typed: macro, values: macrosAt(clean, offset - macro.length) };
+  }
+  const match = FIELD[language]?.exec(line);
+  if (!match) return null;
+  const [, field, typed = ''] = match;
+  if (field === 'units') return { typed, values: UNITS };
+  const before = text.slice(0, lineStart + match.index);
+  if (MASTER.test(before)) {
+    const values = locateObjects(text)
+      .filter((o) => o.kind === 'item' || o.kind === 'item-prototype')
+      .map((o) => valueAtPath(o.value, 'key'))
+      .filter((k): k is string => typeof k === 'string');
+    return { typed, values };
+  }
+  // `type` ищется рядом с полем; без него считаем элемент агентским.
+  const near = [...before.split('\n').slice(-9), ...text.slice(offset).split('\n').slice(1, 8)];
+  const type = TYPE.exec(near.join('\n'))?.[1] ?? 'ZABBIX_PASSIVE';
+  return { typed, values: ITEM_KEYS[type] ?? [] };
+}
+
+/** Экранирование вставки под формат файла. */
+export function escapeValue(value: string, language: string): string {
+  if (language === 'json') return JSON.stringify(value).slice(1, -1);
+  if (language === 'xml') {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  return value;
+}

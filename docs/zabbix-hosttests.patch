@@ -1,0 +1,146 @@
+diff --git a/src/extension/completion.ts b/src/extension/completion.ts
+index 06d3d0e..3180a8a 100644
+--- a/src/extension/completion.ts
++++ b/src/extension/completion.ts
+@@ -3,6 +3,7 @@
+  * Использует ядро `src/core/complete/` и схемы из `schemas/`; контекст
+  * находится по AST (форматы yaml/xml/json), вставки – по формату.
+  */
++import { completeScript } from './scriptComplete';
+ import * as fs from 'node:fs';
+ import * as path from 'node:path';
+ import type {
+@@ -295,6 +296,7 @@ export function createCompletionProvider(
+       _token: import('vscode').CancellationToken,
+       _context: import('vscode').CompletionContext,
+     ): import('vscode').ProviderResult<import('vscode').CompletionItem[]> {
++      if (document.uri?.scheme === 'zbx-script') return completeScript(vscode, document, position);
+       const text = document.getText();
+       const info = parseDocument(text, document.languageId);
+       if (!info.version) return [];
+@@ -302,6 +304,9 @@ export function createCompletionProvider(
+       const offset = document.offsetAt(position);
+       const language = document.languageId;
+       const found = templateValues(text, offset, language);
++      // `{` и `#` вызывают только подсказку макросов, не ключи схемы.
++      const trigger = _context?.triggerCharacter;
++      if ((trigger === '{' || trigger === '#') && !found?.typed.startsWith('{')) return [];
+       if (found && found.values.length > 0) {
+         const range = new vscode.Range(position.translate(0, -found.typed.length), position);
+         return found.values.map((value) => {
+@@ -319,8 +324,8 @@ export function createCompletionProvider(
+     },
+   };
+ 
+-  const selector = DOCUMENT_SELECTOR;
+-  return vscode.languages.registerCompletionItemProvider(selector, provider);
++  const selector = [...DOCUMENT_SELECTOR, { scheme: 'zbx-script' }];
++  return vscode.languages.registerCompletionItemProvider(selector, provider, '{', '#');
+ }
+ 
+ function toVscodeCompletionItem(
+diff --git a/src/extension/scriptComplete.ts b/src/extension/scriptComplete.ts
+new file mode 100644
+index 0000000..721fc1f
+--- /dev/null
++++ b/src/extension/scriptComplete.ts
+@@ -0,0 +1,28 @@
++/** Автодополнение во вкладках Edit: LLD-макросы, формулы, JavaScript. */
++import type * as vscodeNs from 'vscode';
++import { lldMacros, suggest } from '../core/complete/suggest';
++
++/** Макросы объекта по URI вкладки; заполняет редактор скриптов. */
++export const scriptMacros = new Map<string, string[]>();
++
++export function completeScript(
++  vscode: typeof vscodeNs,
++  document: vscodeNs.TextDocument,
++  position: vscodeNs.Position,
++): vscodeNs.CompletionItem[] {
++  const keys = vscode.workspace.textDocuments
++    .filter((d) => d.getText().includes('zabbix_export'))
++    .flatMap((d) => [...d.getText().matchAll(/^\s*(?:- )?key: ['"]?(.+?)['"]?\s*$/gm)])
++    .map((m) => m[1]!);
++  const macros = [
++    ...new Set([...(scriptMacros.get(document.uri.toString()) ?? []), ...lldMacros(document.getText())]),
++  ];
++  const before = document.lineAt(position.line).text.slice(0, position.character);
++  const language = document.uri.path.endsWith('.js') ? 'javascript' : 'formula';
++  const found = suggest(before, language, { macros, keys });
++  return (found?.options ?? []).map((value) => {
++    const item = new vscode.CompletionItem(value, vscode.CompletionItemKind.Value);
++    item.range = new vscode.Range(position.translate(0, -found!.typed.length), position);
++    return item;
++  });
++}
+diff --git a/src/extension/scriptEditor.ts b/src/extension/scriptEditor.ts
+index b6340fd..272278b 100644
+--- a/src/extension/scriptEditor.ts
++++ b/src/extension/scriptEditor.ts
+@@ -11,7 +11,7 @@
+  * открытии. Закрытие вкладки крестиком просто прекращает синхронизацию
+  * (текущий скрипт остаётся в форме). Файла на диске нет.
+  */
+-import { lldMacros, suggest } from '../core/complete/suggest';
++import { scriptMacros } from './scriptComplete';
+ import type * as vscodeNs from 'vscode';
+ 
+ export const SCRIPT_SCHEME = 'zbx-script';
+@@ -51,7 +51,6 @@ interface Session {
+   ready: Promise<void>;
+   /** Скрипт на момент открытия: Discard возвращает его. */
+   initial: string;
+-  macros?: string[];
+   /** Последний текст, о котором знают обе стороны (защита от эха синхронизации). */
+   lastText: string;
+   timer?: ReturnType<typeof setTimeout>;
+@@ -225,10 +224,10 @@ export function createScriptEditor(
+       key: request.key,
+       ready: reveal(uri),
+       initial: request.value,
+-      macros: request.macros,
+       lastText: request.value,
+     };
+     sessions.set(uri.toString(), session); // до первого await: гонки быстрых кликов нет
++    scriptMacros.set(uri.toString(), request.macros ?? []);
+     await session.ready;
+   }
+ 
+@@ -298,37 +297,6 @@ export function createScriptEditor(
+     if (doc.uri.scheme === SCRIPT_SCHEME) forget(doc.uri); // закрыли крестиком = Discard
+   }
+ 
+-  // Автодополнение во вкладках Edit: макросы и ключи берутся из открытых шаблонов.
+-  vscode.languages?.registerCompletionItemProvider?.(
+-    { scheme: SCRIPT_SCHEME },
+-    {
+-      provideCompletionItems(document, position) {
+-        const texts = vscode.workspace.textDocuments
+-          .filter((d) => d.uri.scheme !== SCRIPT_SCHEME && d.getText().includes('zabbix_export'))
+-          .map((d) => d.getText())
+-          .join('\n');
+-        const data = {
+-          macros: [
+-            ...new Set([
+-              ...(sessions.get(document.uri.toString())?.macros ?? []),
+-              ...lldMacros(document.getText()),
+-            ]),
+-          ],
+-          keys: [...texts.matchAll(/^\s*(?:- )?key: ['"]?(.+?)['"]?\s*$/gm)].map((m) => m[1]!),
+-        };
+-        const before = document.lineAt(position.line).text.slice(0, position.character);
+-        const language = document.uri.path.endsWith('.js') ? 'javascript' : 'formula';
+-        const found = suggest(before, language, data);
+-        return (found?.options ?? []).map((value) => {
+-          const item = new vscode.CompletionItem(value, vscode.CompletionItemKind.Value);
+-          item.range = new vscode.Range(position.translate(0, -found!.typed.length), position);
+-          return item;
+-        });
+-      },
+-    },
+-    '{',
+-    '#',
+-  );
+   return {
+     open,
+     sync,

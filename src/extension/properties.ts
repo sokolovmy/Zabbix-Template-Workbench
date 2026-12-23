@@ -10,6 +10,7 @@
  * При «Применить» с изменённым ключом/именем/шаблоном ссылки из индекса (S2)
  * обновляются в том же `WorkspaceEdit` (карточка F3).
  */
+import { scopedMacros } from '../core/complete/scope';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type * as vscodeNs from 'vscode';
@@ -135,6 +136,8 @@ function planRenameUpdates(
 
 interface PropertiesProvider {
   handleTreeSelection: (nodeId: string | null) => void;
+  /** Показать подсказки для поля формы с фокусом. */
+  showSuggestions: () => void;
   handleCursor: (doc: vscodeNs.TextDocument, offset: number) => void;
   handleOpen: (doc: vscodeNs.TextDocument) => void;
   handleChange: (doc: vscodeNs.TextDocument) => void;
@@ -276,45 +279,62 @@ export function createPropertiesProvider(
   /** Синхронизировать черновик выбранного узла с новым текстом. */
   function syncSelected(): void {
     if (selectedNode === null) return;
+    if (!locateObject(currentText(), selectedNode)) {
+      // Объект переименовали в файле: берём тот, на котором стоит курсор.
+      const editor = vscode.window.activeTextEditor;
+      if (editor && editor.document === activeDoc && editor.selection) {
+        handleCursor(editor.document, editor.document.offsetAt(editor.selection.active));
+      }
+      return;
+    }
     const draft = drafts.get(selectedNode);
-    if (!draft) return;
-    const located = locateObject(currentText(), selectedNode);
-    if (!located) return;
-    const kind = formKindForNodeKind(located.kind);
-    const layout = kind ? layoutForKind(kind) : null;
-    const docValues = layout ? buildValues(layout, located.value) : {};
+    if (!draft) {
+      pushState(); // правок в форме нет – просто показываем новые значения
+      return;
+    }
+    const docValues = documentValues(selectedNode);
+    if (!docValues) return;
     const result = syncDraft(draft, docValues);
     drafts.set(selectedNode, result.draft);
     if (result.conflicts.length > 0) {
-      void resolveConflict(result.conflicts, docValues);
+      void resolveConflict(result.conflicts);
     }
     pushState();
     updateContext();
   }
 
-  async function resolveConflict(
-    conflicts: string[],
-    docValues: Record<string, FormValue>,
-  ): Promise<void> {
-    if (selectedNode === null) return;
-    const draft = drafts.get(selectedNode)!;
-    const fields = conflicts.join(', ');
+  let asking = false; // пока вопрос открыт, новые правки документа его не дублируют
+
+  async function resolveConflict(conflicts: string[]): Promise<void> {
+    const nodeId = selectedNode;
+    if (nodeId === null || asking) return;
+    asking = true;
     const choice = await vscode.window.showInformationMessage(
-      `Fields changed in the document: ${fields}. Use the document version or keep mine?`,
+      `Fields changed in the document: ${conflicts.join(', ')}. Use the document version or keep mine?`,
       { modal: false },
       'Use document',
       'Keep mine',
     );
-    if (choice === undefined) return;
-    const resolved = resolveConflicts(
-      draft,
-      conflicts,
-      docValues,
-      choice === 'Use document' ? 'document' : 'mine',
+    asking = false;
+    const draft = drafts.get(nodeId);
+    if (choice === undefined || !draft) return;
+    // Пока вопрос был открыт, документ мог измениться: берём свежие значения.
+    const docValues = documentValues(nodeId);
+    if (!docValues) return;
+    drafts.set(
+      nodeId,
+      resolveConflicts(draft, conflicts, docValues, choice === 'Use document' ? 'document' : 'mine'),
     );
-    drafts.set(selectedNode, resolved);
     pushState();
     updateContext();
+  }
+
+  function documentValues(nodeId: string): Record<string, FormValue> | null {
+    const located = locateObject(currentText(), nodeId);
+    if (!located) return null;
+    const kind = formKindForNodeKind(located.kind);
+    const layout = kind ? layoutForKind(kind) : null;
+    return layout ? buildValues(layout, located.value) : {};
   }
 
   function selectNode(nodeId: string | null): void {
@@ -491,6 +511,7 @@ export function createPropertiesProvider(
             name: msg.name,
             ext: msg.ext,
             value: msg.value,
+            macros: scopedMacros(currentText(), msg.nodeId),
           });
           break;
         case 'script-sync':
@@ -572,6 +593,7 @@ ${css('zbx-form.css')}
 
   return {
     handleTreeSelection,
+    showSuggestions: () => void webview?.webview.postMessage({ type: 'suggest' }),
     handleCursor,
     handleOpen,
     handleChange,

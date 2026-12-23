@@ -88,8 +88,11 @@ export function syncDraft(draft: Draft, docValues: Record<string, FormValue>): S
     ...Object.keys(docValues),
   ]);
   for (const p of paths) {
-    const modified = !deepEqual(original[p], current[p]);
-    const docChanged = !deepEqual(original[p], docValues[p]);
+    // Пустая строка и отсутствие поля – одно и то же (поле трогали, но не заполнили).
+    const same = (a?: FormValue, b?: FormValue): boolean => deepEqual(a ?? '', b ?? '');
+    // Документ уже совпадает с формой – спорить не о чем.
+    const modified = !same(original[p], current[p]) && !same(current[p], docValues[p]);
+    const docChanged = !same(original[p], docValues[p]);
     if (modified) {
       if (docChanged) {
         conflicts.push(p);
@@ -120,7 +123,10 @@ export function resolveConflicts(
   choice: ConflictChoice,
 ): Draft {
   if (choice === 'mine') {
-    return { ...draft, original: cloneValues(draft.original), current: cloneValues(draft.current) };
+    // Значение документа учтено: о том же изменении больше не спрашиваем.
+    const seen = cloneValues(draft.original);
+    for (const p of conflicts) seen[p] = docValues[p];
+    return { ...draft, original: seen, current: cloneValues(draft.current) };
   }
   const original = cloneValues(draft.original);
   const current = cloneValues(draft.current);

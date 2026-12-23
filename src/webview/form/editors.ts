@@ -16,7 +16,9 @@
  * синхронизация (`syncCodeEditors` при сообщении `state`) делает
  * `dispatch` без `userEvent` и уведомление не шлёт.
  */
-import { EditorState, Transaction, type Extension } from '@codemirror/state';
+import { autocompletion, completionKeymap, startCompletion } from '@codemirror/autocomplete';
+import { suggest, type CompletionData } from '../../core/complete/suggest';
+import { EditorState, Prec, Transaction, type Extension } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -115,6 +117,18 @@ export interface CodeEditorOptions {
   onEdit: (path: string, value: string, field?: HTMLElement) => void;
 }
 
+/** Открыть подсказки в редакторе кода с фокусом; `false` – фокус не в редакторе. */
+export function startFocusedCompletion(): boolean {
+  const dom = document.activeElement?.closest<HTMLElement>('.cm-editor');
+  const view = dom ? EditorView.findFromDOM(dom) : null;
+  return view ? startCompletion(view) || true : false;
+}
+
+let completionData: CompletionData = { macros: [], keys: [] };
+export function setCompletionData(data: CompletionData | undefined): void {
+  completionData = data ?? { macros: [], keys: [] };
+}
+
 /** Расширения редактора поля `lang`: режим, тема, nonce, слушатель правок. */
 export function buildCodeExtensions(
   lang: CodeLanguage,
@@ -124,6 +138,26 @@ export function buildCodeExtensions(
 ): Extension[] {
   const extensions: Extension[] = [
     history(),
+    // Без встроенных сочетаний вызова: только перемещение по открытому списку.
+    Prec.highest(
+      keymap.of(completionKeymap.filter((k) => /^(Arrow|Page|Enter|Escape)/.test(k.key ?? ''))),
+    ),
+   autocompletion({
+      activateOnTypingDelay: 300,
+      defaultKeymap: false,
+      override: [
+        (context) => {
+          const before = context.state.sliceDoc(0, context.pos).slice(-200);
+          const found = suggest(before, lang, completionData);
+          return found
+            ? {
+                from: context.pos - found.typed.length,
+                options: found.options.map((label) => ({ label })),
+              }
+            : null;
+        },
+      ],
+    }),
     keymap.of([...defaultKeymap, ...historyKeymap]),
     EditorView.lineWrapping,
     themeStyle,

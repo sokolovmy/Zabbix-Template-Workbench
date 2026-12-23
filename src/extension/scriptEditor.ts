@@ -11,6 +11,7 @@
  * открытии. Закрытие вкладки крестиком просто прекращает синхронизацию
  * (текущий скрипт остаётся в форме). Файла на диске нет.
  */
+import { scriptMacros } from './scriptComplete';
 import type * as vscodeNs from 'vscode';
 
 export const SCRIPT_SCHEME = 'zbx-script';
@@ -27,6 +28,8 @@ export interface ScriptRequest {
   value: string;
   /** Расширение файла вкладки (подсветка), по умолчанию `js`. */
   ext?: string;
+  /** LLD-макросы объекта, которому принадлежит поле. */
+  macros?: string[];
 }
 
 export interface ScriptEditor {
@@ -224,6 +227,7 @@ export function createScriptEditor(
       lastText: request.value,
     };
     sessions.set(uri.toString(), session); // до первого await: гонки быстрых кликов нет
+    scriptMacros.set(uri.toString(), request.macros ?? []);
     await session.ready;
   }
 

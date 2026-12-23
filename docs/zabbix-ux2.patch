@@ -1,0 +1,448 @@
+diff --git a/docs/contracts/view.ts b/docs/contracts/view.ts
+index 133cef9..347b519 100644
+--- a/docs/contracts/view.ts
++++ b/docs/contracts/view.ts
+@@ -145,6 +145,8 @@ export interface FormTab {
+ 
+ /** Раскладка формы: только данные, по вкладкам → секциям → строкам. */
+ export interface FormLayout {
++  /** Данные автодополнения (LLD-макросы, ключи). */
++  completions?: { macros: string[]; keys: string[] };
+   kind: FormKind;
+   tabs: FormTab[];
+ }
+diff --git a/src/core/complete/suggest.ts b/src/core/complete/suggest.ts
+new file mode 100644
+index 0000000..ff7afaa
+--- /dev/null
++++ b/src/core/complete/suggest.ts
+@@ -0,0 +1,42 @@
++/** Что подсказать перед курсором: LLD-макросы, формулы calculated, JavaScript. */
++export interface CompletionData {
++  macros: string[];
++  keys: string[];
++}
++export interface Suggestion {
++  /** Набранная часть, которую заменяет вариант. */
++  typed: string;
++  options: string[];
++}
++
++const FORMULA =
++  'last( avg( min( max( sum( count( change( nodata( first( percentile( trendavg( trendmax( trendmin( trendsum( trendcount( abs( round( length( find( bucket_percentile( last_foreach( avg_foreach( sum_foreach( max_foreach( min_foreach( count_foreach( exists_foreach('.split(
++    ' ',
++  );
++const JS =
++  'value return function var JSON.parse( JSON.stringify( Zabbix.log( Zabbix.sleep( HttpRequest() request.get( request.post( request.addHeader( request.getStatus() parseInt( parseFloat( Math.round( isNaN( throw try catch forEach( indexOf( replace( split( match( length push( Object.keys( encodeURIComponent( btoa( hmac( sha256( md5('.split(
++    ' ',
++  );
++
++export const lldMacros = (text: string): string[] => [
++  ...new Set(text.match(/\{#[A-Z0-9_.]+\}/g) ?? []),
++];
++
++export function suggest(before: string, language: string, data: CompletionData): Suggestion | null {
++  const found = (re: RegExp, options: string[]): Suggestion | null => {
++    const typed = re.exec(before)?.[0];
++    if (typed === undefined) return null;
++    const match = options.filter((o) => o.startsWith(typed) && o !== typed);
++    return match.length > 0 ? { typed, options: match } : null;
++  };
++  if (/\{#?[A-Z0-9_.]*$/.test(before)) {
++    const macro = found(/\{#?[A-Z0-9_.]*$/, data.macros);
++    if (macro) return macro;
++  }
++  if (language === 'formula') {
++    return (
++      found(/\/\/[^,()]*$/, data.keys.map((k) => `//${k}`)) ?? found(/\b[a-z_]+$/, FORMULA)
++    );
++  }
++  return language === 'javascript' ? found(/\b[A-Za-z_][\w.]+$/, JS) : null;
++}
+diff --git a/src/core/form/prepare.ts b/src/core/form/prepare.ts
+index 0a2b260..7606875 100644
+--- a/src/core/form/prepare.ts
++++ b/src/core/form/prepare.ts
+@@ -1,4 +1,5 @@
+ /** Раскладка под конкретный объект: значения по умолчанию Zabbix и опции списков. */
++import { lldMacros } from '../complete/suggest';
+ import type { FormLayout, FormOption, FormRow, FormValue } from '../../../docs/contracts/view';
+ import { locateObjects, valueAtPath } from './locate';
+ import { resolveOptions } from './options';
+@@ -81,8 +82,13 @@ export function prepareLayout(
+     }
+     return next;
+   };
++  const keys = locateObjects(text)
++    .filter((o) => o.kind === 'item' || o.kind === 'item-prototype')
++    .map((o) => valueAtPath(o.value, 'key'))
++    .filter((k): k is string => typeof k === 'string');
+   return {
+     ...layout,
++    completions: { macros: lldMacros(text), keys },
+     tabs: layout.tabs.map((tab) => ({
+       ...tab,
+       sections: tab.sections.map((s) => ({ ...s, rows: s.rows.map(prepare) })),
+diff --git a/src/extension/extension.ts b/src/extension/extension.ts
+index ce47920..62189c4 100644
+--- a/src/extension/extension.ts
++++ b/src/extension/extension.ts
+@@ -140,7 +140,7 @@ export function activate(context: vscode.ExtensionContext): void {
+     properties.handleOpen(doc);
+   }
+   // Шаблон уже открыт при запуске: синхронизируем дерево и свойства сразу.
+-  syncEditor(vscode.window.activeTextEditor);
++  syncEditor(vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors?.[0]);
+ }
+ 
+ export function deactivate(): void {
+diff --git a/src/extension/scriptEditor.ts b/src/extension/scriptEditor.ts
+index 884cd3e..92962d8 100644
+--- a/src/extension/scriptEditor.ts
++++ b/src/extension/scriptEditor.ts
+@@ -11,6 +11,7 @@
+  * открытии. Закрытие вкладки крестиком просто прекращает синхронизацию
+  * (текущий скрипт остаётся в форме). Файла на диске нет.
+  */
++import { lldMacros, suggest } from '../core/complete/suggest';
+ import type * as vscodeNs from 'vscode';
+ 
+ export const SCRIPT_SCHEME = 'zbx-script';
+@@ -293,6 +294,32 @@ export function createScriptEditor(
+     if (doc.uri.scheme === SCRIPT_SCHEME) forget(doc.uri); // закрыли крестиком = Discard
+   }
+ 
++  // Автодополнение во вкладках Edit: макросы и ключи берутся из открытых шаблонов.
++  vscode.languages?.registerCompletionItemProvider?.(
++    { scheme: SCRIPT_SCHEME },
++    {
++      provideCompletionItems(document, position) {
++        const texts = vscode.workspace.textDocuments
++          .filter((d) => d.uri.scheme !== SCRIPT_SCHEME && d.getText().includes('zabbix_export'))
++          .map((d) => d.getText())
++          .join('\n');
++        const data = {
++          macros: lldMacros(`${texts}\n${document.getText()}`),
++          keys: [...texts.matchAll(/^\s*(?:- )?key: ['"]?(.+?)['"]?\s*$/gm)].map((m) => m[1]!),
++        };
++        const before = document.lineAt(position.line).text.slice(0, position.character);
++        const language = document.uri.path.endsWith('.js') ? 'javascript' : 'formula';
++        const found = suggest(before, language, data);
++        return (found?.options ?? []).map((value) => {
++          const item = new vscode.CompletionItem(value, vscode.CompletionItemKind.Value);
++          item.range = new vscode.Range(position.translate(0, -found!.typed.length), position);
++          return item;
++        });
++      },
++    },
++    '{',
++    '#',
++  );
+   return {
+     open,
+     sync,
+diff --git a/src/extension/templateComplete.ts b/src/extension/templateComplete.ts
+index fa9b9cb..4cb40d7 100644
+--- a/src/extension/templateComplete.ts
++++ b/src/extension/templateComplete.ts
+@@ -1,4 +1,5 @@
+ /** Подсказки в файле шаблона (YAML, XML, JSON): `key`, `master_item.key`, `units`. */
++import { lldMacros } from '../core/complete/suggest';
+ import { ITEM_KEYS, UNITS } from '../core/complete/values';
+ import { locateObjects, valueAtPath } from '../core/form/locate';
+ 
+@@ -19,6 +20,8 @@ const TYPE = /(?:^\s*type:\s*|<type>|"type"\s*:\s*")(\w+)/m;
+ export function templateValues(text: string, offset: number, language: string): TemplateValues | null {
+   const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+   const line = text.slice(lineStart, offset);
++  const macro = /\{#[A-Z0-9_.]*$/.exec(line)?.[0];
++  if (macro !== undefined) return { typed: macro, values: lldMacros(text) };
+   const match = FIELD[language]?.exec(line);
+   if (!match) return null;
+   const [, field, typed = ''] = match;
+diff --git a/src/extension/tree.ts b/src/extension/tree.ts
+index f3d3bab..0df2986 100644
+--- a/src/extension/tree.ts
++++ b/src/extension/tree.ts
+@@ -215,7 +215,16 @@ export function createTreeProvider(
+   let cursorTimer: ReturnType<typeof setTimeout> | undefined;
+   let lastCursorNode: string | null = null;
+ 
++  // При запуске дерево ещё не видно: запоминаем курсор и раскрываем позже.
++  let pending: [vscodeNs.TextDocument, number] | null = null;
++  tree.onDidChangeVisibility?.((e) => {
++    if (!e.visible || !pending) return;
++    lastCursorNode = null;
++    revealFromCursor(...pending);
++  });
++
+   function revealFromCursor(doc: vscodeNs.TextDocument, offset: number): void {
++    pending = [doc, offset];
+     if (!model || activeDoc !== doc || !tree.visible) return;
+     clearTimeout(cursorTimer);
+     cursorTimer = setTimeout(() => {
+diff --git a/src/webview/form/editors.ts b/src/webview/form/editors.ts
+index 2b9f770..2234502 100644
+--- a/src/webview/form/editors.ts
++++ b/src/webview/form/editors.ts
+@@ -16,6 +16,8 @@
+  * синхронизация (`syncCodeEditors` при сообщении `state`) делает
+  * `dispatch` без `userEvent` и уведомление не шлёт.
+  */
++import { autocompletion } from '@codemirror/autocomplete';
++import { suggest, type CompletionData } from '../../core/complete/suggest';
+ import { EditorState, Transaction, type Extension } from '@codemirror/state';
+ import {
+   Decoration,
+@@ -115,6 +117,11 @@ export interface CodeEditorOptions {
+   onEdit: (path: string, value: string, field?: HTMLElement) => void;
+ }
+ 
++let completionData: CompletionData = { macros: [], keys: [] };
++export function setCompletionData(data: CompletionData | undefined): void {
++  completionData = data ?? { macros: [], keys: [] };
++}
++
+ /** Расширения редактора поля `lang`: режим, тема, nonce, слушатель правок. */
+ export function buildCodeExtensions(
+   lang: CodeLanguage,
+@@ -124,6 +131,20 @@ export function buildCodeExtensions(
+ ): Extension[] {
+   const extensions: Extension[] = [
+     history(),
++    autocompletion({
++      override: [
++        (context) => {
++          const before = context.state.sliceDoc(0, context.pos).slice(-200);
++          const found = suggest(before, lang, completionData);
++          return found
++            ? {
++                from: context.pos - found.typed.length,
++                options: found.options.map((label) => ({ label })),
++              }
++            : null;
++        },
++      ],
++    }),
+     keymap.of([...defaultKeymap, ...historyKeymap]),
+     EditorView.lineWrapping,
+     themeStyle,
+diff --git a/src/webview/form/suggest.ts b/src/webview/form/suggest.ts
+index 2215aca..47de138 100644
+--- a/src/webview/form/suggest.ts
++++ b/src/webview/form/suggest.ts
+@@ -1,63 +1,54 @@
+ /// <reference lib="dom" />
+-/** Подсказки под текстовым полем; ввод остаётся свободным. */
+-export function initSuggest(root: HTMLElement, optionsFor: (input: HTMLInputElement) => string[]): void {
+-  const list = document.createElement('ul');
+-  list.className = 'zbx-suggest';
+-  list.hidden = true;
+-  document.body.append(list);
+-  let target: HTMLInputElement | null = null;
+-  let active = -1;
+-  const close = (): void => {
+-    list.hidden = true;
++/** Автодополнение в строке: хвост подставляется выделенным, ↑/↓ перебирают варианты. */
++import type { Suggestion } from '../../core/complete/suggest';
++
++export function initSuggest(
++  root: HTMLElement,
++  optionsFor: (input: HTMLInputElement, before: string) => Suggestion | null,
++): void {
++  let last: { input: HTMLInputElement; head: string; found: Suggestion; index: number } | null = null;
++  const apply = (): void => {
++    if (!last) return;
++    const { input, head, found, index } = last;
++    input.value = head + found.options[index]!;
++    input.setSelectionRange(head.length + found.typed.length, input.value.length);
+   };
+-  const pick = (value: string): void => {
+-    close();
+-    if (!target) return;
+-    target.value = value;
+-    target.dispatchEvent(new Event('change', { bubbles: true }));
++  const start = (input: HTMLInputElement, before: string): boolean => {
++    const found = optionsFor(input, before);
++    last = found
++      ? { input, head: before.slice(0, before.length - found.typed.length), found, index: 0 }
++      : null;
++    return found !== null;
+   };
+-  const show = (input: HTMLInputElement): void => {
+-    target = input;
+-    active = -1;
+-    const needle = input.value.toLowerCase();
+-    const found = optionsFor(input).filter((o) => o.toLowerCase().includes(needle) && o !== input.value);
+-    list.replaceChildren(
+-      ...found.map((value) => {
+-        const li = document.createElement('li');
+-        li.textContent = value;
+-        li.addEventListener('mousedown', (e) => {
+-          e.preventDefault();
+-          pick(value);
+-        });
+-        return li;
+-      }),
+-    );
+-    list.hidden = found.length === 0;
+-    const r = input.getBoundingClientRect();
+-    list.style.left = `${r.left}px`;
+-    list.style.top = `${r.bottom}px`;
+-    list.style.minWidth = `${r.width}px`;
+-  };
+-  const onEvent = (e: Event): void => {
+-    if (e.target instanceof HTMLInputElement && e.target.type === 'text') show(e.target);
+-  };
+-  root.addEventListener('focusin', onEvent);
+-  root.addEventListener('input', onEvent);
+-  root.addEventListener('focusout', close);
++  // capture: значение дополняется до того, как форма его отправит.
++  root.addEventListener(
++    'input',
++    (e) => {
++      const input = e.target;
++      if (!(input instanceof HTMLInputElement) || input.type !== 'text') return;
++      if (!(e as InputEvent).inputType?.startsWith('insert')) return;
++      if (input.selectionEnd !== input.value.length) return;
++      if (start(input, input.value)) apply();
++    },
++    true,
++  );
+   root.addEventListener('keydown', (e) => {
+-    if (list.hidden) return;
+-    const items = Array.from(list.children);
++    const input = e.target;
++    if (!(input instanceof HTMLInputElement) || input.type !== 'text') return;
+     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
++      const fresh = last?.input !== input || input.value !== last.head + last.found.options[last.index];
++      if (fresh) {
++        if (!start(input, input.value.slice(0, input.selectionStart ?? 0))) return;
++      } else {
++        const n = last!.found.options.length;
++        last!.index = (last!.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
++      }
+       e.preventDefault();
+-      items[active]?.classList.remove('active');
+-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+-      items[active]?.classList.add('active');
+-      items[active]?.scrollIntoView?.({ block: 'nearest' });
+-    } else if (e.key === 'Enter' && active >= 0) {
+-      e.preventDefault();
+-      pick(items[active]!.textContent ?? '');
+-    } else if (e.key === 'Escape') {
+-      close();
++      apply();
++      input.dispatchEvent(new Event('input', { bubbles: true }));
++    } else if (e.key === 'Enter') {
++      input.setSelectionRange(input.value.length, input.value.length);
++      input.dispatchEvent(new Event('change', { bubbles: true }));
+     }
+   });
+ }
+diff --git a/src/webview/form/webview.ts b/src/webview/form/webview.ts
+index 20cc79b..d1c38eb 100644
+--- a/src/webview/form/webview.ts
++++ b/src/webview/form/webview.ts
+@@ -15,6 +15,7 @@
+  * обновляются на месте (программно, без `edit`); иначе – полная
+  * перерисовка с монтажом редакторов заново.
+  */
++import { suggest, type CompletionData } from '../../core/complete/suggest';
+ import { ITEM_KEYS, UNITS } from '../../core/complete/values';
+ import { initSuggest } from './suggest';
+ import { composeDelay, parseDelay } from './intervals';
+@@ -53,7 +54,7 @@ import {
+   syncCodeEditors,
+   syncOverlayEditors,
+   type CodeEditorOptions,
+-} from './editors';
++  setCompletionData } from './editors';
+ import type { EditorView } from '@codemirror/view';
+ 
+ type OptionSourceKind = OptionSource['kind'];
+@@ -636,6 +637,8 @@ function initIntervals(container: HTMLElement): void {
+   });
+ }
+ 
++let completionData: CompletionData = { macros: [], keys: [] };
++
+ function handleChange(e: Event): void {
+   const target = e.target as HTMLElement;
+   if (target.matches('[data-int-main], .zbx-intervals input')) {
+@@ -1050,6 +1053,8 @@ function handleMessage(raw: unknown): void {
+   const msg = raw as ExtensionMessage;
+   switch (msg.type) {
+     case 'state':
++      completionData = msg.layout?.completions ?? { macros: [], keys: [] };
++      setCompletionData(completionData);
+       renderState(msg);
+       break;
+     case 'options-result':
+@@ -1076,9 +1081,17 @@ if (root) {
+   initDragSort(root);
+   initScriptEditor(root);
+   initFieldEditor(root);
+-  initSuggest(root, (input) => {
+-    if (input.name === 'units') return UNITS;
+-    return input.name === 'key' ? (ITEM_KEYS[scalarOf(currentValues['type']) || 'ZABBIX_PASSIVE'] ?? []) : [];
++  initSuggest(root, (input, before) => {
++    const macro = suggest(before, 'text', completionData);
++    if (macro) return macro;
++    const list =
++      input.name === 'units'
++        ? UNITS
++        : input.name === 'key'
++          ? (ITEM_KEYS[scalarOf(currentValues['type']) || 'ZABBIX_PASSIVE'] ?? [])
++          : [];
++    const options = list.filter((o) => o.startsWith(before) && o !== before);
++    return options.length > 0 ? { typed: before, options } : null;
+   });
+   initIntervals(root);
+   root.addEventListener('change', handleChange);
+diff --git a/src/webview/styles/zbx-form.css b/src/webview/styles/zbx-form.css
+index ad0f0ff..ca1ddde 100644
+--- a/src/webview/styles/zbx-form.css
++++ b/src/webview/styles/zbx-form.css
+@@ -1249,8 +1249,14 @@
+ .zbx-form .form-grid :is(input[type="text"]:not([name="history"], [name="trends"], [name="units"], [name="timeout"], [name="port"], [name="lifetime"], [data-int-main], [data-int]), textarea) { width: 100% !important; max-width: 100% !important; }
+ .zbx-form :is(.zbx-edit-wrap, .zbx-code-field, .table-forms-separator table) { width: 100%; max-width: 100%; }
+ 
+-/* Подсказки под полем. */
+-.zbx-suggest { position: fixed; z-index: 100; max-height: 240px; overflow-y: auto; margin: 0; padding: 2px 0; list-style: none; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-descriptionForeground); }
+-.zbx-suggest[hidden] { display: none; }
+-.zbx-suggest li { padding: 2px 8px; cursor: pointer; }
+-.zbx-suggest li.active, .zbx-suggest li:hover { background: var(--vscode-list-hoverBackground); }
++
++/* Ширина: списки по самому длинному значению, Units как Update interval, таблицы на всё окно. */
++.zbx-form select { width: auto !important; max-width: 100%; justify-self: start; align-self: flex-start; }
++.zbx-form :is([name="units"], [data-int-main]) { width: 150px !important; }
++.zbx-form .form-grid .form-field { min-width: 0; }
++.zbx-form .form-grid .table-forms-separator { display: flex; align-items: stretch; width: 100%; }
++.zbx-form :is(.table-forms-separator table, .preprocessing-list) { width: 100%; max-width: 100%; }
++.zbx-form .table-forms-separator td input[type="text"] { width: 100% !important; }
++.zbx-form .preprocessing-step .drag-icon { align-self: center; }
++.zbx-form .td-drag-icon, .zbx-form .td-drag-icon .drag-icon { vertical-align: middle; }
++.zbx-form .cm-tooltip { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-descriptionForeground); }
+diff --git a/test/unit/suggest.test.ts b/test/unit/suggest.test.ts
+new file mode 100644
+index 0000000..2007a8c
+--- /dev/null
++++ b/test/unit/suggest.test.ts
+@@ -0,0 +1,16 @@
++import { describe, expect, it } from 'vitest';
++import { lldMacros, suggest } from '../../src/core/complete/suggest';
++
++const data = { macros: lldMacros("x = '{#FSNAME}'"), keys: ['vfs.fs.size'] };
++
++describe('автодополнение', () => {
++  it.each([
++    ['var a = "{#F', 'javascript', '{#FSNAME}'],
++    ['var a = {', 'javascript', '{#FSNAME}'],
++    ['Zabbix.l', 'javascript', 'Zabbix.log('],
++    ['1 + la', 'formula', 'last('],
++    ['last(//vfs', 'formula', '//vfs.fs.size'],
++  ])('%s', (before, language, expected) => {
++    expect(suggest(before, language, data)?.options).toContain(expected);
++  });
++});

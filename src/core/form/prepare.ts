@@ -1,4 +1,5 @@
 /** Раскладка под конкретный объект: значения по умолчанию Zabbix и опции списков. */
+import { scopedMacros } from '../complete/scope';
 import type { FormLayout, FormOption, FormRow, FormValue } from '../../../docs/contracts/view';
 import { locateObjects, valueAtPath } from './locate';
 import { resolveOptions } from './options';
@@ -81,8 +82,13 @@ export function prepareLayout(
     }
     return next;
   };
+  const keys = locateObjects(text)
+    .filter((o) => o.kind === 'item' || o.kind === 'item-prototype')
+    .map((o) => valueAtPath(o.value, 'key'))
+    .filter((k): k is string => typeof k === 'string');
   return {
     ...layout,
+    completions: { macros: scopedMacros(text, nodeId), keys },
     tabs: layout.tabs.map((tab) => ({
       ...tab,
       sections: tab.sections.map((s) => ({ ...s, rows: s.rows.map(prepare) })),

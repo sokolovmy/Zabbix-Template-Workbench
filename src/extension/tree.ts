@@ -215,7 +215,16 @@ export function createTreeProvider(
   let cursorTimer: ReturnType<typeof setTimeout> | undefined;
   let lastCursorNode: string | null = null;
 
+  // При запуске дерево ещё не видно: запоминаем курсор и раскрываем позже.
+  let pending: [vscodeNs.TextDocument, number] | null = null;
+  tree.onDidChangeVisibility?.((e) => {
+    if (!e.visible || !pending) return;
+    lastCursorNode = null;
+    revealFromCursor(...pending);
+  });
+
   function revealFromCursor(doc: vscodeNs.TextDocument, offset: number): void {
+    pending = [doc, offset];
     if (!model || activeDoc !== doc || !tree.visible) return;
     clearTimeout(cursorTimer);
     cursorTimer = setTimeout(() => {

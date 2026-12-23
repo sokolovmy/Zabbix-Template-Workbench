@@ -1,0 +1,68 @@
+diff --git a/package.json b/package.json
+index 1f765f5..3329ba2 100644
+--- a/package.json
++++ b/package.json
+@@ -21,42 +21,49 @@
+     "commands": [
+       {
+         "command": "zabbix-template-workbench.hello",
+-        "title": "Zabbix Template Workbench: Hello"
++        "title": "Hello",
++        "category": "ZTW"
+       },
+       {
+         "command": "zabbix-template-workbench.tree.refresh",
+-        "title": "Zabbix Template Workbench: Refresh tree",
+-        "icon": "$(refresh)"
++        "title": "Refresh tree",
++        "icon": "$(refresh)",
++        "category": "ZTW"
+       },
+       {
+         "command": "zabbix-template-workbench.apply",
+-        "title": "Zabbix Template Workbench: Apply",
+-        "icon": "$(check)"
++        "title": "Apply",
++        "icon": "$(check)",
++        "category": "ZTW"
+       },
+       {
+         "command": "zabbix-template-workbench.revert",
+-        "title": "Zabbix Template Workbench: Revert",
+-        "icon": "$(discard)"
++        "title": "Revert",
++        "icon": "$(discard)",
++        "category": "ZTW"
+       },
+       {
+         "command": "zabbix-template-workbench.delete",
+-        "title": "Zabbix Template Workbench: Delete object",
+-        "icon": "$(trash)"
++        "title": "Delete object",
++        "icon": "$(trash)",
++        "category": "ZTW"
+       },
+       {
+         "command": "zabbix-template-workbench.script.apply",
+-        "title": "Zabbix Template Workbench: Apply script",
+-        "icon": "$(check)"
++        "title": "Apply script",
++        "icon": "$(check)",
++        "category": "ZTW"
+       },
+       {
+         "command": "zabbix-template-workbench.script.discard",
+-        "title": "Zabbix Template Workbench: Discard script",
+-        "icon": "$(discard)"
++        "title": "Discard script",
++        "icon": "$(discard)",
++        "category": "ZTW"
+       },
+       {
+         "command": "zabbix-template-workbench.suggest",
+         "title": "Show Suggestions in Properties Form",
+-        "category": "Zabbix"
++        "category": "ZTW"
+       }
+     ],
+     "viewsContainers": {

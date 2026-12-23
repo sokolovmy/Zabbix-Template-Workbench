@@ -15,6 +15,9 @@
  * обновляются на месте (программно, без `edit`); иначе – полная
  * перерисовка с монтажом редакторов заново.
  */
+import { suggest, type CompletionData } from '../../core/complete/suggest';
+import { ITEM_KEYS, UNITS } from '../../core/complete/values';
+import { initSuggest } from './suggest';
 import { composeDelay, parseDelay } from './intervals';
 import { setSelectOption } from './selectValue';
 import { BLANK_INTERVAL, renderIntervalRow, isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
@@ -51,7 +54,7 @@ import {
   syncCodeEditors,
   syncOverlayEditors,
   type CodeEditorOptions,
-} from './editors';
+  setCompletionData, startFocusedCompletion } from './editors';
 import type { EditorView } from '@codemirror/view';
 
 type OptionSourceKind = OptionSource['kind'];
@@ -138,6 +141,8 @@ function scalarFrom(el: HTMLElement): FormValue {
 function sendEdit(path: string, value: FormValue): void {
   if (currentNode === null || path === '') return;
   currentValues = { ...currentValues, [path]: value };
+  const key = `${currentNode}|${path}`;
+  inFlight.set(key, [...(inFlight.get(key) ?? []), JSON.stringify(value)]);
   post({ type: 'edit', nodeId: currentNode, path, value });
   if (typeof value === 'string') queueScriptSync(currentNode, `field/${path}`, value);
 }
@@ -474,10 +479,39 @@ function applyScriptResult(msg: Extract<ExtensionMessage, { type: 'script-result
   );
 }
 
+/** Как Parse в Zabbix: параметры из URL переносятся в Query fields. */
+function parseUrl(container: HTMLElement): void {
+  const input = container.querySelector<HTMLInputElement>('input[name="url"]');
+  const match = /^([^?]*)\?([^#]*)(#.*)?$/.exec(input?.value ?? '');
+  if (!input || !match) return;
+  const decode = (s: string): string => {
+    try {
+      return decodeURIComponent(s.replace(/\+/g, ' '));
+    } catch {
+      return s;
+    }
+  };
+  const fields = match[2]!
+    .split('&')
+    .filter(Boolean)
+    .map((pair) => {
+      const [name = '', ...value] = pair.split('=');
+      return { name: decode(name), value: decode(value.join('=')) };
+    });
+  const old = currentValues['query_fields'];
+  input.value = match[1] ?? '';
+  sendEdit('url', input.value);
+  commitTable('query_fields', [...(Array.isArray(old) ? old : []), ...fields] as FormValue);
+}
+
 /** Edit у поля формы: открыть во вкладке VS Code; кнопка Value mappings. */
 function initFieldEditor(container: HTMLElement): void {
   container.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
+    if (target.closest('.js-url-parse')) {
+      parseUrl(container);
+      return;
+    }
     if (target.closest('.js-open-valuemaps')) {
       post({ type: 'open-valuemaps' });
       return;
@@ -604,6 +638,10 @@ function initIntervals(container: HTMLElement): void {
     }
   });
 }
+
+let completionData: CompletionData = { macros: [], keys: [] };
+
+let openSuggest: () => void = () => {};
 
 function handleChange(e: Event): void {
   const target = e.target as HTMLElement;
@@ -751,7 +789,10 @@ function tableShape(value: FormValue | undefined): string {
   if (value !== null && typeof value === 'object') {
     return `{${Object.keys(value)
       .sort()
-      .map((key) => `${key}:${tableShape((value as Record<string, FormValue>)[key])}`)
+      .map((key) => [key, tableShape((value as Record<string, FormValue>)[key])] as const)
+      // Появление простого значения в пустом поле разметку не меняет.
+      .filter(([key, shape]) => shape !== '.' || key === 'type' || key === 'error_handler')
+      .map(([key, shape]) => `${key}:${shape}`)
       .join(',')}}`;
   }
   return '.';
@@ -770,7 +811,28 @@ const sameIds = (a: string[], b: string[]): boolean =>
  * обновляются на месте (программно, без `edit`); иначе – полная перерисовка
  * с монтажом редакторов заново.
  */
+/** Отправленные и ещё не подтверждённые значения: `узел|путь` → по порядку. */
+const inFlight = new Map<string, string[]>();
+
+/** Запоздавший ответ не должен затирать то, что набрано после него. */
+function skipStale(nodeId: string | null, values: Record<string, FormValue>): Record<string, FormValue> {
+  const out = { ...values };
+  for (const [key, sent] of inFlight) {
+    const path = key.slice(key.lastIndexOf('|') + 1);
+    if (!key.startsWith(`${nodeId}|`)) continue;
+    const at = sent.indexOf(JSON.stringify(out[path]));
+    const rest = sent.slice(at + 1);
+    if (at < 0 || rest.length === 0) inFlight.delete(key);
+    else {
+      inFlight.set(key, rest);
+      out[path] = JSON.parse(rest.at(-1)!) as FormValue;
+    }
+  }
+  return out;
+}
+
 function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
+  msg = { ...msg, values: skipStale(msg.nodeId, msg.values) };
   const prevNode = currentNode;
   const prevLayout = currentLayout;
   const prevVersion = currentVersion;
@@ -810,12 +872,19 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
   currentValues = msg.values;
   renderedValues = msg.values;
   if (!root) return;
-  // Фокус в таблице переживает перерисовку (первая правка пустой строки).
+  // Фокус и каретка переживают полную перерисовку того же объекта.
   const active = document.activeElement as HTMLInputElement | null;
-  const activeTable = active && root.contains(active) ? tableOf(active) : null;
-  const focused = activeTable && active?.name
-    ? { field: activeTable.dataset.fieldName, row: rowIndexOf(active, activeTable), name: active.name }
-    : null;
+  const focused =
+    prevNode === msg.nodeId && active && root.contains(active) && (active.name || active.id)
+      ? {
+          field: tableOf(active)?.dataset.fieldName,
+          row: tableOf(active) ? rowIndexOf(active, tableOf(active)!) : 0,
+          name: active.name,
+          id: active.id,
+          start: active.selectionStart,
+          end: active.selectionEnd,
+        }
+      : null;
   destroyCodeEditors(codeEditors);
   closeEnlargeOverlays();
   root.innerHTML = renderFormHtml(msg.layout, msg.values, renderOpts);
@@ -826,9 +895,13 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
     const table = Array.from(root.querySelectorAll<HTMLElement>(TABLE_SELECTOR)).find(
       (t) => t.dataset.fieldName === focused.field,
     );
-    Array.from((table && rowsOf(table)[focused.row])?.querySelectorAll<HTMLInputElement>('[name]') ?? [])
-      .find((el) => el.name === focused.name)
-      ?.focus();
+    const scope: ParentNode | undefined =
+      focused.field === undefined ? root : table && rowsOf(table)[focused.row];
+    const next = Array.from(
+      scope?.querySelectorAll<HTMLInputElement>('input, textarea, select') ?? [],
+    ).find((el) => el.name === focused.name && (focused.field !== undefined || el.id === focused.id));
+    next?.focus();
+    if (next && focused.start !== null) next.setSelectionRange?.(focused.start, focused.end);
   }
   if (focusTable !== null) {
     const wanted = focusTable;
@@ -1019,6 +1092,8 @@ function handleMessage(raw: unknown): void {
   const msg = raw as ExtensionMessage;
   switch (msg.type) {
     case 'state':
+      completionData = msg.layout?.completions ?? { macros: [], keys: [] };
+      setCompletionData(completionData);
       renderState(msg);
       break;
     case 'options-result':
@@ -1026,6 +1101,9 @@ function handleMessage(raw: unknown): void {
       break;
     case 'script-result':
       applyScriptResult(msg);
+      break;
+    case 'suggest':
+      if (!startFocusedCompletion()) openSuggest();
       break;
     case 'activate-tab':
       if (root) activateTab(root, msg.tab);
@@ -1045,6 +1123,20 @@ if (root) {
   initDragSort(root);
   initScriptEditor(root);
   initFieldEditor(root);
+  openSuggest = initSuggest(root, (input, before) => {
+    // На вкладке LLD macros макросы объявляются, а не используются.
+    if (input.closest('[data-field-name="lld_macro_paths"]')) return null;
+    const macro = suggest(before, 'text', completionData);
+    if (macro) return macro;
+    const list =
+      input.name === 'units'
+        ? UNITS
+        : input.name === 'key'
+          ? (ITEM_KEYS[scalarOf(currentValues['type']) || 'ZABBIX_PASSIVE'] ?? [])
+          : [];
+    const options = list.filter((o) => o.startsWith(before) && o !== before);
+    return options.length > 0 ? { typed: before, options } : null;
+  });
   initIntervals(root);
   root.addEventListener('change', handleChange);
   root.addEventListener('input', (e) => {

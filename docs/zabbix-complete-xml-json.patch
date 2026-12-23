@@ -1,0 +1,134 @@
+diff --git a/src/extension/completion.ts b/src/extension/completion.ts
+index 8e1228b..06d3d0e 100644
+--- a/src/extension/completion.ts
++++ b/src/extension/completion.ts
+@@ -11,7 +11,7 @@ import type {
+ } from '../../docs/contracts/complete';
+ import type { AstDocumentNode, AstMappingNode, AstNode } from '../../docs/contracts/ast';
+ import type { Rule, ValueMapNode, ValueNode } from '../../docs/contracts/diagnostics';
+-import { templateValues } from './templateComplete';
++import { escapeValue, templateValues } from './templateComplete';
+ import { completeAt } from '../core/complete';
+ import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
+ import type { DocumentInfo } from '../core/document';
+@@ -300,13 +300,14 @@ export function createCompletionProvider(
+       if (!info.version) return [];
+ 
+       const offset = document.offsetAt(position);
+-      const values =
+-        document.languageId === 'yaml' ? templateValues(text, offset) : [];
+-      if (values.length > 0) {
+-        const range = document.getWordRangeAtPosition(position, /[^\s:'"]+/);
+-        return values.map((value) => {
++      const language = document.languageId;
++      const found = templateValues(text, offset, language);
++      if (found && found.values.length > 0) {
++        const range = new vscode.Range(position.translate(0, -found.typed.length), position);
++        return found.values.map((value) => {
+           const ci = new vscode.CompletionItem(value, vscode.CompletionItemKind.Value);
+-          if (range) ci.range = range;
++          ci.range = range;
++          ci.insertText = escapeValue(value, language);
+           return ci;
+         });
+       }
+diff --git a/src/extension/templateComplete.ts b/src/extension/templateComplete.ts
+index 8f1863e..fa9b9cb 100644
+--- a/src/extension/templateComplete.ts
++++ b/src/extension/templateComplete.ts
+@@ -1,22 +1,47 @@
+-/** Подсказки в YAML-файле шаблона: `key`, `master_item.key`, `units`. */
++/** Подсказки в файле шаблона (YAML, XML, JSON): `key`, `master_item.key`, `units`. */
+ import { ITEM_KEYS, UNITS } from '../core/complete/values';
+ import { locateObjects, valueAtPath } from '../core/form/locate';
+ 
+-export function templateValues(text: string, offset: number): string[] {
+-  const before = text.slice(0, offset).split('\n');
+-  const line = before.pop() ?? '';
+-  const match = /^\s*(?:- )?(key|units):\s*\S*$/.exec(line);
+-  if (!match) return [];
+-  if (match[1] === 'units') return UNITS;
+-  if (/^\s*master_item:\s*$/.test(before.at(-1) ?? '')) {
+-    const keys = locateObjects(text)
++export interface TemplateValues {
++  /** Уже набранная часть значения – её заменяет подсказка. */
++  typed: string;
++  values: string[];
++}
++
++const FIELD: Record<string, RegExp> = {
++  yaml: /^\s*(?:- )?(key|units):\s*['"]?([^'"]*)$/,
++  xml: /<(key|units)>([^<]*)$/,
++  json: /"(key|units)"\s*:\s*"((?:\\.|[^"\\])*)$/,
++};
++const MASTER = /(?:master_item:|<master_item>|"master_item"\s*:\s*\{)\s*$/;
++const TYPE = /(?:^\s*type:\s*|<type>|"type"\s*:\s*")(\w+)/m;
++
++export function templateValues(text: string, offset: number, language: string): TemplateValues | null {
++  const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
++  const line = text.slice(lineStart, offset);
++  const match = FIELD[language]?.exec(line);
++  if (!match) return null;
++  const [, field, typed = ''] = match;
++  if (field === 'units') return { typed, values: UNITS };
++  const before = text.slice(0, lineStart + match.index);
++  if (MASTER.test(before)) {
++    const values = locateObjects(text)
+       .filter((o) => o.kind === 'item' || o.kind === 'item-prototype')
+-      .map((o) => valueAtPath(o.value, 'key'));
+-    return keys.filter((k): k is string => typeof k === 'string');
++      .map((o) => valueAtPath(o.value, 'key'))
++      .filter((k): k is string => typeof k === 'string');
++    return { typed, values };
++  }
++  // `type` ищется рядом с полем; без него считаем элемент агентским.
++  const near = [...before.split('\n').slice(-9), ...text.slice(offset).split('\n').slice(1, 8)];
++  const type = TYPE.exec(near.join('\n'))?.[1] ?? 'ZABBIX_PASSIVE';
++  return { typed, values: ITEM_KEYS[type] ?? [] };
++}
++
++/** Экранирование вставки под формат файла. */
++export function escapeValue(value: string, language: string): string {
++  if (language === 'json') return JSON.stringify(value).slice(1, -1);
++  if (language === 'xml') {
++    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+   }
+-  // `type` объекта ищется среди строк того же элемента списка; по умолчанию агент.
+-  const rest = text.slice(offset).split('\n');
+-  const near = [...before.slice(-8), ...rest.slice(1, 8)].join('\n');
+-  const type = /^\s*type:\s*(\w+)/m.exec(near)?.[1] ?? 'ZABBIX_PASSIVE';
+-  return ITEM_KEYS[type] ?? [];
++  return value;
+ }
+diff --git a/test/unit/template-complete.test.ts b/test/unit/template-complete.test.ts
+new file mode 100644
+index 0000000..1bc244f
+--- /dev/null
++++ b/test/unit/template-complete.test.ts
+@@ -0,0 +1,26 @@
++import { describe, expect, it } from 'vitest';
++import { templateValues } from '../../src/extension/templateComplete';
++
++const at = (source: string, language: string) =>
++  templateValues(source.replace('|', ''), source.indexOf('|'), language);
++const head = "zabbix_export:\n  version: '7.0'\n  templates:\n    - template: T\n      items:\n";
++
++describe('подсказки значений в файле шаблона', () => {
++  it.each([
++    ['yaml', 'type: SIMPLE\n  key: icm|'],
++    ['xml', '<type>SIMPLE</type>\n<key>icm|</key>'],
++    ['json', '{"type": "SIMPLE",\n"key": "icm|"}'],
++  ])('%s: ключи по типу', (language, source) => {
++    const found = at(source, language);
++    expect(found?.typed).toBe('icm');
++    expect(found?.values).toContain('icmppingsec[<target>,,,,,<mode>]');
++  });
++
++  it.each([
++    ['yaml', `${head}        - name: a\n          key: main\n        - name: b\n          master_item:\n            key: |\n`],
++    ['xml', '<zabbix_export><version>7.0</version><templates><template><items><item><key>main</key></item><item><master_item>\n<key>|</key></master_item></item></items></template></templates></zabbix_export>'],
++    ['json', '{"zabbix_export":{"version":"7.0","templates":[{"items":[{"key":"main"},{"master_item":{\n"key":"|"}}]}]}}'],
++  ])('%s: master_item', (language, source) => {
++    expect(at(source, language)?.values).toContain('main');
++  });
++});

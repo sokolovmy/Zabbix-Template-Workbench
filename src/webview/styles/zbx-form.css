@@ -753,7 +753,7 @@
   padding: 0;
   list-style: none;
   counter-reset: line;
-  max-width: 998px;
+  max-width: none;
 }
 
 .zbx-form .preprocessing-list > li {
@@ -861,16 +861,6 @@
   margin-left: 5px;
 }
 
-.zbx-form .preprocessing-list .list-numbered-item::before {
-  content: counter(line) ':';
-  counter-increment: line;
-  flex: 0 0 15px;
-  max-width: 15px;
-  padding-right: 5px;
-  line-height: 24px;
-  text-align: right;
-  user-select: none;
-}
 
 .zbx-form .preprocessing-list-foot {
   justify-content: space-between;
@@ -1249,3 +1239,31 @@
 .zbx-intervals th { text-align: left; font-weight: normal; color: var(--vscode-descriptionForeground); }
 .zbx-intervals td { padding: 2px 8px 2px 0; }
 .zbx-intervals input[hidden] { display: none; }
+
+/* Значки вместо Add / Remove. */
+.zbx-form :is(.element-table-add, .element-table-remove, .js-int-add, .js-int-remove, .step-group-add, .step-group-remove) { font-size: 0; text-decoration: none; border: 0; }
+.zbx-form :is(.element-table-add, .js-int-add, .step-group-add)::before { content: "＋"; font-size: 16px; }
+.zbx-form :is(.element-table-remove, .js-int-remove, .step-group-remove)::before { content: "✕"; font-size: 14px; }
+
+/* Растяжение по ширине окна; короткие поля остаются как были. */
+.zbx-form .form-grid :is(input[type="text"]:not([name="history"], [name="trends"], [name="units"], [name="timeout"], [name="port"], [name="lifetime"], [data-int-main], [data-int]), textarea) { width: 100% !important; max-width: 100% !important; }
+.zbx-form :is(.zbx-edit-wrap, .zbx-code-field, .table-forms-separator table) { width: 100%; max-width: 100%; }
+
+
+/* Ширина: списки по самому длинному значению, Units как Update interval, таблицы на всё окно. */
+.zbx-form select { width: auto !important; max-width: 100%; justify-self: start; align-self: flex-start; }
+.zbx-form :is([name="units"], [data-int-main]) { width: 150px !important; }
+.zbx-form .form-grid .form-field { min-width: 0; }
+.zbx-form .form-grid .table-forms-separator { display: flex; align-items: stretch; width: 100%; }
+.zbx-form :is(.table-forms-separator table, .preprocessing-list) { width: 100%; max-width: 100%; }
+.zbx-form .table-forms-separator td input[type="text"] { width: 100% !important; }
+.zbx-form .preprocessing-step .drag-icon { align-self: center; }
+.zbx-form .td-drag-icon, .zbx-form .td-drag-icon .drag-icon { vertical-align: middle; }
+.zbx-form .cm-tooltip { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-descriptionForeground); }
+
+/* Список автодополнения. */
+.zbx-suggest { position: fixed; z-index: 100; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 2px 0; list-style: none; font-family: var(--vscode-font-family); font-size: 13px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-descriptionForeground); }
+.zbx-suggest[hidden] { display: none; }
+.zbx-suggest li { padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+.zbx-suggest li:hover { background: var(--vscode-list-hoverBackground); }
+.zbx-suggest li.active { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }

@@ -101,6 +101,9 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand('zabbix-template-workbench.tree.refresh', () => tree.refresh()),
     vscode.commands.registerCommand('zabbix-template-workbench.apply', () => properties.apply()),
+    vscode.commands.registerCommand('zabbix-template-workbench.suggest', () =>
+      properties.showSuggestions(),
+    ),
     vscode.commands.registerCommand('zabbix-template-workbench.revert', () => properties.revert()),
     vscode.commands.registerCommand(SCRIPT_APPLY_COMMAND, (target?: unknown) =>
       properties.scriptEditor.apply(target),
@@ -110,10 +113,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
   );
 
-  // Выделение узла в дереве → форма; курсор в тексте → узел.
-  tree.onDidSelect((nodeId) => properties.handleTreeSelection(nodeId));
-  context.subscriptions.push(
-    vscode.window.onDidChangeActiveTextEditor((editor) => {
+  const syncEditor = (editor: import('vscode').TextEditor | undefined): void => {
       if (editor) {
         tree.handleActiveEditor(editor.document);
         properties.handleOpen(editor.document);
@@ -123,7 +123,12 @@ export function activate(context: vscode.ExtensionContext): void {
         properties.handleCursor(editor.document, offset);
         tree.revealFromCursor(editor.document, offset);
       }
-    }),
+    };
+
+  // Выделение узла в дереве → форма; курсор в тексте → узел.
+  tree.onDidSelect((nodeId) => properties.handleTreeSelection(nodeId));
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor(syncEditor),
     vscode.window.onDidChangeTextEditorSelection((e) => {
       if (e.selections.length > 0) {
         const offset = e.textEditor.document.offsetAt(e.selections[0].active);
@@ -137,6 +142,8 @@ export function activate(context: vscode.ExtensionContext): void {
     tree.handleOpen(doc);
     properties.handleOpen(doc);
   }
+  // Шаблон уже открыт при запуске: синхронизируем дерево и свойства сразу.
+  syncEditor(vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors?.[0]);
 }
 
 export function deactivate(): void {

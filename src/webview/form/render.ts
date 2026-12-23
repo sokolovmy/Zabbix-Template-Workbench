@@ -209,6 +209,8 @@ export function effectiveValues(
     for (const section of tab.sections) {
       for (const row of section.rows) {
         if (row.path === null || row.defaultValue === undefined) continue;
+        // У одного пути несколько строк (authtype HTTP и SSH): умолчание даёт только видимая.
+        if (!rowVisible(row, out, {})) continue;
         if (row.control === 'checkbox' || out[row.path] !== undefined) continue;
         if (out === values) out = { ...values };
         out[row.path] = row.defaultValue;
@@ -720,6 +722,12 @@ function renderControl(
 ): string {
   if (row.path !== null && Object.hasOwn(MODE_LABELS, row.path)) {
     return renderModeField(row, values, row.path);
+  }
+  if (row.path === 'url') {
+    return (
+      renderTextLike(row, values, 'text') +
+      '<button type="button" class="btn-link js-url-parse" title="Move the query string to Query fields">Parse</button>'
+    );
   }
   if (row.path === 'delay') return renderDelay(row, values);
   switch (row.control) {
