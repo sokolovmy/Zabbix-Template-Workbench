@@ -1,4 +1,5 @@
 /** Раскладка под конкретный объект: значения по умолчанию Zabbix и опции списков. */
+import { templateHosts } from '../complete/hosts';
 import { scopedMacros } from '../complete/scope';
 import type { FormLayout, FormOption, FormRow, FormValue } from '../../../docs/contracts/view';
 import { locateObjects, valueAtPath } from './locate';
@@ -88,7 +89,29 @@ export function prepareLayout(
     .filter((k): k is string => typeof k === 'string');
   return {
     ...layout,
-    completions: { macros: scopedMacros(text, nodeId), keys },
+    completions: { macros: scopedMacros(text, nodeId), keys, hosts: templateHosts(text),
+      triggers: locateObjects(text)
+        .filter((o) => {
+          if (!o.kind.startsWith('trigger') || o.nodeId === nodeId) return false;
+          if (o.kind === 'trigger') return true;
+          // Прототипы доступны только прототипам того же правила обнаружения.
+          const all = locateObjects(text);
+          const self = all.find((x) => x.nodeId === nodeId);
+          return (
+            self?.kind === 'trigger-prototype' &&
+            all.some(
+              (r) =>
+                r.kind === 'lld' &&
+                [self, o].every((x) => x.range.start >= r.range.start && x.range.end <= r.range.end),
+            )
+          );
+        })
+        .map((o) => ({
+          name: String(valueAtPath(o.value, 'name') ?? ''),
+          expression: String(valueAtPath(o.value, 'expression') ?? ''),
+          recovery_expression: String(valueAtPath(o.value, 'recovery_expression') ?? ''),
+        })),
+    },
     tabs: layout.tabs.map((tab) => ({
       ...tab,
       sections: tab.sections.map((s) => ({ ...s, rows: s.rows.map(prepare) })),

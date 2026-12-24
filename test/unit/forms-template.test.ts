@@ -217,7 +217,7 @@ describe('template layout — R0 reference labels', () => {
       const labels = tab.sections
         .flatMap((section) => section.rows)
         .map((row) => row.label)
-        .filter((label) => label !== '');
+        .filter((label) => label !== '' && !label.startsWith('Vendor'));
       let position = 0;
       for (const label of labels) {
         const index = refLabels.indexOf(label, position);

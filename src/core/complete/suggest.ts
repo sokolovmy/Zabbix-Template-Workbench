@@ -2,6 +2,9 @@
 export interface CompletionData {
   macros: string[];
   keys: string[];
+  /** Шаблоны файла и ключи их item – для выражений триггеров. */
+  hosts?: Record<string, string[]>;
+  triggers?: { name: string; expression: string; recovery_expression: string }[];
 }
 export interface Suggestion {
   /** Набранная часть, которую заменяет вариант. */
@@ -32,6 +35,22 @@ export function suggest(before: string, language: string, data: CompletionData):
   if (/\{#?[A-Z0-9_.]*$/.test(before)) {
     const macro = found(/\{#?[A-Z0-9_.]*$/, data.macros);
     if (macro) return macro;
+  }
+  if (language === 'expression') {
+    const hosts = data.hosts ?? {};
+    const names = Object.keys(hosts);
+    // 5.4+: func(/host/key); до 5.4: {host:key.func()}
+    const key = /(?:\(\s*\/([^/(){}]+)\/|\{([^{}:$#]+):)([^,(){}]*)$/.exec(before);
+    if (key) {
+      const typed = key[3]!;
+      const match = (hosts[key[1] ?? key[2]!] ?? []).filter((k) => k.startsWith(typed) && k !== typed);
+      return match.length > 0 ? { typed, options: match } : null;
+    }
+    return (
+      found(/(?<=\(\s*)\/[^/(),]*$/, names.map((n) => `/${n}/`)) ??
+      found(/(?<=\{)[^{}:$#]*$/, names.map((n) => `${n}:`)) ??
+      found(/\b[a-z_]+$/, FORMULA)
+    );
   }
   if (language === 'formula') {
     return (

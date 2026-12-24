@@ -160,6 +160,18 @@ function walkLld(
     }
   }
 
+  // Триггеры прототипов, записанные внутри прототипа item.
+  for (const item of findSequenceEntries(lldRef, 'item_prototypes')) {
+    if (!isMapping(item.node)) continue;
+    for (const { node: ref, seg } of findSequenceEntries(item.node, 'trigger_prototypes')) {
+      const id = objectId('trigger-prototype', tplId, ref);
+      if (added.has(id)) continue;
+      added.add(id);
+      const path = [...lldPath, 'item_prototypes', item.seg, 'trigger_prototypes', seg];
+      push(id, 'trigger-prototype', path, ref);
+    }
+  }
+
   const discRefs = findSequenceEntries(lldRef, 'discovery_prototypes');
   for (const { node: ref, seg } of discRefs) {
     const discId = objectId('discovery-prototype', tplId, ref);

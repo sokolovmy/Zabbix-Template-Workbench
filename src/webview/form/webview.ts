@@ -15,6 +15,7 @@
  * обновляются на месте (программно, без `edit`); иначе – полная
  * перерисовка с монтажом редакторов заново.
  */
+import { enhanceTables } from './tableView';
 import { suggest, type CompletionData } from '../../core/complete/suggest';
 import { ITEM_KEYS, UNITS } from '../../core/complete/values';
 import { initSuggest } from './suggest';
@@ -177,7 +178,8 @@ let passCache: { rows: Map<HTMLElement, HTMLElement[]>; locs: Map<HTMLElement, T
 function rowsOf(table: HTMLElement): HTMLElement[] {
   const cached = passCache?.rows.get(table);
   if (cached !== undefined) return cached;
-  const rows = collectRows(table);
+  // Порядок записей – как в файле (`data-row`), даже когда строки отсортированы на экране.
+  const rows = collectRows(table).sort((a, b) => Number(a.dataset.row ?? 0) - Number(b.dataset.row ?? 0));
   passCache?.rows.set(table, rows);
   return rows;
 }
@@ -888,6 +890,7 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
   destroyCodeEditors(codeEditors);
   closeEnlargeOverlays();
   root.innerHTML = renderFormHtml(msg.layout, msg.values, renderOpts);
+  enhanceTables(root);
   initPickers(root);
   codeEditors = mountCodeEditors(root, codeEditorOptions());
   restoreExpandedRows(root);
@@ -1138,6 +1141,27 @@ if (root) {
     return options.length > 0 ? { typed: before, options } : null;
   });
   initIntervals(root);
+  // Зависимости: выбор в списке Add добавляет триггер целиком.
+  root.addEventListener(
+    'change',
+    (e) => {
+      const select = e.target as HTMLSelectElement;
+      if (!select.classList.contains('zbx-dep-add')) return;
+      e.stopPropagation();
+      const found = completionData.triggers?.[Number(select.value)];
+      const table = select.closest('table');
+      if (select.value === '' || !found || !table) return;
+      const loc = locOf(table);
+      const record: Record<string, FormValue> = { name: found.name, expression: found.expression };
+      if (found.recovery_expression !== '') record['recovery_expression'] = found.recovery_expression;
+      commitTable(loc.top, addRow(currentValues, loc, record));
+    },
+    true,
+  );
+  // Растущие поля остаются однострочными по смыслу: Enter не вставляет перенос.
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.target as HTMLElement).classList.contains('zbx-grow')) e.preventDefault();
+  });
   root.addEventListener('change', handleChange);
   root.addEventListener('input', (e) => {
     const target = e.target as HTMLElement;

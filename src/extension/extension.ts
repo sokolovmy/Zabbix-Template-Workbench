@@ -99,6 +99,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('zabbix-template-workbench.revealInEditor', (id: string) => {
       tree.revealToText(id);
     }),
+    vscode.commands.registerCommand('zabbix-template-workbench.goToText', (node: { id: string }) => {
+      tree.revealToText(node.id);
+    }),
     vscode.commands.registerCommand('zabbix-template-workbench.tree.refresh', () => tree.refresh()),
     vscode.commands.registerCommand('zabbix-template-workbench.apply', () => properties.apply()),
     vscode.commands.registerCommand('zabbix-template-workbench.suggest', () =>
@@ -113,6 +116,22 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
   );
 
+  // Закрытие вкладки редактора кода возвращает фокус в шаблон: если курсор там
+  // не двигался, выбранный в форме объект остаётся прежним.
+  const offsets = new Map<string, number>();
+  let fromScript = false;
+  const cursorMoved = (document: import('vscode').TextDocument, offset: number): boolean => {
+    if (document.uri.scheme === SCRIPT_SCHEME) {
+      fromScript = true;
+      return false;
+    }
+    const key = document.uri.toString();
+    if (fromScript && offsets.get(key) === offset) return false;
+    fromScript = false;
+    offsets.set(key, offset);
+    return true;
+  };
+
   const syncEditor = (editor: import('vscode').TextEditor | undefined): void => {
       if (editor) {
         tree.handleActiveEditor(editor.document);
@@ -120,6 +139,7 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       if (editor && editor.selection) {
         const offset = editor.document.offsetAt(editor.selection.active);
+        if (!cursorMoved(editor.document, offset)) return;
         properties.handleCursor(editor.document, offset);
         tree.revealFromCursor(editor.document, offset);
       }
@@ -132,6 +152,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.onDidChangeTextEditorSelection((e) => {
       if (e.selections.length > 0) {
         const offset = e.textEditor.document.offsetAt(e.selections[0].active);
+        if (!cursorMoved(e.textEditor.document, offset)) return;
         properties.handleCursor(e.textEditor.document, offset);
         tree.revealFromCursor(e.textEditor.document, offset);
       }

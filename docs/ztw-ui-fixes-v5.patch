@@ -1,0 +1,103 @@
+diff --git a/package.json b/package.json
+index b374468..11b4fb6 100644
+--- a/package.json
++++ b/package.json
+@@ -64,6 +64,11 @@
+         "command": "zabbix-template-workbench.suggest",
+         "title": "Show Suggestions in Properties Form",
+         "category": "ZTW"
++      },
++      {
++        "command": "zabbix-template-workbench.goToText",
++        "title": "Go to Text",
++        "icon": "$(go-to-file)"
+       }
+     ],
+     "viewsContainers": {
+@@ -113,6 +118,11 @@
+         }
+       ],
+       "view/item/context": [
++        {
++          "command": "zabbix-template-workbench.goToText",
++          "when": "view == zabbixTemplateTree && viewItem =~ /^(template|lld|item|item-prototype|host-prototype|discovery-prototype)$/",
++          "group": "inline"
++        },
+         {
+           "command": "zabbix-template-workbench.delete",
+           "when": "view == zabbixTemplateTree && viewItem =~ /^(template|item|trigger|lld|item-prototype|trigger-prototype|host-prototype|discovery-prototype|valuemap)$/",
+@@ -139,6 +149,10 @@
+         {
+           "command": "zabbix-template-workbench.script.discard",
+           "when": "resourceScheme == zbx-script"
++        },
++        {
++          "command": "zabbix-template-workbench.goToText",
++          "when": "false"
+         }
+       ]
+     },
+diff --git a/src/extension/extension.ts b/src/extension/extension.ts
+index b070c4a..dcf2413 100644
+--- a/src/extension/extension.ts
++++ b/src/extension/extension.ts
+@@ -99,6 +99,9 @@ export function activate(context: vscode.ExtensionContext): void {
+     vscode.commands.registerCommand('zabbix-template-workbench.revealInEditor', (id: string) => {
+       tree.revealToText(id);
+     }),
++    vscode.commands.registerCommand('zabbix-template-workbench.goToText', (node: { id: string }) => {
++      tree.revealToText(node.id);
++    }),
+     vscode.commands.registerCommand('zabbix-template-workbench.tree.refresh', () => tree.refresh()),
+     vscode.commands.registerCommand('zabbix-template-workbench.apply', () => properties.apply()),
+     vscode.commands.registerCommand('zabbix-template-workbench.suggest', () =>
+diff --git a/src/extension/tree.ts b/src/extension/tree.ts
+index fc74571..b239b40 100644
+--- a/src/extension/tree.ts
++++ b/src/extension/tree.ts
+@@ -93,7 +93,9 @@ export function createTreeProvider(
+     // (F4) показывается только на реальных объектах (у секции «LLD» тот же
+     // kind, что и у правила LLD)
+     item.contextValue = node.range === null ? `${node.kind}-section` : node.kind;
+-    if (node.range) {
++    // Ветка без команды: один клик раскрывает и сворачивает её, как у секций.
++    // Переход к тексту у веток – кнопкой в строке.
++    if (node.range && node.children.length === 0) {
+       item.command = {
+         command: 'zabbix-template-workbench.revealInEditor',
+         title: 'Go to text',
+diff --git a/test/host/tree-toggle.test.ts b/test/host/tree-toggle.test.ts
+new file mode 100644
+index 0000000..7b31e21
+--- /dev/null
++++ b/test/host/tree-toggle.test.ts
+@@ -0,0 +1,29 @@
++import { describe, expect, it } from 'vitest';
++import * as vscode from './fake-vscode';
++import { createTreeProvider } from '../../src/extension/tree';
++import { TEMPLATE } from './template-3formats';
++
++describe('клик по ветке дерева', () => {
++  it('у веток нет команды (клик раскрывает), у листьев есть', () => {
++    vscode.handlers.clear();
++    const doc = new vscode.FakeDocument('yaml', TEMPLATE.yaml);
++    let provider: any;
++    const create = (_id: string, options: any) => {
++      provider = options.treeDataProvider;
++      return (vscode.window.createTreeView as () => unknown)();
++    };
++    const tree = createTreeProvider(
++      { ...vscode, window: { ...vscode.window, createTreeView: create } } as never,
++      process.cwd(),
++    );
++    tree.handleOpen(doc as never);
++    const walk = (nodes: any[]): any[] => nodes.flatMap((n) => [n, ...walk(provider.getChildren(n))]);
++    for (const node of walk(provider.getChildren())) {
++      if (node.children.length > 0) {
++        expect(provider.getTreeItem(node).command, node.label).toBeUndefined();
++      } else if (node.range) {
++        expect(provider.getTreeItem(node).command, node.label).toBeDefined();
++      }
++    }
++  });
++});

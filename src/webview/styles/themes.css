@@ -10,6 +10,14 @@
  */
 
 html[data-theme] {
+  /* Цвета расширения (contributes.colors): severity Zabbix. */
+  --vscode-zabbixTemplate-severity-notClassified: #97AAB3;
+  --vscode-zabbixTemplate-severity-information: #7499FF;
+  --vscode-zabbixTemplate-severity-warning: #FFC859;
+  --vscode-zabbixTemplate-severity-average: #FFA059;
+  --vscode-zabbixTemplate-severity-high: #E97659;
+  --vscode-zabbixTemplate-severity-disaster: #E45959;
+  --vscode-zabbixTemplate-severity-text: #1f2c33;
   /* Не цвет: шрифт вебвью – настройка workbench, в шиме одна на все темы. */
   --vscode-font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;

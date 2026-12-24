@@ -146,7 +146,7 @@ export interface FormTab {
 /** Раскладка формы: только данные, по вкладкам → секциям → строкам. */
 export interface FormLayout {
   /** Данные автодополнения (LLD-макросы, ключи). */
-  completions?: { macros: string[]; keys: string[] };
+  completions?: { macros: string[]; keys: string[]; hosts?: Record<string, string[]>; triggers?: { name: string; expression: string; recovery_expression: string }[] };
   kind: FormKind;
   tabs: FormTab[];
 }

@@ -64,6 +64,11 @@
         "command": "zabbix-template-workbench.suggest",
         "title": "Show Suggestions in Properties Form",
         "category": "ZTW"
+      },
+      {
+        "command": "zabbix-template-workbench.goToText",
+        "title": "Go to Text",
+        "icon": "$(go-to-file)"
       }
     ],
     "viewsContainers": {
@@ -114,6 +119,11 @@
       ],
       "view/item/context": [
         {
+          "command": "zabbix-template-workbench.goToText",
+          "when": "view == zabbixTemplateTree && viewItem =~ /^(template|lld|item|item-prototype|host-prototype|discovery-prototype)$/",
+          "group": "inline"
+        },
+        {
           "command": "zabbix-template-workbench.delete",
           "when": "view == zabbixTemplateTree && viewItem =~ /^(template|item|trigger|lld|item-prototype|trigger-prototype|host-prototype|discovery-prototype|valuemap)$/",
           "group": "9_delete"
@@ -139,9 +149,85 @@
         {
           "command": "zabbix-template-workbench.script.discard",
           "when": "resourceScheme == zbx-script"
+        },
+        {
+          "command": "zabbix-template-workbench.goToText",
+          "when": "false"
         }
       ]
-    }
+    },
+    "colors": [
+      {
+        "id": "zabbixTemplate.severity.notClassified",
+        "description": "Trigger severity NOT_CLASSIFIED",
+        "defaults": {
+          "dark": "#97AAB3",
+          "light": "#97AAB3",
+          "highContrast": "#97AAB3",
+          "highContrastLight": "#97AAB3"
+        }
+      },
+      {
+        "id": "zabbixTemplate.severity.information",
+        "description": "Trigger severity INFO",
+        "defaults": {
+          "dark": "#7499FF",
+          "light": "#7499FF",
+          "highContrast": "#7499FF",
+          "highContrastLight": "#7499FF"
+        }
+      },
+      {
+        "id": "zabbixTemplate.severity.warning",
+        "description": "Trigger severity WARNING",
+        "defaults": {
+          "dark": "#FFC859",
+          "light": "#FFC859",
+          "highContrast": "#FFC859",
+          "highContrastLight": "#FFC859"
+        }
+      },
+      {
+        "id": "zabbixTemplate.severity.average",
+        "description": "Trigger severity AVERAGE",
+        "defaults": {
+          "dark": "#FFA059",
+          "light": "#FFA059",
+          "highContrast": "#FFA059",
+          "highContrastLight": "#FFA059"
+        }
+      },
+      {
+        "id": "zabbixTemplate.severity.high",
+        "description": "Trigger severity HIGH",
+        "defaults": {
+          "dark": "#E97659",
+          "light": "#E97659",
+          "highContrast": "#E97659",
+          "highContrastLight": "#E97659"
+        }
+      },
+      {
+        "id": "zabbixTemplate.severity.disaster",
+        "description": "Trigger severity DISASTER",
+        "defaults": {
+          "dark": "#E45959",
+          "light": "#E45959",
+          "highContrast": "#E45959",
+          "highContrastLight": "#E45959"
+        }
+      },
+      {
+        "id": "zabbixTemplate.severity.text",
+        "description": "Text on severity buttons",
+        "defaults": {
+          "dark": "#1f2c33",
+          "light": "#1f2c33",
+          "highContrast": "#1f2c33",
+          "highContrastLight": "#1f2c33"
+        }
+      }
+    ]
   },
   "scripts": {
     "build": "node scripts/build.js",

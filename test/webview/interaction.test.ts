@@ -162,7 +162,7 @@ describe('таблицы: Add / Remove / правка ячейки', () => {
   it('эхо state не затирает значения ячеек (мягкое обновление)', () => {
     const h = open('template', { tags: [{ tag: 'a', value: '1' }, { tag: 'b', value: '2' }] });
     h.state({ tags: [{ tag: 'a', value: '1' }, { tag: 'b', value: '2' }] });
-    const values = [...h.doc.querySelectorAll<HTMLInputElement>('#tags-tab input[name="value"]')].map(
+    const values = [...h.doc.querySelectorAll<HTMLTextAreaElement>('#tags-tab textarea[name="value"]')].map(
       (i) => i.value,
     );
     expect(values).toEqual(['1', '2']);
@@ -543,4 +543,25 @@ describe('редактор JavaScript-шага в отдельной вклад�
   });
 
 
+});
+
+describe('зависимости триггера', () => {
+  it('выбор в Add dependency отправляет правку с выражением триггера', () => {
+    const h = open('trigger', {});
+    const layout = {
+      ...layoutForKind('trigger')!,
+      completions: { macros: [], keys: [], triggers: [{ name: 'CPU high', expression: 'b>1', recovery_expression: '' }] },
+    };
+    h.win.dispatchEvent(
+      new h.win.MessageEvent('message', {
+        data: { type: 'state', kind: 'trigger', layout, values: {}, version: '8.2', nodeId: 'n1' },
+      }),
+    );
+    const select = h.doc.querySelector<HTMLSelectElement>('select.zbx-dep-add')!;
+    select.value = '0';
+    h.change(select);
+    expect(edits(h)).toContainEqual(
+      expect.objectContaining({ path: 'dependencies', value: [{ name: 'CPU high', expression: 'b>1' }] }),
+    );
+  });
 });

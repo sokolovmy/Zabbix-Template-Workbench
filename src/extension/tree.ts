@@ -4,7 +4,7 @@
  * поиск по имени, значки ошибок, переход к тексту и обратно.
  */
 import * as path from 'node:path';
-import { EventEmitter, Range, ThemeIcon, TreeItem, TreeItemCollapsibleState } from 'vscode';
+import { EventEmitter, Range, ThemeColor, ThemeIcon, TreeItem, TreeItemCollapsibleState } from 'vscode';
 import type * as vscodeNs from 'vscode';
 import type { ModelNode, TemplateModel } from '../../docs/contracts/model';
 import { buildModel, attachDiagnostics } from '../core/model/model';
@@ -12,18 +12,21 @@ import { validateDocumentCore } from './diagnostics';
 import { parseDocument, formatForLanguage } from '../core/document';
 import { nodeAtOffset } from '../core/form/locate';
 
+const SEVERITY = ['NOT_CLASSIFIED', 'INFO', 'WARNING', 'AVERAGE', 'HIGH', 'DISASTER'];
+const SEVERITY_COLOR = ['notClassified', 'information', 'warning', 'average', 'high', 'disaster'];
+
 /** Иконки по типу узла (Codicon-имена). */
 const KIND_ICON: Record<string, string> = {
   'templates-root': 'folder-library',
   'valuemaps-root': 'symbol-namespace',
   'template': 'symbol-object',
   'items': 'symbol-misc',
-  'item': 'symbol-property',
+  'item': 'pulse',
   'triggers': 'symbol-event',
   'trigger': 'symbol-event',
   'lld': 'symbol-misc',
   'item-prototypes': 'symbol-misc',
-  'item-prototype': 'symbol-property',
+  'item-prototype': 'pulse',
   'trigger-prototypes': 'symbol-event',
   'trigger-prototype': 'symbol-event',
   'host-prototypes': 'symbol-object',
@@ -78,13 +81,21 @@ export function createTreeProvider(
     item.id = node.id;
     item.iconPath = new ThemeIcon(
       node.diagnostics.length > 0 ? 'warning' : (KIND_ICON[node.kind] ?? 'symbol-misc'),
+      // XML и JSON 5.x хранят severity числом.
+      node.priority === undefined
+        ? undefined
+        : new ThemeColor(
+            `zabbixTemplate.severity.${SEVERITY_COLOR[Number(node.priority)] ?? SEVERITY_COLOR[SEVERITY.indexOf(node.priority)]}`,
+          ),
     );
     item.tooltip = node.diagnostics.length > 0 ? node.diagnostics.join(', ') : node.kind;
     // узлы-секции (range null) – отдельный contextValue: «Удалить объект»
     // (F4) показывается только на реальных объектах (у секции «LLD» тот же
     // kind, что и у правила LLD)
     item.contextValue = node.range === null ? `${node.kind}-section` : node.kind;
-    if (node.range) {
+    // Ветка без команды: один клик раскрывает и сворачивает её, как у секций.
+    // Переход к тексту у веток – кнопкой в строке.
+    if (node.range && node.children.length === 0) {
       item.command = {
         command: 'zabbix-template-workbench.revealInEditor',
         title: 'Go to text',

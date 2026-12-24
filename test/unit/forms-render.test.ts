@@ -211,7 +211,7 @@ describe('renderFormHtml: таблицы', () => {
       V82,
     );
     expect(html).toContain('<td></td>');
-    expect(html).toContain('value="x"');
+    expect(html).toContain('>x</textarea>');
     expect(html).not.toContain('value="secret"');
   });
 

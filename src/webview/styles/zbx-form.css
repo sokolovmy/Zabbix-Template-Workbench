@@ -1267,3 +1267,104 @@
 .zbx-suggest li { padding: 2px 8px; cursor: pointer; white-space: nowrap; }
 .zbx-suggest li:hover { background: var(--vscode-list-hoverBackground); }
 .zbx-suggest li.active { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+
+/* Списки занимают только свою ширину, остальные колонки – всё свободное место. */
+.zbx-form .table-forms td:has(> select) { width: 1%; white-space: nowrap; }
+.zbx-form .preprocessing-step .step-name { flex: 0 0 auto; max-width: none; }
+.zbx-form .preprocessing-step .step-action,
+.zbx-form .preprocessing-list-foot .step-action { flex: 0 0 24px; justify-content: center; }
+.zbx-form .on-fail-options { padding-right: 159px; }
+.zbx-form .preprocessing-step .drag-icon { align-self: stretch; height: auto; }
+.zbx-form .zbx-arrow { width: 1%; text-align: center; }
+
+/* Поля растут вниз по содержимому. */
+.zbx-form .form-grid textarea { field-sizing: content; }
+.zbx-form .form-grid textarea[rows="3"] { min-height: 62px; }
+.zbx-form .form-grid textarea[rows="5"] { min-height: 98px; }
+.zbx-form .form-grid textarea[rows="7"] { min-height: 134px; }
+.zbx-form .zbx-code-field .zbx-code-editor { height: auto; min-height: calc(var(--zbx-code-rows) * var(--zbx-code-line) + 10px); }
+
+/* Edit: колонка-кнопка справа от поля на всю его высоту. */
+.zbx-form :is(.zbx-code-field, .zbx-edit-wrap):has(> .zbx-code-toolbar) { display: grid; grid-template-columns: minmax(0, 1fr) 28px; column-gap: 0; }
+.zbx-form .zbx-code-toolbar { grid-column: 2; grid-row: 1; display: flex; margin: 0; }
+.zbx-form .zbx-code-toolbar ~ * { grid-column: 1; grid-row: 1; }
+.zbx-form :is(.zbx-code-toolbar .js-field-edit, .js-script-edit) { width: 28px; height: auto; align-self: stretch; display: flex; align-items: center; justify-content: center; border: 1px solid var(--vscode-panel-border); }
+.zbx-form .multilineinput-control { align-items: stretch; }
+
+/* Custom intervals – одна рамка на всё поле. */
+.zbx-form .form-field:has(> .zbx-intervals) { border: 1px solid var(--vscode-panel-border); border-radius: var(--zbx-radius); padding: 5px; }
+
+/* Пустая колонка Custom on fail не занимает места; кнопка и ручка – во всю высоту. */
+.zbx-form .preprocessing-step .step-on-fail:empty { display: none; }
+.zbx-form .preprocessing-step .drag-icon { align-self: stretch; height: auto; }
+.zbx-form .preprocessing-step .drag-icon::before { height: 100%; min-height: 16px; -webkit-mask: var(--zbx-icon) center / 6px 16px repeat-y; mask: var(--zbx-icon) center / 6px 16px repeat-y; }
+
+.zbx-form .multilineinput-control { gap: 0; }
+
+/* Таблицы: поля одной высоты и на одной линии, растут только при нехватке места. */
+.zbx-form .table-forms tr.form_row > td { vertical-align: top; }
+.zbx-form .table-forms td > :is(input[type="text"], textarea, select) { box-sizing: border-box; display: block; margin: 0; }
+.zbx-form .table-forms td > select { height: var(--zbx-control-height); }
+.zbx-form .form-grid .table-forms textarea.zbx-grow { resize: none; min-height: var(--zbx-control-height); line-height: 18px; padding: 2px 5px; overflow-wrap: anywhere; min-width: 14ch !important; }
+.zbx-form .form-grid .table-forms textarea.zbx-grow[name="macro"] { min-width: 30ch !important; }
+.zbx-form .form-grid .table-forms textarea.zbx-grow:is([name="name"], [name="description"], [name="expression"]) { min-width: 24ch !important; }
+.zbx-form .table-forms-separator { overflow-x: auto; }
+
+/* Ручки перетаскивания соседних шагов не сливаются. */
+.zbx-form .preprocessing-list > li.preprocessing-list-item { margin-bottom: 8px; }
+
+.zbx-form .form-grid.zbx-solo > label { display: none; }
+.zbx-form .form-grid.zbx-solo > .form-field { grid-column: 1 / -1; }
+
+.zbx-form .zbx-deps td:first-child { width: 100%; }
+.zbx-form .zbx-deps .zbx-dep-add { max-width: 100%; }
+
+/* Кнопка редактора: иконка проекта, вплотную к полю и во всю его высоту. */
+.zbx-form .btn-icon.icon-pencil:is(.js-script-edit, .js-field-edit) { font-size: 0; width: 26px; min-width: 26px; height: auto; align-self: stretch; border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); }
+.zbx-form .zbx-code-field .zbx-code-toolbar { justify-content: stretch; }
+
+/* Все контролы строки таблицы: одна высота и одна верхняя линия. */
+.zbx-form .table-forms tr.form_row > td > :is(input[type="text"], select, textarea.zbx-grow) { min-height: 26px; line-height: 18px; margin: 0; vertical-align: top; align-self: auto; }
+.zbx-form .table-forms tr.form_row > td > :is(input[type="text"], select) { height: 26px; }
+.zbx-form .form-grid .table-forms textarea.zbx-grow { padding: 3px 5px; }
+.zbx-form .table-forms tr.form_row > td > .btn-link { min-height: 26px; }
+.zbx-form .table-forms tr.form_row > td:last-child { width: 24px; min-width: 24px; text-align: center; }
+
+/* Severity – как в Zabbix: цветом залита только выбранная кнопка. */
+.zbx-form { --zbx-sev-notClassified: #97AAB3; --zbx-sev-information: #7499FF; --zbx-sev-warning: #FFC859; --zbx-sev-average: #FFA059; --zbx-sev-high: #E97659; --zbx-sev-disaster: #E45959; --zbx-sev-text: #1f2c33; }
+.zbx-form #priority input[type='radio'][value='NOT_CLASSIFIED']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-notClassified, var(--zbx-sev-notClassified)); border-color: var(--vscode-zabbixTemplate-severity-notClassified, var(--zbx-sev-notClassified)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form #priority input[type='radio'][value='INFO']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-information, var(--zbx-sev-information)); border-color: var(--vscode-zabbixTemplate-severity-information, var(--zbx-sev-information)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form #priority input[type='radio'][value='WARNING']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-warning, var(--zbx-sev-warning)); border-color: var(--vscode-zabbixTemplate-severity-warning, var(--zbx-sev-warning)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form #priority input[type='radio'][value='AVERAGE']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-average, var(--zbx-sev-average)); border-color: var(--vscode-zabbixTemplate-severity-average, var(--zbx-sev-average)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form #priority input[type='radio'][value='HIGH']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-high, var(--zbx-sev-high)); border-color: var(--vscode-zabbixTemplate-severity-high, var(--zbx-sev-high)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form #priority input[type='radio'][value='DISASTER']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-disaster, var(--zbx-sev-disaster)); border-color: var(--vscode-zabbixTemplate-severity-disaster, var(--zbx-sev-disaster)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+
+/* Кнопки редактирования – фон цвета рамки. */
+.zbx-form .btn-icon.icon-pencil { background-color: var(--vscode-input-border, var(--vscode-panel-border)); color: var(--vscode-foreground); }
+.zbx-form .table-forms tr.form_row > td.zbx-expand { width: 26px; min-width: 26px; padding-left: 0; padding-right: 8px; }
+.zbx-form .table-forms tr.form_row > td:has(+ .zbx-expand) { padding-right: 0; }
+.zbx-form .table-forms td.zbx-expand .btn-icon.icon-pencil { width: 26px; min-width: 26px; height: 26px; border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); vertical-align: top; }
+
+/* Подсветка строки под мышью. */
+.zbx-form .table-forms tr.form_row:hover > td,
+.zbx-form .preprocessing-list > li.preprocessing-list-item:hover { background-color: var(--vscode-list-hoverBackground); }
+
+/* Ручка перетаскивания: высота поля. */
+.zbx-form .preprocessing-step .drag-icon { padding: 5px 0; box-sizing: border-box; align-items: stretch; }
+.zbx-form .preprocessing-step .drag-icon::before { height: 100%; min-height: 0; }
+
+/* Сортировка и ширина столбцов. */
+.zbx-form .table-forms th { position: relative; user-select: none; }
+.zbx-form .table-forms th.zbx-sortable { cursor: pointer; }
+.zbx-form .table-forms th[aria-sort='ascending']::after { content: ' ▲'; font-size: 9px; }
+.zbx-form .table-forms th[aria-sort='descending']::after { content: ' ▼'; font-size: 9px; }
+.zbx-form .zbx-resize { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; cursor: col-resize; border-right: 1px solid var(--vscode-panel-border); }
+.zbx-form .table-forms-separator table.zbx-sized { width: 100%; }
+.zbx-form .form-grid table.zbx-sized textarea.zbx-grow { min-width: 0 !important; }
+.zbx-form table.zbx-sorted .drag-icon { visibility: hidden; }
+
+
+/* Отступы строки сверху и снизу равны – поля по центру подсветки. */
+.zbx-form .table-forms tbody tr.form_row > td { padding-top: 3px; padding-bottom: 3px; vertical-align: top; }
+.zbx-form .table-forms tr.form_row > td > :is(.btn-link, .drag-icon) { height: 26px; min-height: 26px; vertical-align: top; }
+.zbx-form .zbx-deps .zbx-dep-add { max-width: 100%; }

@@ -235,11 +235,11 @@ describe('D1c: вложенные колонки и раскрывающиеся
   const rendered = renderFormHtml(layout, values, V82);
 
   it('строка-сводка: группы колонок пустые ячейки + кнопка раскрытия', () => {
-    expect(rendered).toContain('<td></td><td></td>');
+    expect(rendered).not.toContain('<th>Filters</th>');
     expect(rendered).toMatch(
       /<button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-overrides-0" data-expand-target="details-overrides-0"/,
     );
-    expect(rendered).toContain('value="Override 1"');
+    expect(rendered).toContain('>Override 1</textarea>');
   });
 
   it('детализация скрыта и содержит вложенные таблицы условий и операций', () => {
@@ -248,10 +248,10 @@ describe('D1c: вложенные колонки и раскрывающиеся
       '<div class="nested-table-block"><div class="nested-table-label">Filters</div>',
     );
     expect(rendered).toContain('data-field-name="filter.conditions"');
-    expect(rendered).toContain('value="{#IFNAME}"');
+    expect(rendered).toContain('>{#IFNAME}</textarea>');
     expect(rendered).toMatch(/<option value="MATCHES" selected="selected">matches<\/option>/);
     expect(rendered).toContain('<div class="nested-table-label">Operations</div>');
-    expect(rendered).toContain('value="ifInErrors"');
+    expect(rendered).toContain('>ifInErrors</textarea>');
   });
 
   it('вложенная строка: Remove и Add', () => {

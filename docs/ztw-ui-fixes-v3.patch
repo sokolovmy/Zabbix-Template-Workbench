@@ -1,0 +1,489 @@
+diff --git a/docs/contracts/model.ts b/docs/contracts/model.ts
+index c27b57a..ce5e7be 100644
+--- a/docs/contracts/model.ts
++++ b/docs/contracts/model.ts
+@@ -68,6 +68,8 @@ export interface ModelNode {
+   diagnostics: string[];
+   /** `true` – узел «Без привязки» (неточная привязка корневых триггеров). */
+   unlinked?: boolean;
++  /** Severity триггера (`priority`) – цвет значка. */
++  priority?: string;
+ }
+ 
+ /**
+diff --git a/package.json b/package.json
+index 3329ba2..b374468 100644
+--- a/package.json
++++ b/package.json
+@@ -141,7 +141,79 @@
+           "when": "resourceScheme == zbx-script"
+         }
+       ]
+-    }
++    },
++    "colors": [
++      {
++        "id": "zabbixTemplate.severity.notClassified",
++        "description": "Trigger severity NOT_CLASSIFIED",
++        "defaults": {
++          "dark": "#97AAB3",
++          "light": "#97AAB3",
++          "highContrast": "#97AAB3",
++          "highContrastLight": "#97AAB3"
++        }
++      },
++      {
++        "id": "zabbixTemplate.severity.information",
++        "description": "Trigger severity INFO",
++        "defaults": {
++          "dark": "#7499FF",
++          "light": "#7499FF",
++          "highContrast": "#7499FF",
++          "highContrastLight": "#7499FF"
++        }
++      },
++      {
++        "id": "zabbixTemplate.severity.warning",
++        "description": "Trigger severity WARNING",
++        "defaults": {
++          "dark": "#FFC859",
++          "light": "#FFC859",
++          "highContrast": "#FFC859",
++          "highContrastLight": "#FFC859"
++        }
++      },
++      {
++        "id": "zabbixTemplate.severity.average",
++        "description": "Trigger severity AVERAGE",
++        "defaults": {
++          "dark": "#FFA059",
++          "light": "#FFA059",
++          "highContrast": "#FFA059",
++          "highContrastLight": "#FFA059"
++        }
++      },
++      {
++        "id": "zabbixTemplate.severity.high",
++        "description": "Trigger severity HIGH",
++        "defaults": {
++          "dark": "#E97659",
++          "light": "#E97659",
++          "highContrast": "#E97659",
++          "highContrastLight": "#E97659"
++        }
++      },
++      {
++        "id": "zabbixTemplate.severity.disaster",
++        "description": "Trigger severity DISASTER",
++        "defaults": {
++          "dark": "#E45959",
++          "light": "#E45959",
++          "highContrast": "#E45959",
++          "highContrastLight": "#E45959"
++        }
++      },
++      {
++        "id": "zabbixTemplate.severity.text",
++        "description": "Text on severity buttons",
++        "defaults": {
++          "dark": "#1f2c33",
++          "light": "#1f2c33",
++          "highContrast": "#1f2c33",
++          "highContrastLight": "#1f2c33"
++        }
++      }
++    ]
+   },
+   "scripts": {
+     "build": "node scripts/build.js",
+diff --git a/src/core/model/model.ts b/src/core/model/model.ts
+index 925ba23..fbeecf7 100644
+--- a/src/core/model/model.ts
++++ b/src/core/model/model.ts
+@@ -159,6 +159,13 @@ interface Builder {
+   ) => ModelNode;
+ }
+ 
++function severityOf(ref: AstRef): { priority: string } {
++  const found = isMapping(ref.node) ? findEntryValue(ref.node, 'priority') : null;
++  return {
++    priority: found && isScalar(found.node) ? String(found.node.value) : 'NOT_CLASSIFIED',
++  };
++}
++
+ function makeBuilder(): Builder {
+   const nodes = new Map<string, ModelNode>();
+   const roots: string[] = [];
+@@ -248,7 +255,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+         for (const trigRef of tplTriggers) {
+           const trigId = objectId('trigger', tplId, trigRef);
+           if (nodes.has(trigId)) continue;
+-          add(trigId, 'trigger', objectName(trigRef) || '<unnamed>', revealRangeFor(trigRef), tplTrigId);
++          add(trigId, 'trigger', objectName(trigRef) || '<unnamed>', revealRangeFor(trigRef), tplTrigId, severityOf(trigRef));
+         }
+       }
+ 
+@@ -279,9 +286,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+           trigId,
+           'trigger',
+           objectName(trigRef) || '<unnamed>',
+-          revealRangeFor(trigRef),
+-          tplTrigId,
+-        );
++          revealRangeFor(trigRef), tplTrigId, severityOf(trigRef));
+       } else {
+         const unlinkedId = `${trigId}:unlinked`;
+         add(
+@@ -298,9 +303,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+           trigId,
+           'trigger',
+           objectName(trigRef) || '<unnamed>',
+-          revealRangeFor(trigRef),
+-          unlinkedId,
+-        );
++          revealRangeFor(trigRef), unlinkedId, severityOf(trigRef));
+       }
+     }
+   }
+@@ -374,6 +377,7 @@ function buildLld(
+         objectName(ref) || '<unnamed>',
+         revealRangeFor(ref),
+         secId,
++        kind === 'trigger-prototype' ? severityOf(ref) : undefined,
+       );
+     }
+   }
+diff --git a/src/extension/tree.ts b/src/extension/tree.ts
+index e923f54..fc74571 100644
+--- a/src/extension/tree.ts
++++ b/src/extension/tree.ts
+@@ -4,7 +4,7 @@
+  * поиск по имени, значки ошибок, переход к тексту и обратно.
+  */
+ import * as path from 'node:path';
+-import { EventEmitter, Range, ThemeIcon, TreeItem, TreeItemCollapsibleState } from 'vscode';
++import { EventEmitter, Range, ThemeColor, ThemeIcon, TreeItem, TreeItemCollapsibleState } from 'vscode';
+ import type * as vscodeNs from 'vscode';
+ import type { ModelNode, TemplateModel } from '../../docs/contracts/model';
+ import { buildModel, attachDiagnostics } from '../core/model/model';
+@@ -12,6 +12,9 @@ import { validateDocumentCore } from './diagnostics';
+ import { parseDocument, formatForLanguage } from '../core/document';
+ import { nodeAtOffset } from '../core/form/locate';
+ 
++const SEVERITY = ['NOT_CLASSIFIED', 'INFO', 'WARNING', 'AVERAGE', 'HIGH', 'DISASTER'];
++const SEVERITY_COLOR = ['notClassified', 'information', 'warning', 'average', 'high', 'disaster'];
++
+ /** Иконки по типу узла (Codicon-имена). */
+ const KIND_ICON: Record<string, string> = {
+   'templates-root': 'folder-library',
+@@ -78,6 +81,12 @@ export function createTreeProvider(
+     item.id = node.id;
+     item.iconPath = new ThemeIcon(
+       node.diagnostics.length > 0 ? 'warning' : (KIND_ICON[node.kind] ?? 'symbol-misc'),
++      // XML и JSON 5.x хранят severity числом.
++      node.priority === undefined
++        ? undefined
++        : new ThemeColor(
++            `zabbixTemplate.severity.${SEVERITY_COLOR[Number(node.priority)] ?? SEVERITY_COLOR[SEVERITY.indexOf(node.priority)]}`,
++          ),
+     );
+     item.tooltip = node.diagnostics.length > 0 ? node.diagnostics.join(', ') : node.kind;
+     // узлы-секции (range null) – отдельный contextValue: «Удалить объект»
+diff --git a/src/webview/form/render.ts b/src/webview/form/render.ts
+index dbf3fe1..1ddaba7 100644
+--- a/src/webview/form/render.ts
++++ b/src/webview/form/render.ts
+@@ -460,7 +460,7 @@ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
+         .join('');
+       const summary = `<tr class="form_row"${blank ? ' data-blank=""' : ''}><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${
+         expandable
+-          ? `<td class="nowrap top"><button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-${esc(
++          ? `<td class="nowrap top zbx-expand"><button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-${esc(
+               row.id,
+             )}-${index}" data-expand-target="details-${esc(row.id)}-${index}" aria-label="Edit"></button></td>`
+           : ''
+@@ -821,9 +821,9 @@ function renderDependencies(
+       const hidden = ['name', 'expression', 'recovery_expression']
+         .map((key) => `<input type="hidden" name="${key}" value="${esc(scalarOf(record[key]))}" />`)
+         .join('');
+-      return `<tr class="form_row"><td title="${esc(scalarOf(record['expression']))}">${esc(
+-        scalarOf(record['name']),
+-      )}${hidden}</td><td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
++      return `<tr class="form_row"><td><input type="text" readonly="" class="zbx-width-full" title="${esc(
++        scalarOf(record['expression']),
++      )}" value="${esc(scalarOf(record['name']))}" />${hidden}</td><td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
+     })
+     .join('');
+   const options = triggers
+@@ -833,7 +833,7 @@ function renderDependencies(
+     .join('');
+   return `<div class="table-forms-separator"><table class="table-forms zbx-deps" data-field-type="set" data-field-name="${esc(
+     row.path!,
+-  )}" data-seed="{}"><thead><tr><th>Name</th><th>Action</th></tr></thead><tbody>${body}<tr><td colspan="2"><select class="zbx-dep-add" aria-label="Add dependency"><option value="" selected="selected">Add dependency…</option>${options}</select></td></tr></tbody></table></div>`;
++  )}" data-seed="{}"><tbody>${body}<tr><td colspan="2"><span class="zbx-dep-plus" title="Add dependency"><select class="zbx-dep-add" aria-label="Add dependency"><option value="" selected="selected">Add dependency…</option>${options}</select></span></td></tr></tbody></table></div>`;
+ }
+ 
+ function renderRow(row: FormRow, values: Record<string, FormValue>, opts: RenderOptions): string {
+diff --git a/src/webview/form/tableView.ts b/src/webview/form/tableView.ts
+new file mode 100644
+index 0000000..557ba2e
+--- /dev/null
++++ b/src/webview/form/tableView.ts
+@@ -0,0 +1,100 @@
++/// <reference lib="dom" />
++/**
++ * Вид таблиц: сортировка по столбцам (только на экране, файл не меняется)
++ * и ширина столбцов мышью. Выбор живёт, пока открыта форма.
++ */
++const SORTABLE = new Set(['macros', 'tags', 'valuemaps']);
++const sorting = new Map<string, { column: number; dir: 1 | -1 }>();
++const widths = new Map<string, number[]>();
++
++const cellText = (row: Element, column: number): string => {
++  const field = row.children[column]?.querySelector<HTMLInputElement | HTMLSelectElement>(
++    'select, textarea, input:not([type="hidden"])',
++  );
++  if (field?.tagName === 'SELECT') return (field as HTMLSelectElement).selectedOptions[0]?.text ?? '';
++  return field?.value ?? '';
++};
++
++function sortRows(table: HTMLTableElement, name: string, heads: HTMLElement[]): void {
++  const { column, dir } = sorting.get(name) ?? { column: 1, dir: 1 };
++  heads.forEach((th, i) => {
++    if (i === column) th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
++    else th.removeAttribute('aria-sort');
++  });
++  const body = table.tBodies[0]!;
++  const rows = [...body.querySelectorAll<HTMLElement>(':scope > tr.form_row')];
++  const addRow = [...body.children].find((tr) => !/form_row/.test(tr.className)) ?? null;
++  rows.sort((a, b) => {
++    const [x, y] = [cellText(a, column), cellText(b, column)];
++    // Пустые (новые) строки – всегда в конце.
++    if (x === '' || y === '') return Number(x === '') - Number(y === '');
++    return dir * x.localeCompare(y, undefined, { numeric: true });
++  });
++  for (const row of rows) {
++    const next = row.nextElementSibling;
++    const details = next?.classList.contains('form_row-details') ? next : null;
++    body.insertBefore(row, addRow);
++    if (details) body.insertBefore(details, addRow);
++  }
++}
++
++function applyWidths(table: HTMLTableElement, sizes: number[]): void {
++  const cols = table.querySelectorAll<HTMLElement>(':scope > colgroup > col');
++  cols.forEach((col, i) => (col.style.width = `${sizes[i] ?? 0}px`));
++  table.style.tableLayout = 'fixed';
++  table.classList.add('zbx-sized');
++  table.style.setProperty('--zbx-table-width', `${sizes.reduce((a, b) => a + b, 0)}px`);
++}
++
++function resizer(table: HTMLTableElement, name: string, heads: HTMLElement[], column: number): HTMLElement {
++  const grip = document.createElement('span');
++  grip.className = 'zbx-resize';
++  grip.addEventListener('click', (e) => e.stopPropagation());
++  grip.addEventListener('mousedown', (down) => {
++    down.preventDefault();
++    const sizes = heads.map((th) => th.getBoundingClientRect().width);
++    const start = sizes[column]!;
++    const move = (e: MouseEvent): void => {
++      sizes[column] = Math.max(40, start + e.clientX - down.clientX);
++      widths.set(name, sizes);
++      applyWidths(table, sizes);
++    };
++    const up = (): void => {
++      document.removeEventListener('mousemove', move);
++      document.removeEventListener('mouseup', up);
++    };
++    document.addEventListener('mousemove', move);
++    document.addEventListener('mouseup', up);
++  });
++  return grip;
++}
++
++export function enhanceTables(root: ParentNode): void {
++  root.querySelectorAll<HTMLTableElement>('table.table-forms:not(.zbx-deps)').forEach((table) => {
++    const name = table.dataset.fieldName ?? '';
++    const heads = [...table.querySelectorAll<HTMLElement>(':scope > thead th')];
++    table.querySelectorAll<HTMLElement>(':scope > tbody > tr.form_row').forEach((row, i) => {
++      row.dataset.row = String(i);
++    });
++    const sortable = SORTABLE.has(name);
++    heads.forEach((th, i) => {
++      // Крайние колонки – ручка перетаскивания и кнопки.
++      if (th.textContent === '') return;
++      th.append(resizer(table, name, heads, i));
++      if (!sortable) return;
++      th.classList.add('zbx-sortable');
++      th.addEventListener('click', () => {
++        const now = sorting.get(name) ?? { column: 1, dir: 1 };
++        sorting.set(name, { column: i, dir: now.column === i && now.dir === 1 ? -1 : 1 });
++        sortRows(table, name, heads);
++      });
++    });
++    if (sortable) {
++      // Порядок задаёт сортировка – перетаскивать нечего.
++      table.classList.add('zbx-sorted');
++      sortRows(table, name, heads);
++    }
++    const sizes = widths.get(name);
++    if (sizes) applyWidths(table, sizes);
++  });
++}
+diff --git a/src/webview/form/webview.ts b/src/webview/form/webview.ts
+index 03e3916..4f598c8 100644
+--- a/src/webview/form/webview.ts
++++ b/src/webview/form/webview.ts
+@@ -15,6 +15,7 @@
+  * обновляются на месте (программно, без `edit`); иначе – полная
+  * перерисовка с монтажом редакторов заново.
+  */
++import { enhanceTables } from './tableView';
+ import { suggest, type CompletionData } from '../../core/complete/suggest';
+ import { ITEM_KEYS, UNITS } from '../../core/complete/values';
+ import { initSuggest } from './suggest';
+@@ -177,7 +178,8 @@ let passCache: { rows: Map<HTMLElement, HTMLElement[]>; locs: Map<HTMLElement, T
+ function rowsOf(table: HTMLElement): HTMLElement[] {
+   const cached = passCache?.rows.get(table);
+   if (cached !== undefined) return cached;
+-  const rows = collectRows(table);
++  // Порядок записей – как в файле (`data-row`), даже когда строки отсортированы на экране.
++  const rows = collectRows(table).sort((a, b) => Number(a.dataset.row ?? 0) - Number(b.dataset.row ?? 0));
+   passCache?.rows.set(table, rows);
+   return rows;
+ }
+@@ -888,6 +890,7 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
+   destroyCodeEditors(codeEditors);
+   closeEnlargeOverlays();
+   root.innerHTML = renderFormHtml(msg.layout, msg.values, renderOpts);
++  enhanceTables(root);
+   initPickers(root);
+   codeEditors = mountCodeEditors(root, codeEditorOptions());
+   restoreExpandedRows(root);
+diff --git a/src/webview/styles/themes.css b/src/webview/styles/themes.css
+index e37db6b..bdee255 100644
+--- a/src/webview/styles/themes.css
++++ b/src/webview/styles/themes.css
+@@ -10,6 +10,14 @@
+  */
+ 
+ html[data-theme] {
++  /* Цвета расширения (contributes.colors): severity Zabbix. */
++  --vscode-zabbixTemplate-severity-notClassified: #97AAB3;
++  --vscode-zabbixTemplate-severity-information: #7499FF;
++  --vscode-zabbixTemplate-severity-warning: #FFC859;
++  --vscode-zabbixTemplate-severity-average: #FFA059;
++  --vscode-zabbixTemplate-severity-high: #E97659;
++  --vscode-zabbixTemplate-severity-disaster: #E45959;
++  --vscode-zabbixTemplate-severity-text: #1f2c33;
+   /* Не цвет: шрифт вебвью – настройка workbench, в шиме одна на все темы. */
+   --vscode-font-family:
+     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+diff --git a/src/webview/styles/zbx-form.css b/src/webview/styles/zbx-form.css
+index 61cb338..a039497 100644
+--- a/src/webview/styles/zbx-form.css
++++ b/src/webview/styles/zbx-form.css
+@@ -1329,3 +1329,43 @@
+ .zbx-form .form-grid .table-forms textarea.zbx-grow { padding: 3px 5px; }
+ .zbx-form .table-forms tr.form_row > td > .btn-link { min-height: 26px; }
+ .zbx-form .table-forms tr.form_row > td:last-child { width: 24px; min-width: 24px; text-align: center; }
++
++/* Severity – цвета Zabbix. */
++.zbx-form #priority input[type='radio'][value='NOT_CLASSIFIED'] + label { background-color: var(--vscode-zabbixTemplate-severity-notClassified); border-color: var(--vscode-zabbixTemplate-severity-notClassified); }
++.zbx-form #priority input[type='radio'][value='INFO'] + label { background-color: var(--vscode-zabbixTemplate-severity-information); border-color: var(--vscode-zabbixTemplate-severity-information); }
++.zbx-form #priority input[type='radio'][value='WARNING'] + label { background-color: var(--vscode-zabbixTemplate-severity-warning); border-color: var(--vscode-zabbixTemplate-severity-warning); }
++.zbx-form #priority input[type='radio'][value='AVERAGE'] + label { background-color: var(--vscode-zabbixTemplate-severity-average); border-color: var(--vscode-zabbixTemplate-severity-average); }
++.zbx-form #priority input[type='radio'][value='HIGH'] + label { background-color: var(--vscode-zabbixTemplate-severity-high); border-color: var(--vscode-zabbixTemplate-severity-high); }
++.zbx-form #priority input[type='radio'][value='DISASTER'] + label { background-color: var(--vscode-zabbixTemplate-severity-disaster); border-color: var(--vscode-zabbixTemplate-severity-disaster); }
++.zbx-form #priority input[type='radio'] + label { color: var(--vscode-zabbixTemplate-severity-text); opacity: 0.75; }
++.zbx-form #priority input[type='radio'] + label:hover { opacity: 0.9; }
++.zbx-form #priority input[type='radio']:checked + label { opacity: 1; font-weight: bold; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder); }
++
++/* Кнопки редактирования – фон цвета рамки. */
++.zbx-form .btn-icon.icon-pencil { background-color: var(--vscode-input-border, var(--vscode-panel-border)); color: var(--vscode-foreground); }
++.zbx-form .table-forms tr.form_row > td.zbx-expand { width: 26px; min-width: 26px; padding-left: 0; padding-right: 8px; }
++.zbx-form .table-forms tr.form_row > td:has(+ .zbx-expand) { padding-right: 0; }
++.zbx-form .table-forms td.zbx-expand .btn-icon.icon-pencil { width: 26px; min-width: 26px; height: 26px; border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); vertical-align: top; }
++
++/* Подсветка строки под мышью. */
++.zbx-form .table-forms tr.form_row:hover > td,
++.zbx-form .preprocessing-list > li.preprocessing-list-item:hover { background-color: var(--vscode-list-hoverBackground); }
++
++/* Ручка перетаскивания: высота поля. */
++.zbx-form .preprocessing-step .drag-icon { padding: 5px 0; box-sizing: border-box; align-items: stretch; }
++.zbx-form .preprocessing-step .drag-icon::before { height: 100%; min-height: 0; }
++
++/* Сортировка и ширина столбцов. */
++.zbx-form .table-forms th { position: relative; user-select: none; }
++.zbx-form .table-forms th.zbx-sortable { cursor: pointer; }
++.zbx-form .table-forms th[aria-sort='ascending']::after { content: ' ▲'; font-size: 9px; }
++.zbx-form .table-forms th[aria-sort='descending']::after { content: ' ▼'; font-size: 9px; }
++.zbx-form .zbx-resize { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; cursor: col-resize; border-right: 1px solid var(--vscode-panel-border); }
++.zbx-form .table-forms-separator table.zbx-sized { width: var(--zbx-table-width); max-width: none; }
++.zbx-form .form-grid table.zbx-sized textarea.zbx-grow { min-width: 0 !important; }
++.zbx-form table.zbx-sorted .drag-icon { visibility: hidden; }
++
++/* Зависимости: Add – тот же ＋, что в других таблицах. */
++.zbx-form .zbx-dep-plus { position: relative; display: inline-block; width: 24px; height: 24px; text-align: center; font-size: 16px; }
++.zbx-form .zbx-dep-plus::before { content: "＋"; }
++.zbx-form .zbx-dep-plus select { position: absolute; inset: 0; width: 24px !important; opacity: 0; cursor: pointer; }
+diff --git a/test/host/fake-vscode.ts b/test/host/fake-vscode.ts
+index 98abfa2..81d6ded 100644
+--- a/test/host/fake-vscode.ts
++++ b/test/host/fake-vscode.ts
+@@ -191,10 +191,17 @@ export class SemanticTokens {
+ export class Hover {
+   constructor(public contents: unknown) {}
+ }
+-export class ThemeIcon {
++export class ThemeColor {
+   constructor(public id: string) {}
+ }
+ 
++export class ThemeIcon {
++  constructor(
++    public id: string,
++    public color?: ThemeColor,
++  ) {}
++}
++
+ export class FakeDocument {
+   version = 1;
+   constructor(
+diff --git a/test/webview/dependencies.test.ts b/test/webview/dependencies.test.ts
+index 10f938f..e76e9c4 100644
+--- a/test/webview/dependencies.test.ts
++++ b/test/webview/dependencies.test.ts
+@@ -12,7 +12,7 @@ describe('вкладка Dependencies', () => {
+       { ...triggerLayout, completions: { macros: [], keys: [], triggers } },
+       { dependencies: [{ name: 'Ping lost', expression: 'a=0' }] },
+     );
+-    expect(html).toContain('<td title="a=0">Ping lost<input type="hidden"');
++    expect(html).toContain('title="a=0" value="Ping lost"');
+     expect(html).toContain('<option value="1">CPU high</option>');
+     expect(html).not.toContain('<option value="0">');
+     expect(html).not.toContain('<th>Recovery expression</th>');
+diff --git a/test/webview/table-view.test.ts b/test/webview/table-view.test.ts
+new file mode 100644
+index 0000000..6d1afaf
+--- /dev/null
++++ b/test/webview/table-view.test.ts
+@@ -0,0 +1,18 @@
++// Сортировка на экране не должна путать запись, которую правят.
++import { describe, expect, it } from 'vitest';
++import { JSDOM } from 'jsdom';
++import { enhanceTables } from '../../src/webview/form/tableView';
++
++describe('таблица macros', () => {
++  it('по умолчанию отсортирована по первому столбцу, номера записей – из файла', () => {
++    const row = (v: string) => `<tr class="form_row"><td></td><td><input value="${v}"></td></tr>`;
++    const dom = new JSDOM(
++      `<table class="table-forms" data-field-name="macros"><thead><tr><th></th><th>Macro</th></tr></thead><tbody>${row('{$B}')}${row('')}${row('{$A}')}<tr><td></td></tr></tbody></table>`,
++    );
++    Object.assign(globalThis, { document: dom.window.document });
++    enhanceTables(dom.window.document);
++    const rows = [...dom.window.document.querySelectorAll<HTMLElement>('tr.form_row')];
++    expect(rows.map((r) => r.querySelector('input')!.value)).toEqual(['{$A}', '{$B}', '']);
++    expect(rows.map((r) => r.dataset.row)).toEqual(['2', '0', '1']);
++  });
++});

@@ -1,0 +1,262 @@
+diff --git a/src/core/model/model.ts b/src/core/model/model.ts
+index fbeecf7..0b665f0 100644
+--- a/src/core/model/model.ts
++++ b/src/core/model/model.ts
+@@ -250,8 +250,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
+       const tplTriggers = [...findSequence(tplRef.node, 'triggers'), ...nested];
+       if (tplTriggers.length > 0) {
+         const tplTrigId = `${tplId}:triggers`;
+-        add(tplTrigId, 'triggers', 'Triggers', keyRangeOf(tplRef.node, 'triggers') ??
+-          keyRangeOf(itemsRefs.find((r) => isMapping(r.node) && findSequence(r.node, 'triggers').length > 0)?.node ?? null, 'triggers'), tplId);
++        add(tplTrigId, 'triggers', 'Triggers', keyRangeOf(tplRef.node, 'triggers'), tplId);
+         for (const trigRef of tplTriggers) {
+           const trigId = objectId('trigger', tplId, trigRef);
+           if (nodes.has(trigId)) continue;
+diff --git a/src/extension/extension.ts b/src/extension/extension.ts
+index 267ed86..b070c4a 100644
+--- a/src/extension/extension.ts
++++ b/src/extension/extension.ts
+@@ -113,6 +113,22 @@ export function activate(context: vscode.ExtensionContext): void {
+     ),
+   );
+ 
++  // Закрытие вкладки редактора кода возвращает фокус в шаблон: если курсор там
++  // не двигался, выбранный в форме объект остаётся прежним.
++  const offsets = new Map<string, number>();
++  let fromScript = false;
++  const cursorMoved = (document: import('vscode').TextDocument, offset: number): boolean => {
++    if (document.uri.scheme === SCRIPT_SCHEME) {
++      fromScript = true;
++      return false;
++    }
++    const key = document.uri.toString();
++    if (fromScript && offsets.get(key) === offset) return false;
++    fromScript = false;
++    offsets.set(key, offset);
++    return true;
++  };
++
+   const syncEditor = (editor: import('vscode').TextEditor | undefined): void => {
+       if (editor) {
+         tree.handleActiveEditor(editor.document);
+@@ -120,6 +136,7 @@ export function activate(context: vscode.ExtensionContext): void {
+       }
+       if (editor && editor.selection) {
+         const offset = editor.document.offsetAt(editor.selection.active);
++        if (!cursorMoved(editor.document, offset)) return;
+         properties.handleCursor(editor.document, offset);
+         tree.revealFromCursor(editor.document, offset);
+       }
+@@ -132,6 +149,7 @@ export function activate(context: vscode.ExtensionContext): void {
+     vscode.window.onDidChangeTextEditorSelection((e) => {
+       if (e.selections.length > 0) {
+         const offset = e.textEditor.document.offsetAt(e.selections[0].active);
++        if (!cursorMoved(e.textEditor.document, offset)) return;
+         properties.handleCursor(e.textEditor.document, offset);
+         tree.revealFromCursor(e.textEditor.document, offset);
+       }
+diff --git a/src/extension/properties.ts b/src/extension/properties.ts
+index e18eab0..7e48b8a 100644
+--- a/src/extension/properties.ts
++++ b/src/extension/properties.ts
+@@ -461,7 +461,11 @@ export function createPropertiesProvider(
+ 
+     // Изменённое выражение может требовать другого места триггера в файле.
+     let final = edit;
+-    const moved = ops.some((op) => /expression$/.test(String(op.path[op.path.length - 1])));
++    const moved = ops.some(
++      (op) =>
++        op.path.length === located.editPath.length + 1 &&
++        /expression$/.test(String(op.path[located.editPath.length])),
++    );
+     if (moved) {
+       const source = currentText();
+       const changes = [...result.replacements, ...plan.updates].sort((x, y) => y.range.start - x.range.start);
+diff --git a/src/webview/form/render.ts b/src/webview/form/render.ts
+index 1ddaba7..79d3a4d 100644
+--- a/src/webview/form/render.ts
++++ b/src/webview/form/render.ts
+@@ -833,7 +833,7 @@ function renderDependencies(
+     .join('');
+   return `<div class="table-forms-separator"><table class="table-forms zbx-deps" data-field-type="set" data-field-name="${esc(
+     row.path!,
+-  )}" data-seed="{}"><tbody>${body}<tr><td colspan="2"><span class="zbx-dep-plus" title="Add dependency"><select class="zbx-dep-add" aria-label="Add dependency"><option value="" selected="selected">Add dependency…</option>${options}</select></span></td></tr></tbody></table></div>`;
++  )}" data-seed="{}"><tbody>${body}<tr><td colspan="2"><select class="zbx-dep-add" aria-label="Add dependency"><option value="" selected="selected">Add dependency…</option>${options}</select></td></tr></tbody></table></div>`;
+ }
+ 
+ function renderRow(row: FormRow, values: Record<string, FormValue>, opts: RenderOptions): string {
+diff --git a/src/webview/form/tableView.ts b/src/webview/form/tableView.ts
+index 557ba2e..d5a1f74 100644
+--- a/src/webview/form/tableView.ts
++++ b/src/webview/form/tableView.ts
+@@ -38,15 +38,21 @@ function sortRows(table: HTMLTableElement, name: string, heads: HTMLElement[]):
+   }
+ }
+ 
+-function applyWidths(table: HTMLTableElement, sizes: number[]): void {
++/** Таблица всегда во всю ширину: последний столбец с данными забирает остаток. */
++function applyWidths(table: HTMLTableElement, sizes: number[], rest: number): void {
+   const cols = table.querySelectorAll<HTMLElement>(':scope > colgroup > col');
+-  cols.forEach((col, i) => (col.style.width = `${sizes[i] ?? 0}px`));
++  cols.forEach((col, i) => (col.style.width = i === rest ? '' : `${sizes[i] ?? 0}px`));
+   table.style.tableLayout = 'fixed';
+   table.classList.add('zbx-sized');
+-  table.style.setProperty('--zbx-table-width', `${sizes.reduce((a, b) => a + b, 0)}px`);
+ }
+ 
+-function resizer(table: HTMLTableElement, name: string, heads: HTMLElement[], column: number): HTMLElement {
++function resizer(
++  table: HTMLTableElement,
++  name: string,
++  heads: HTMLElement[],
++  column: number,
++  rest: number,
++): HTMLElement {
+   const grip = document.createElement('span');
+   grip.className = 'zbx-resize';
+   grip.addEventListener('click', (e) => e.stopPropagation());
+@@ -54,14 +60,19 @@ function resizer(table: HTMLTableElement, name: string, heads: HTMLElement[], co
+     down.preventDefault();
+     const sizes = heads.map((th) => th.getBoundingClientRect().width);
+     const start = sizes[column]!;
++    // Сколько можно забрать у крайнего столбца.
++    const max = start + sizes[rest]! - 70;
+     const move = (e: MouseEvent): void => {
+-      sizes[column] = Math.max(40, start + e.clientX - down.clientX);
++      sizes[column] = Math.max(70, Math.min(max, start + e.clientX - down.clientX));
+       widths.set(name, sizes);
+-      applyWidths(table, sizes);
++      applyWidths(table, sizes, rest);
+     };
+     const up = (): void => {
+       document.removeEventListener('mousemove', move);
+       document.removeEventListener('mouseup', up);
++      // Отпускание мыши над заголовком даёт `click` – это не смена сортировки.
++      table.dataset.resizing = '1';
++      setTimeout(() => delete table.dataset.resizing);
+     };
+     document.addEventListener('mousemove', move);
+     document.addEventListener('mouseup', up);
+@@ -77,13 +88,15 @@ export function enhanceTables(root: ParentNode): void {
+       row.dataset.row = String(i);
+     });
+     const sortable = SORTABLE.has(name);
++    const rest = heads.reduce((last, th, i) => (th.textContent === '' ? last : i), -1);
+     heads.forEach((th, i) => {
+       // Крайние колонки – ручка перетаскивания и кнопки.
+       if (th.textContent === '') return;
+-      th.append(resizer(table, name, heads, i));
++      if (i !== rest) th.append(resizer(table, name, heads, i, rest));
+       if (!sortable) return;
+       th.classList.add('zbx-sortable');
+       th.addEventListener('click', () => {
++        if (table.dataset.resizing) return;
+         const now = sorting.get(name) ?? { column: 1, dir: 1 };
+         sorting.set(name, { column: i, dir: now.column === i && now.dir === 1 ? -1 : 1 });
+         sortRows(table, name, heads);
+@@ -95,6 +108,6 @@ export function enhanceTables(root: ParentNode): void {
+       sortRows(table, name, heads);
+     }
+     const sizes = widths.get(name);
+-    if (sizes) applyWidths(table, sizes);
++    if (sizes) applyWidths(table, sizes, rest);
+   });
+ }
+diff --git a/src/webview/styles/zbx-form.css b/src/webview/styles/zbx-form.css
+index a039497..a88324d 100644
+--- a/src/webview/styles/zbx-form.css
++++ b/src/webview/styles/zbx-form.css
+@@ -1330,16 +1330,14 @@
+ .zbx-form .table-forms tr.form_row > td > .btn-link { min-height: 26px; }
+ .zbx-form .table-forms tr.form_row > td:last-child { width: 24px; min-width: 24px; text-align: center; }
+ 
+-/* Severity – цвета Zabbix. */
+-.zbx-form #priority input[type='radio'][value='NOT_CLASSIFIED'] + label { background-color: var(--vscode-zabbixTemplate-severity-notClassified); border-color: var(--vscode-zabbixTemplate-severity-notClassified); }
+-.zbx-form #priority input[type='radio'][value='INFO'] + label { background-color: var(--vscode-zabbixTemplate-severity-information); border-color: var(--vscode-zabbixTemplate-severity-information); }
+-.zbx-form #priority input[type='radio'][value='WARNING'] + label { background-color: var(--vscode-zabbixTemplate-severity-warning); border-color: var(--vscode-zabbixTemplate-severity-warning); }
+-.zbx-form #priority input[type='radio'][value='AVERAGE'] + label { background-color: var(--vscode-zabbixTemplate-severity-average); border-color: var(--vscode-zabbixTemplate-severity-average); }
+-.zbx-form #priority input[type='radio'][value='HIGH'] + label { background-color: var(--vscode-zabbixTemplate-severity-high); border-color: var(--vscode-zabbixTemplate-severity-high); }
+-.zbx-form #priority input[type='radio'][value='DISASTER'] + label { background-color: var(--vscode-zabbixTemplate-severity-disaster); border-color: var(--vscode-zabbixTemplate-severity-disaster); }
+-.zbx-form #priority input[type='radio'] + label { color: var(--vscode-zabbixTemplate-severity-text); opacity: 0.75; }
+-.zbx-form #priority input[type='radio'] + label:hover { opacity: 0.9; }
+-.zbx-form #priority input[type='radio']:checked + label { opacity: 1; font-weight: bold; box-shadow: inset 0 0 0 2px var(--vscode-focusBorder); }
++/* Severity – как в Zabbix: цветом залита только выбранная кнопка. */
++.zbx-form { --zbx-sev-notClassified: #97AAB3; --zbx-sev-information: #7499FF; --zbx-sev-warning: #FFC859; --zbx-sev-average: #FFA059; --zbx-sev-high: #E97659; --zbx-sev-disaster: #E45959; --zbx-sev-text: #1f2c33; }
++.zbx-form #priority input[type='radio'][value='NOT_CLASSIFIED']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-notClassified, var(--zbx-sev-notClassified)); border-color: var(--vscode-zabbixTemplate-severity-notClassified, var(--zbx-sev-notClassified)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
++.zbx-form #priority input[type='radio'][value='INFO']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-information, var(--zbx-sev-information)); border-color: var(--vscode-zabbixTemplate-severity-information, var(--zbx-sev-information)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
++.zbx-form #priority input[type='radio'][value='WARNING']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-warning, var(--zbx-sev-warning)); border-color: var(--vscode-zabbixTemplate-severity-warning, var(--zbx-sev-warning)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
++.zbx-form #priority input[type='radio'][value='AVERAGE']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-average, var(--zbx-sev-average)); border-color: var(--vscode-zabbixTemplate-severity-average, var(--zbx-sev-average)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
++.zbx-form #priority input[type='radio'][value='HIGH']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-high, var(--zbx-sev-high)); border-color: var(--vscode-zabbixTemplate-severity-high, var(--zbx-sev-high)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
++.zbx-form #priority input[type='radio'][value='DISASTER']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-disaster, var(--zbx-sev-disaster)); border-color: var(--vscode-zabbixTemplate-severity-disaster, var(--zbx-sev-disaster)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+ 
+ /* Кнопки редактирования – фон цвета рамки. */
+ .zbx-form .btn-icon.icon-pencil { background-color: var(--vscode-input-border, var(--vscode-panel-border)); color: var(--vscode-foreground); }
+@@ -1361,11 +1359,12 @@
+ .zbx-form .table-forms th[aria-sort='ascending']::after { content: ' ▲'; font-size: 9px; }
+ .zbx-form .table-forms th[aria-sort='descending']::after { content: ' ▼'; font-size: 9px; }
+ .zbx-form .zbx-resize { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; cursor: col-resize; border-right: 1px solid var(--vscode-panel-border); }
+-.zbx-form .table-forms-separator table.zbx-sized { width: var(--zbx-table-width); max-width: none; }
++.zbx-form .table-forms-separator table.zbx-sized { width: 100%; }
+ .zbx-form .form-grid table.zbx-sized textarea.zbx-grow { min-width: 0 !important; }
+ .zbx-form table.zbx-sorted .drag-icon { visibility: hidden; }
+ 
+-/* Зависимости: Add – тот же ＋, что в других таблицах. */
+-.zbx-form .zbx-dep-plus { position: relative; display: inline-block; width: 24px; height: 24px; text-align: center; font-size: 16px; }
+-.zbx-form .zbx-dep-plus::before { content: "＋"; }
+-.zbx-form .zbx-dep-plus select { position: absolute; inset: 0; width: 24px !important; opacity: 0; cursor: pointer; }
++
++/* Отступы строки сверху и снизу равны – поля по центру подсветки. */
++.zbx-form .table-forms tbody tr.form_row > td { padding-top: 3px; padding-bottom: 3px; vertical-align: top; }
++.zbx-form .table-forms tr.form_row > td > :is(.btn-link, .drag-icon) { height: 26px; min-height: 26px; vertical-align: top; }
++.zbx-form .zbx-deps .zbx-dep-add { max-width: 100%; }
+diff --git a/test/host/script-return.test.ts b/test/host/script-return.test.ts
+new file mode 100644
+index 0000000..7c8e1ad
+--- /dev/null
++++ b/test/host/script-return.test.ts
+@@ -0,0 +1,24 @@
++import { describe, expect, it } from 'vitest';
++import * as fake from './fake-vscode';
++import { activate } from '../../src/extension/extension';
++import { TEMPLATE, TRIGGER_ID } from './template-3formats';
++
++describe('возврат из редактора выражения', () => {
++  it('выбранный в форме объект не меняется', async () => {
++    fake.handlers.clear();
++    fake.documents.length = fake.webviews.length = 0;
++    const doc = new fake.FakeDocument('yaml', TEMPLATE.yaml);
++    fake.documents.push(doc);
++    activate({ subscriptions: [], extensionUri: fake.Uri.file(process.cwd()), extensionPath: process.cwd() } as never);
++    for (const h of fake.handlers.get('open') ?? []) await h(doc);
++    const editor = { document: doc, selection: { active: doc.positionAt(0) } };
++    const activeEditor = (e: unknown) => fake.handlers.get('activeEditor')!.forEach((h) => h(e));
++    activeEditor(editor);
++    for (const h of fake.handlers.get('treeSelection') ?? []) h({ selection: [{ id: TRIGGER_ID }] });
++    const view = fake.webviews[0]!;
++    activeEditor({ document: { uri: { scheme: 'zbx-script', toString: () => 's' }, offsetAt: () => 0, getText: () => '', languageId: 'plaintext' }, selection: { active: 0 } });
++    activeEditor(editor);
++    const last = view.messages.filter((m: any) => m.type === 'state').pop() as any;
++    expect(last.nodeId).toBe(TRIGGER_ID);
++  });
++});
+diff --git a/test/unit/model-groups.test.ts b/test/unit/model-groups.test.ts
+index dce0524..33f1abf 100644
+--- a/test/unit/model-groups.test.ts
++++ b/test/unit/model-groups.test.ts
+@@ -38,11 +38,15 @@ const text = `zabbix_export:
+ `;
+ 
+ describe('у узлов-групп дерева есть диапазон в тексте', () => {
++  it('Triggers из вложенных в item триггеров не ведёт курсор внутрь item', () => {
++    const group = [...buildModel(text, schemas, 'yaml').nodes.values()].find((n) => n.kind === 'triggers');
++    expect(group?.range).toBeNull();
++  });
++
+   const model = buildModel(text, schemas, 'yaml');
+   const expected: Record<string, string> = {
+     'templates-root': 'templates',
+     'items': 'items',
+-    'triggers': 'triggers',
+     'lld': 'discovery_rules',
+     'item-prototypes': 'item_prototypes',
+     'trigger-prototypes': 'trigger_prototypes',

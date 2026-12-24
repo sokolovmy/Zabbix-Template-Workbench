@@ -76,6 +76,22 @@ const templateTabRows: FormRow[] = [
     width: 'standard',
     since: '5.0',
   },
+  {
+    id: 'vendor_name',
+    label: 'Vendor',
+    path: 'vendor.name',
+    control: 'text',
+    width: 'standard',
+    since: '6.4',
+  },
+  {
+    id: 'vendor_version',
+    label: 'Vendor version',
+    path: 'vendor.version',
+    control: 'text',
+    width: 'standard',
+    since: '6.4',
+  },
 ];
 
 const tagsTabRows: FormRow[] = [
@@ -127,7 +143,7 @@ const valuemapTabRows: FormRow[] = [
         columns: [
           { label: 'Type', path: 'type', control: 'select', options: MAPPING_TYPE_OPTIONS },
           { label: 'Value', path: 'value', control: 'text' },
-          { label: 'New value', path: 'newvalue', control: 'text' },
+          { label: 'Mapped To', path: 'newvalue', control: 'text' },
         ],
       },
     ],

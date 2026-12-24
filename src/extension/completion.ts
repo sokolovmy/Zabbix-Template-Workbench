@@ -307,6 +307,7 @@ export function createCompletionProvider(
       // `{` и `#` вызывают только подсказку макросов, не ключи схемы.
       const trigger = _context?.triggerCharacter;
       if ((trigger === '{' || trigger === '#') && !found?.typed.startsWith('{')) return [];
+      if (trigger === '/' && !found?.values.some((v) => v.startsWith('/'))) return [];
       if (found && found.values.length > 0) {
         const range = new vscode.Range(position.translate(0, -found.typed.length), position);
         return found.values.map((value) => {
@@ -325,7 +326,7 @@ export function createCompletionProvider(
   };
 
   const selector = [...DOCUMENT_SELECTOR, { scheme: 'zbx-script' }];
-  return vscode.languages.registerCompletionItemProvider(selector, provider, '{', '#');
+  return vscode.languages.registerCompletionItemProvider(selector, provider, '{', '#', '/');
 }
 
 function toVscodeCompletionItem(

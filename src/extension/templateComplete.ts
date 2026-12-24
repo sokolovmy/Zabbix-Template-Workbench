@@ -1,4 +1,6 @@
 /** Подсказки в файле шаблона (YAML, XML, JSON): `key`, `master_item.key`, `units`. */
+import { templateHosts } from '../core/complete/hosts';
+import { suggest } from '../core/complete/suggest';
 import { macrosAt } from '../core/complete/scope';
 import { ITEM_KEYS, UNITS } from '../core/complete/values';
 import { locateObjects, valueAtPath } from '../core/form/locate';
@@ -14,6 +16,11 @@ const FIELD: Record<string, RegExp> = {
   xml: /<(key|units)>([^<]*)$/,
   json: /"(key|units)"\s*:\s*"((?:\\.|[^"\\])*)$/,
 };
+const EXPRESSION: Record<string, RegExp> = {
+  yaml: /^\s*(?:- )?(?:recovery_)?expression:\s*(.*)$/,
+  xml: /<(?:recovery_)?expression>([^<]*)$/,
+  json: /"(?:recovery_)?expression"\s*:\s*"((?:\\.|[^"\\])*)$/,
+};
 const MASTER = /(?:master_item:|<master_item>|"master_item"\s*:\s*\{)\s*$/;
 const TYPE = /(?:^\s*type:\s*|<type>|"type"\s*:\s*")(\w+)/m;
 
@@ -25,6 +32,13 @@ export function templateValues(text: string, offset: number, language: string): 
     // Без недописанного макроса документ разбирается (иначе `{` ломает YAML).
     const clean = text.slice(0, offset - macro.length) + text.slice(offset);
     return { typed: macro, values: macrosAt(clean, offset - macro.length) };
+  }
+  const expr = EXPRESSION[language]?.exec(line)?.[1];
+  if (expr !== undefined) {
+    // Недописанная строка может ломать разбор – убираем начатое значение.
+    const clean = text.slice(0, offset - expr.length) + text.slice(offset);
+    const found = suggest(expr, 'expression', { macros: [], keys: [], hosts: templateHosts(clean) });
+    return found ? { typed: found.typed, values: found.options } : null;
   }
   const match = FIELD[language]?.exec(line);
   if (!match) return null;

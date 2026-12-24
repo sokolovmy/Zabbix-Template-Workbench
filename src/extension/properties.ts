@@ -18,6 +18,7 @@ import type { FormKind, FormValue, OptionSource, WebviewMessage } from '../../do
 import type { EditOp, EditPath, EditReplacement } from '../../docs/contracts/edit';
 import type { RenameChange, RenamePlan } from '../../docs/contracts/rename';
 import { applyEdits } from '../core/edit';
+import { relocateTrigger } from '../core/edit/relocate';
 import { buildModel } from '../core/model/model';
 import { planReferenceUpdates } from '../core/rename';
 import {
@@ -80,8 +81,9 @@ function renameChangesFor(
 ): RenameChange[] {
   const changes: RenameChange[] = [];
   for (const op of ops) {
-    if (op.kind !== 'set' || op.path.length !== 1) continue;
-    const field = op.path[0];
+    // `ops` несут полный путь документа: поле объекта – после `editPath`.
+    if (op.kind !== 'set' || op.path.length !== located.editPath.length + 1) continue;
+    const field = op.path[located.editPath.length];
     if (typeof field !== 'string') continue;
     const oldValue = valueAtPath(located.value, field);
     const newValue = op.value;
@@ -412,6 +414,14 @@ export function createPropertiesProvider(
           draft.current,
         )
       : draft.current;
+    if (located.kind === 'template') {
+      // Пустое или совпадавшее Visible name следует за именем шаблона.
+      const before = draft.original['name'];
+      const visible = current['name'];
+      if (visible === undefined || visible === '' || (visible === before && before === draft.original['template'])) {
+        if (before !== undefined) current['name'] = current['template']!;
+      }
+    }
     const ops = diffToOps(draft.original, current).map((op) => {
       // Пустой объект-ссылку (`valuemap: {}`) не оставляем.
       if (op.kind === 'remove' && (op.path[0] === 'valuemap' || op.path[0] === 'master_item')) {
@@ -449,8 +459,29 @@ export function createPropertiesProvider(
       edit.replace(doc.uri, range, u.newText);
     }
 
+    // Изменённое выражение может требовать другого места триггера в файле.
+    let final = edit;
+    const moved = ops.some(
+      (op) =>
+        op.path.length === located.editPath.length + 1 &&
+        /expression$/.test(String(op.path[located.editPath.length])),
+    );
+    if (moved) {
+      const source = currentText();
+      const changes = [...result.replacements, ...plan.updates].sort((x, y) => y.range.start - x.range.start);
+      const patched = changes.reduce(
+        (text, c) => text.slice(0, c.range.start) + c.newText + text.slice(c.range.end),
+        source,
+      );
+      const relocated = relocateTrigger(patched, selectedNode);
+      if (relocated !== patched) {
+        final = new vscode.WorkspaceEdit();
+        final.replace(doc.uri, new vscode.Range(doc.positionAt(0), doc.positionAt(source.length)), relocated);
+      }
+    }
+
     suppressSync = true;
-    const ok = await vscode.workspace.applyEdit(edit);
+    const ok = await vscode.workspace.applyEdit(final);
     suppressSync = false;
     if (!ok) return;
 

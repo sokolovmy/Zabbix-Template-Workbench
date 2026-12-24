@@ -68,6 +68,8 @@ export interface ModelNode {
   diagnostics: string[];
   /** `true` – узел «Без привязки» (неточная привязка корневых триггеров). */
   unlinked?: boolean;
+  /** Severity триггера (`priority`) – цвет значка. */
+  priority?: string;
 }
 
 /**

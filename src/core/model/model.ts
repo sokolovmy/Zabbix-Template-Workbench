@@ -159,6 +159,13 @@ interface Builder {
   ) => ModelNode;
 }
 
+function severityOf(ref: AstRef): { priority: string } {
+  const found = isMapping(ref.node) ? findEntryValue(ref.node, 'priority') : null;
+  return {
+    priority: found && isScalar(found.node) ? String(found.node.value) : 'NOT_CLASSIFIED',
+  };
+}
+
 function makeBuilder(): Builder {
   const nodes = new Map<string, ModelNode>();
   const roots: string[] = [];
@@ -233,41 +240,21 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
             itemsId,
           );
           if (!isMapping(itemRef.node)) continue;
-          const itemTriggers = findSequence(itemRef.node, 'triggers');
-          if (itemTriggers.length > 0) {
-            const trigId = `${itemId}:triggers`;
-            add(trigId, 'triggers', 'Triggers', keyRangeOf(itemRef.node, 'triggers'), itemId);
-            for (const trigRef of itemTriggers) {
-              add(
-                objectId('trigger', tplId, trigRef),
-                'trigger',
-                objectName(trigRef) || '<unnamed>',
-                revealRangeFor(trigRef),
-                trigId,
-              );
-            }
-          }
         }
       }
 
-      // Корневые триггеры шаблона (на уровне шаблона)
-      const tplTriggers = findSequence(tplRef.node, 'triggers');
+      // Все триггеры шаблона – одна ветка, где бы они ни были записаны.
+      const nested = itemsRefs.flatMap((ref) =>
+        isMapping(ref.node) ? findSequence(ref.node, 'triggers') : [],
+      );
+      const tplTriggers = [...findSequence(tplRef.node, 'triggers'), ...nested];
       if (tplTriggers.length > 0) {
         const tplTrigId = `${tplId}:triggers`;
-        if (!nodes.has(tplTrigId)) {
-          add(tplTrigId, 'triggers', 'Triggers', keyRangeOf(tplRef.node, 'triggers'), tplId);
-          for (const trigRef of tplTriggers) {
-            const trigId = objectId('trigger', tplId, trigRef);
-            if (!nodes.has(trigId)) {
-              add(
-                trigId,
-                'trigger',
-                objectName(trigRef) || '<unnamed>',
-                revealRangeFor(trigRef),
-                tplTrigId,
-              );
-            }
-          }
+        add(tplTrigId, 'triggers', 'Triggers', keyRangeOf(tplRef.node, 'triggers'), tplId);
+        for (const trigRef of tplTriggers) {
+          const trigId = objectId('trigger', tplId, trigRef);
+          if (nodes.has(trigId)) continue;
+          add(trigId, 'trigger', objectName(trigRef) || '<unnamed>', revealRangeFor(trigRef), tplTrigId, severityOf(trigRef));
         }
       }
 
@@ -298,9 +285,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
           trigId,
           'trigger',
           objectName(trigRef) || '<unnamed>',
-          revealRangeFor(trigRef),
-          tplTrigId,
-        );
+          revealRangeFor(trigRef), tplTrigId, severityOf(trigRef));
       } else {
         const unlinkedId = `${trigId}:unlinked`;
         add(
@@ -317,9 +302,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
           trigId,
           'trigger',
           objectName(trigRef) || '<unnamed>',
-          revealRangeFor(trigRef),
-          unlinkedId,
-        );
+          revealRangeFor(trigRef), unlinkedId, severityOf(trigRef));
       }
     }
   }
@@ -371,6 +354,12 @@ function buildLld(
   ];
   for (const [key, kind, label] of sections) {
     const refs = findSequence(lldRef.node, key);
+    if (key === 'trigger_prototypes') {
+      // Записанные внутри прототипов метрик – сюда же.
+      for (const item of findSequence(lldRef.node, 'item_prototypes')) {
+        if (isMapping(item.node)) refs.push(...findSequence(item.node, 'trigger_prototypes'));
+      }
+    }
     if (refs.length === 0) continue;
     const secId = `${lldId}:${key}`;
     add(
@@ -387,6 +376,7 @@ function buildLld(
         objectName(ref) || '<unnamed>',
         revealRangeFor(ref),
         secId,
+        kind === 'trigger-prototype' ? severityOf(ref) : undefined,
       );
     }
   }
