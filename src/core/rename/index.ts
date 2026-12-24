@@ -9,6 +9,8 @@
  * шаблон, его переименование текст выражения не меняет. Модуль не зависит от
  * vscode API и не мутирует вход.
  */
+import type { AstNode } from '../../../docs/contracts/ast';
+import { parseDocument } from '../document';
 import type { Reference, RefRange } from '../../../docs/contracts/refs';
 import type {
   RenameChange,
@@ -124,6 +126,43 @@ function updateFor(ref: Reference, change: RenameChange): RenameUpdate | 'no-pos
  * и уже подобранными замены – в `skipped: conflict`; совпавшие ссылки без
  * позиции меняемой части – `skipped: no-position`.
  */
+/**
+ * Новое имя в записи файла: ключ вида `key["a<b"]` внутри строки JSON, XML или
+ * YAML в кавычках требует экранирования, иначе файл ломается.
+ */
+function escapeAt(text: string, offset: number, value: string): string {
+  const head = text.trimStart()[0];
+  if (head === '<') {
+    // Внутри CDATA экранировать нечего.
+    if (text.lastIndexOf('<![CDATA[', offset) > text.lastIndexOf(']]>', offset)) return value;
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  if (head === '{') return JSON.stringify(value).slice(1, -1);
+  const quote = yamlQuoteAt(parseDocument(text).document.root, text, offset);
+  if (quote === "'") return value.replace(/'/g, "''");
+  return quote === '"' ? JSON.stringify(value).slice(1, -1) : value;
+}
+
+/** Кавычка YAML-скаляра, содержащего позицию. */
+function yamlQuoteAt(node: AstNode, text: string, offset: number): string {
+  if (node.range.start > offset || node.range.end < offset) return '';
+  if (node.kind === 'scalar') {
+    const first = text[node.range.start]!;
+    return first === "'" || first === '"' ? first : '';
+  }
+  const children =
+    node.kind === 'mapping'
+      ? node.entries.map((e) => e.value)
+      : node.kind === 'sequence'
+        ? node.items
+        : [];
+  for (const child of children) {
+    const found = yamlQuoteAt(child, text, offset);
+    if (found) return found;
+  }
+  return '';
+}
+
 export function planReferenceUpdates(
   text: string,
   version: string,
@@ -159,6 +198,7 @@ export function planReferenceUpdates(
     }
   }
 
+  for (const u of updates) u.newText = escapeAt(text, u.range.start, u.newText);
   updates.sort((a, b) => a.range.start - b.range.start || a.range.end - b.range.end);
   return { updates, skipped };
 }

@@ -15,6 +15,7 @@
  * - новый ключ встаёт в порядок экспорта Zabbix (порядок `rules` схемы);
  *   дефолт схемы при отсутствующем теге не записывается.
  */
+import { xmlItemName } from '../form/locate';
 import type {
   AstEntryNode,
   AstMappingNode,
@@ -115,7 +116,8 @@ function isAttrEntry(entry: AstEntryNode): boolean {
 /** Имя тега повторных элементов: `prefix` схемы (INDEXED_ARRAY), иначе ключ. */
 function arrayTag(key: string, rule: Rule | null): string {
   if (rule && rule.type & XMLFlags.INDEXED_ARRAY && rule.prefix) return rule.prefix;
-  return key;
+  // Без правила схемы (параметры препроцессинга) – по правилу экспорта Zabbix.
+  return xmlItemName(key);
 }
 
 /** Правило элемента INDEXED_ARRAY (ветка `rules[prefix]`). */

@@ -104,15 +104,39 @@ function linkRootTrigger(
 }
 
 /** AST → обычное JS-значение (`FormValue`). */
-export function astToFormValue(node: AstNode): FormValue {
+/** Имя элемента XML-списка: `<tags><tag/>…`, исключения – не по правилу «минус s». */
+const XML_ITEM: Record<string, string> = {
+  dependencies: 'dependency',
+  preprocessing: 'step',
+  httptests: 'httptest',
+  posts: 'post_field',
+};
+
+export const xmlItemName = (key: string): string => XML_ITEM[key] ?? key.replace(/s$/, '');
+
+/** Списки, чей пустой XML-элемент (`<tags/>`) – пустой список, а не пустая строка. */
+const XML_LISTS = new Set(
+  'tags macros valuemaps mappings dependencies preprocessing headers query_fields conditions overrides operations templates groups'.split(' '),
+);
+
+export function astToFormValue(node: AstNode, key = '', xml = false): FormValue {
   switch (node.kind) {
     case 'scalar':
-      return node.value;
+      return xml && XML_LISTS.has(key) && (node.value === '' || node.value === null) ? [] : node.value;
     case 'sequence':
-      return node.items.map(astToFormValue);
+      return node.items.map((item) => astToFormValue(item, '', xml));
     case 'mapping': {
+      // XML: парсер отдаёт повторные теги ключами `tag`, `tag1`, … – это список.
+      const item = xmlItemName(key);
+      if (
+        item !== key &&
+        node.entries.length > 0 &&
+        node.entries.every((e) => String(e.key.value).replace(/\d+$/, '') === item)
+      ) {
+        return node.entries.map((e) => astToFormValue(e.value, '', xml));
+      }
       const o: Record<string, FormValue> = {};
-      for (const e of node.entries) o[String(e.key.value)] = astToFormValue(e.value);
+      for (const e of node.entries) o[String(e.key.value)] = astToFormValue(e.value, String(e.key.value), xml);
       return o;
     }
     default:
@@ -194,6 +218,7 @@ export function locateObjects(text: string, format?: 'yaml' | 'xml' | 'json'): L
   const version = info.version;
   const root = info.document.root;
   const out: LocatedObject[] = [];
+  const isXml = text.trimStart().startsWith('<');
   const added = new Set<string>();
 
   const exportNode = isMapping(root) ? findEntryValue(root, 'zabbix_export') : null;
@@ -204,7 +229,7 @@ export function locateObjects(text: string, format?: 'yaml' | 'xml' | 'json'): L
       nodeId,
       kind,
       editPath,
-      value: astToFormValue(valueNode),
+      value: astToFormValue(valueNode, '', isXml),
       range: { start: valueNode.range.start, end: valueNode.range.end },
     });
   };

@@ -1,0 +1,337 @@
+diff --git a/src/core/edit/xml.ts b/src/core/edit/xml.ts
+index 41d95f2..82b2bf0 100644
+--- a/src/core/edit/xml.ts
++++ b/src/core/edit/xml.ts
+@@ -15,6 +15,7 @@
+  * - новый ключ встаёт в порядок экспорта Zabbix (порядок `rules` схемы);
+  *   дефолт схемы при отсутствующем теге не записывается.
+  */
++import { xmlItemName } from '../form/locate';
+ import type {
+   AstEntryNode,
+   AstMappingNode,
+@@ -115,7 +116,8 @@ function isAttrEntry(entry: AstEntryNode): boolean {
+ /** Имя тега повторных элементов: `prefix` схемы (INDEXED_ARRAY), иначе ключ. */
+ function arrayTag(key: string, rule: Rule | null): string {
+   if (rule && rule.type & XMLFlags.INDEXED_ARRAY && rule.prefix) return rule.prefix;
+-  return key;
++  // Без правила схемы (параметры препроцессинга) – по правилу экспорта Zabbix.
++  return xmlItemName(key);
+ }
+ 
+ /** Правило элемента INDEXED_ARRAY (ветка `rules[prefix]`). */
+diff --git a/src/core/form/locate.ts b/src/core/form/locate.ts
+index 2d8c2f8..4b80ee0 100644
+--- a/src/core/form/locate.ts
++++ b/src/core/form/locate.ts
+@@ -104,15 +104,39 @@ function linkRootTrigger(
+ }
+ 
+ /** AST → обычное JS-значение (`FormValue`). */
+-export function astToFormValue(node: AstNode): FormValue {
++/** Имя элемента XML-списка: `<tags><tag/>…`, исключения – не по правилу «минус s». */
++const XML_ITEM: Record<string, string> = {
++  dependencies: 'dependency',
++  preprocessing: 'step',
++  httptests: 'httptest',
++  posts: 'post_field',
++};
++
++export const xmlItemName = (key: string): string => XML_ITEM[key] ?? key.replace(/s$/, '');
++
++/** Списки, чей пустой XML-элемент (`<tags/>`) – пустой список, а не пустая строка. */
++const XML_LISTS = new Set(
++  'tags macros valuemaps mappings dependencies preprocessing headers query_fields conditions overrides operations templates groups'.split(' '),
++);
++
++export function astToFormValue(node: AstNode, key = '', xml = false): FormValue {
+   switch (node.kind) {
+     case 'scalar':
+-      return node.value;
++      return xml && XML_LISTS.has(key) && (node.value === '' || node.value === null) ? [] : node.value;
+     case 'sequence':
+-      return node.items.map(astToFormValue);
++      return node.items.map((item) => astToFormValue(item, '', xml));
+     case 'mapping': {
++      // XML: парсер отдаёт повторные теги ключами `tag`, `tag1`, … – это список.
++      const item = xmlItemName(key);
++      if (
++        item !== key &&
++        node.entries.length > 0 &&
++        node.entries.every((e) => String(e.key.value).replace(/\d+$/, '') === item)
++      ) {
++        return node.entries.map((e) => astToFormValue(e.value, '', xml));
++      }
+       const o: Record<string, FormValue> = {};
+-      for (const e of node.entries) o[String(e.key.value)] = astToFormValue(e.value);
++      for (const e of node.entries) o[String(e.key.value)] = astToFormValue(e.value, String(e.key.value), xml);
+       return o;
+     }
+     default:
+@@ -194,6 +218,7 @@ export function locateObjects(text: string, format?: 'yaml' | 'xml' | 'json'): L
+   const version = info.version;
+   const root = info.document.root;
+   const out: LocatedObject[] = [];
++  const isXml = text.trimStart().startsWith('<');
+   const added = new Set<string>();
+ 
+   const exportNode = isMapping(root) ? findEntryValue(root, 'zabbix_export') : null;
+@@ -204,7 +229,7 @@ export function locateObjects(text: string, format?: 'yaml' | 'xml' | 'json'): L
+       nodeId,
+       kind,
+       editPath,
+-      value: astToFormValue(valueNode),
++      value: astToFormValue(valueNode, '', isXml),
+       range: { start: valueNode.range.start, end: valueNode.range.end },
+     });
+   };
+diff --git a/src/core/rename/index.ts b/src/core/rename/index.ts
+index 753a229..c4aba60 100644
+--- a/src/core/rename/index.ts
++++ b/src/core/rename/index.ts
+@@ -9,6 +9,8 @@
+  * шаблон, его переименование текст выражения не меняет. Модуль не зависит от
+  * vscode API и не мутирует вход.
+  */
++import type { AstNode } from '../../../docs/contracts/ast';
++import { parseDocument } from '../document';
+ import type { Reference, RefRange } from '../../../docs/contracts/refs';
+ import type {
+   RenameChange,
+@@ -124,6 +126,43 @@ function updateFor(ref: Reference, change: RenameChange): RenameUpdate | 'no-pos
+  * и уже подобранными замены – в `skipped: conflict`; совпавшие ссылки без
+  * позиции меняемой части – `skipped: no-position`.
+  */
++/**
++ * Новое имя в записи файла: ключ вида `key["a<b"]` внутри строки JSON, XML или
++ * YAML в кавычках требует экранирования, иначе файл ломается.
++ */
++function escapeAt(text: string, offset: number, value: string): string {
++  const head = text.trimStart()[0];
++  if (head === '<') {
++    // Внутри CDATA экранировать нечего.
++    if (text.lastIndexOf('<![CDATA[', offset) > text.lastIndexOf(']]>', offset)) return value;
++    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
++  }
++  if (head === '{') return JSON.stringify(value).slice(1, -1);
++  const quote = yamlQuoteAt(parseDocument(text).document.root, text, offset);
++  if (quote === "'") return value.replace(/'/g, "''");
++  return quote === '"' ? JSON.stringify(value).slice(1, -1) : value;
++}
++
++/** Кавычка YAML-скаляра, содержащего позицию. */
++function yamlQuoteAt(node: AstNode, text: string, offset: number): string {
++  if (node.range.start > offset || node.range.end < offset) return '';
++  if (node.kind === 'scalar') {
++    const first = text[node.range.start]!;
++    return first === "'" || first === '"' ? first : '';
++  }
++  const children =
++    node.kind === 'mapping'
++      ? node.entries.map((e) => e.value)
++      : node.kind === 'sequence'
++        ? node.items
++        : [];
++  for (const child of children) {
++    const found = yamlQuoteAt(child, text, offset);
++    if (found) return found;
++  }
++  return '';
++}
++
+ export function planReferenceUpdates(
+   text: string,
+   version: string,
+@@ -159,6 +198,7 @@ export function planReferenceUpdates(
+     }
+   }
+ 
++  for (const u of updates) u.newText = escapeAt(text, u.range.start, u.newText);
+   updates.sort((a, b) => a.range.start - b.range.start || a.range.end - b.range.end);
+   return { updates, skipped };
+ }
+diff --git a/src/core/semantic/collect.ts b/src/core/semantic/collect.ts
+index 93378f0..00395d9 100644
+--- a/src/core/semantic/collect.ts
++++ b/src/core/semantic/collect.ts
+@@ -7,6 +7,7 @@
+  * Пути – как в движке V1: `/zabbix_export/templates/template(1)/items/item(2)`
+  * (INDEXED_ARRAY – `prefix(N)`, 1-based; одиночные map-поля – `field/subfield`).
+  */
++import { decodeWithMap } from './decode';
+ import type { Reference, RefObject, RefRange, ReferenceTarget } from '../../../docs/contracts/refs';
+ import type { ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
+ import { asMap, fieldList, fieldNode, fieldString, rangeOf } from './node';
+@@ -63,7 +64,33 @@ class Collector {
+       return;
+     }
+     const raw = this.text.slice(range.start, range.end);
+-    this.addExpressionRefs(raw, range, join(path, field), opts);
++    const head = this.text.trimStart()[0];
++    if (head !== '{' && head !== '<') {
++      this.addExpressionRefs(raw, range, join(path, field), opts);
++      return;
++    }
++    const { value: decoded, at } = decodeWithMap(raw, head === '<' ? 'xml' : 'json');
++    const shift = (r: RefRange): RefRange => ({
++      start: range.start + at[r.start]!,
++      end: range.start + at[r.end]!,
++    });
++    for (const ref of extractExpressionRefs(decoded, { start: 0, end: decoded.length }, opts)) {
++      const moved = Object.fromEntries(
++        Object.entries(ref).map(([k, v]) => [
++          k,
++          v !== null && typeof v === 'object' && 'start' in v ? shift(v as RefRange) : v,
++        ]),
++      ) as typeof ref;
++      if (moved.parts) {
++        moved.parts = Object.fromEntries(
++          Object.entries(moved.parts).map(([k, v]) => [
++            k,
++            v !== null && typeof v === 'object' && 'start' in v ? shift(v as RefRange) : v,
++          ]),
++        ) as typeof moved.parts;
++      }
++      this.references.push({ ...moved, path: join(path, field) });
++    }
+   }
+ 
+   private addObject(
+diff --git a/src/core/semantic/decode.ts b/src/core/semantic/decode.ts
+new file mode 100644
+index 0000000..d6e0eb4
+--- /dev/null
++++ b/src/core/semantic/decode.ts
+@@ -0,0 +1,32 @@
++/**
++ * Значение в JSON и XML записано с экранированием (`\"`, `\n`, `&gt;`, CDATA).
++ * Выражение разбирается декодированным, а `at` переводит позиции обратно в файл.
++ */
++const XML: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
++const JSON_ESC: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' };
++
++export function decodeWithMap(raw: string, format: 'json' | 'xml'): { value: string; at: number[] } {
++  const token =
++    format === 'xml'
++      ? /<!\[CDATA\[|\]\]>|&(#x[0-9a-fA-F]+|#\d+|\w+);|[^]/g
++      : /\\u([0-9a-fA-F]{4})|\\([^])|[^]/g;
++  let value = '';
++  const at: number[] = [];
++  for (const m of raw.matchAll(token)) {
++    let char = m[0];
++    if (format === 'json') {
++      if (m[1] !== undefined) char = String.fromCharCode(parseInt(m[1], 16));
++      else if (m[2] !== undefined) char = JSON_ESC[m[2]] ?? m[2];
++    } else if (char === '<![CDATA[' || char === ']]>') {
++      continue;
++    } else if (m[1] !== undefined) {
++      char = m[1].startsWith('#')
++        ? String.fromCodePoint(Number(m[1][1] === 'x' ? `0${m[1].slice(1)}` : m[1].slice(1)))
++        : (XML[m[1]] ?? char);
++    }
++    for (let i = 0; i < char.length; i++) at.push(m.index);
++    value += char;
++  }
++  at.push(raw.length);
++  return { value, at };
++}
+diff --git a/src/core/semantic/index.ts b/src/core/semantic/index.ts
+index ad46c8e..c927ff7 100644
+--- a/src/core/semantic/index.ts
++++ b/src/core/semantic/index.ts
+@@ -14,16 +14,22 @@ import type {
+ import { parseDocument } from '../document';
+ import { valueFromAst } from '../rules/ast';
+ import { collect } from './collect';
++import { xmlLists } from './xmlLists';
+ import { checkUuids, validateUuidFormat } from './uuid';
+ import { resolveReferences } from './resolve';
+ 
++const valuesOf = (text: string, document: Parameters<typeof valueFromAst>[0]) => {
++  const values = valueFromAst(document);
++  return text.trimStart().startsWith('<') ? xmlLists(values) : values;
++};
++
+ /** Собрать индекс объектов и ссылок файла (позиции – UTF-16). */
+ export const buildReferenceIndex: BuildReferenceIndex = (
+   text: string,
+   version: string,
+ ): ReferenceIndex => {
+   const { document } = parseDocument(text);
+-  const { objects, references } = collect(valueFromAst(document), version, text);
++  const { objects, references } = collect(valuesOf(text, document), version, text);
+   return { objects, references };
+ };
+ 
+@@ -37,7 +43,7 @@ export const analyzeSemantics: AnalyzeSemantics = (
+   version: string,
+ ): SemanticResult => {
+   const { document } = parseDocument(text);
+-  const { objects, references, uuids } = collect(valueFromAst(document), version, text);
++  const { objects, references, uuids } = collect(valuesOf(text, document), version, text);
+   const diagnostics = [...checkUuids(uuids), ...resolveReferences(references, objects)];
+   return { index: { objects, references }, diagnostics };
+ };
+diff --git a/src/core/semantic/xmlLists.ts b/src/core/semantic/xmlLists.ts
+new file mode 100644
+index 0000000..ccc9302
+--- /dev/null
++++ b/src/core/semantic/xmlLists.ts
+@@ -0,0 +1,19 @@
++import type { ValueNode } from '../../../docs/contracts/diagnostics';
++import { xmlItemName } from '../form/locate';
++
++/** XML: повторные теги (`tag`, `tag1`, …) – это список, как в YAML и JSON. */
++export function xmlLists(node: ValueNode, key = ''): ValueNode {
++  if (node.kind === 'list') return { ...node, items: node.items.map((i) => xmlLists(i)) };
++  if (node.kind !== 'map') return node;
++  const item = xmlItemName(key);
++  const isList = item !== key && node.keys.length > 0 && node.keys.every((k) => k.replace(/\d+$/, '') === item);
++  if (isList) {
++    return {
++      kind: 'list',
++      range: node.range,
++      items: node.keys.map((k) => xmlLists(node.entries.get(k)!)),
++      keyRange: null,
++    };
++  }
++  return { ...node, entries: new Map(node.keys.map((k) => [k, xmlLists(node.entries.get(k)!, k)])) };
++}
+diff --git a/test/unit/formats-parity.test.ts b/test/unit/formats-parity.test.ts
+new file mode 100644
+index 0000000..6ac6bbd
+--- /dev/null
++++ b/test/unit/formats-parity.test.ts
+@@ -0,0 +1,32 @@
++import { describe, expect, it } from 'vitest';
++import { parseDocument } from '../../src/core/document';
++import { applyEdits } from '../../src/core/edit';
++import { locateObjects } from '../../src/core/form/locate';
++import { planReferenceUpdates } from '../../src/core/rename';
++import { FORMATS, TEMPLATE, TRIGGER_ID } from '../host/template-3formats';
++
++const opts = { schemasDir: 'schemas', version: '8.2' };
++const trigger = (text: string) => locateObjects(text).find((o) => o.nodeId === TRIGGER_ID)!;
++const rename = (text: string, change: object) =>
++  [...planReferenceUpdates(text, '8.2', [change as never]).updates]
++    .sort((a, b) => b.range.start - a.range.start)
++    .reduce((t, u) => t.slice(0, u.range.start) + u.newText + t.slice(u.range.end), text);
++
++describe.each(FORMATS)('%s: как в YAML', (format) => {
++  const source = TEMPLATE[format];
++
++  it('список из одной записи читается списком, параметры пишутся и читаются', () => {
++    const item = locateObjects(source).find((o) => o.kind === 'item')!;
++    const steps = [{ type: 'TRIM', parameters: ['q', 'w'] }];
++    const out = applyEdits(source, [{ kind: 'set', path: [...item.editPath, 'preprocessing'], value: steps }], opts).text;
++    expect((locateObjects(out).find((o) => o.nodeId === item.nodeId)!.value as any).preprocessing).toEqual(steps);
++    if (format === 'xml') expect(out).toContain('<parameter>q</parameter>');
++  });
++
++  it('переименование ключа с кавычками и & не ломает файл и выражения', () => {
++    const key = 'new["a<b&c"]';
++    const out = rename(source, { kind: 'item_key', host: 'T', oldValue: 'item.one', newValue: key });
++    expect(parseDocument(out, format).errors).toEqual([]);
++    expect((trigger(out).value as any).expression).toContain(`/T/${key})`);
++  });
++});

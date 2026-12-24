@@ -14,8 +14,14 @@ import type {
 import { parseDocument } from '../document';
 import { valueFromAst } from '../rules/ast';
 import { collect } from './collect';
+import { xmlLists } from './xmlLists';
 import { checkUuids, validateUuidFormat } from './uuid';
 import { resolveReferences } from './resolve';
+
+const valuesOf = (text: string, document: Parameters<typeof valueFromAst>[0]) => {
+  const values = valueFromAst(document);
+  return text.trimStart().startsWith('<') ? xmlLists(values) : values;
+};
 
 /** Собрать индекс объектов и ссылок файла (позиции – UTF-16). */
 export const buildReferenceIndex: BuildReferenceIndex = (
@@ -23,7 +29,7 @@ export const buildReferenceIndex: BuildReferenceIndex = (
   version: string,
 ): ReferenceIndex => {
   const { document } = parseDocument(text);
-  const { objects, references } = collect(valueFromAst(document), version, text);
+  const { objects, references } = collect(valuesOf(text, document), version, text);
   return { objects, references };
 };
 
@@ -37,7 +43,7 @@ export const analyzeSemantics: AnalyzeSemantics = (
   version: string,
 ): SemanticResult => {
   const { document } = parseDocument(text);
-  const { objects, references, uuids } = collect(valueFromAst(document), version, text);
+  const { objects, references, uuids } = collect(valuesOf(text, document), version, text);
   const diagnostics = [...checkUuids(uuids), ...resolveReferences(references, objects)];
   return { index: { objects, references }, diagnostics };
 };

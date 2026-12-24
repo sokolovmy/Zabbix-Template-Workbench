@@ -7,6 +7,7 @@
  * Пути – как в движке V1: `/zabbix_export/templates/template(1)/items/item(2)`
  * (INDEXED_ARRAY – `prefix(N)`, 1-based; одиночные map-поля – `field/subfield`).
  */
+import { decodeWithMap } from './decode';
 import type { Reference, RefObject, RefRange, ReferenceTarget } from '../../../docs/contracts/refs';
 import type { ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
 import { asMap, fieldList, fieldNode, fieldString, rangeOf } from './node';
@@ -63,7 +64,33 @@ class Collector {
       return;
     }
     const raw = this.text.slice(range.start, range.end);
-    this.addExpressionRefs(raw, range, join(path, field), opts);
+    const head = this.text.trimStart()[0];
+    if (head !== '{' && head !== '<') {
+      this.addExpressionRefs(raw, range, join(path, field), opts);
+      return;
+    }
+    const { value: decoded, at } = decodeWithMap(raw, head === '<' ? 'xml' : 'json');
+    const shift = (r: RefRange): RefRange => ({
+      start: range.start + at[r.start]!,
+      end: range.start + at[r.end]!,
+    });
+    for (const ref of extractExpressionRefs(decoded, { start: 0, end: decoded.length }, opts)) {
+      const moved = Object.fromEntries(
+        Object.entries(ref).map(([k, v]) => [
+          k,
+          v !== null && typeof v === 'object' && 'start' in v ? shift(v as RefRange) : v,
+        ]),
+      ) as typeof ref;
+      if (moved.parts) {
+        moved.parts = Object.fromEntries(
+          Object.entries(moved.parts).map(([k, v]) => [
+            k,
+            v !== null && typeof v === 'object' && 'start' in v ? shift(v as RefRange) : v,
+          ]),
+        ) as typeof moved.parts;
+      }
+      this.references.push({ ...moved, path: join(path, field) });
+    }
   }
 
   private addObject(
