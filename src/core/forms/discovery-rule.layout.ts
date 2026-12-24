@@ -32,6 +32,11 @@ import type {
   VisibleCondition,
 } from '../../../docs/contracts/view';
 import { ERROR_HANDLER_OPTIONS, PREPROCESSING_TYPE_OPTIONS } from './item.layout';
+import {
+  telemetryAggregatedColumns,
+  telemetryConditionColumns,
+  telemetrySelectedColumns,
+} from './telemetry';
 
 const TYPE_OPTIONS: FormOption[] = [
   { value: 'ZABBIX_PASSIVE', label: 'Zabbix agent' },
@@ -162,11 +167,14 @@ const filterConditionColumns: TableColumn[] = [
  * History, Trends, Severity, Link templates, Tags, Host inventory); условия
  * видимости – `if` схемы по `operationobject`.
  */
+const NOT_OVERRIDDEN: FormOption = { value: '', label: '—' };
+
 const operationColumns: TableColumn[] = [
   {
     label: 'Object',
     path: 'operationobject',
     control: 'select',
+    defaultValue: 'ITEM_PROTOTYPE',
     options: [
       { value: 'ITEM_PROTOTYPE', label: 'Item prototype' },
       { value: 'TRIGGER_PROTOTYPE', label: 'Trigger prototype' },
@@ -192,7 +200,12 @@ const operationColumns: TableColumn[] = [
   {
     label: 'Create enabled',
     path: 'status',
-    control: 'checkbox',
+    control: 'select',
+    options: [
+      NOT_OVERRIDDEN,
+      { value: 'ENABLED', label: 'Yes' },
+      { value: 'DISABLED', label: 'No' },
+    ],
     visibleIf: {
       field: 'operationobject',
       in: ['ITEM_PROTOTYPE', 'TRIGGER_PROTOTYPE', 'HOST_PROTOTYPE', 'LLD_RULE_PROTOTYPE'],
@@ -201,7 +214,12 @@ const operationColumns: TableColumn[] = [
   {
     label: 'Discover',
     path: 'discover',
-    control: 'checkbox',
+    control: 'select',
+    options: [
+      NOT_OVERRIDDEN,
+      { value: 'DISCOVER', label: 'Yes' },
+      { value: 'NO_DISCOVER', label: 'No' },
+    ],
   },
   {
     label: 'Update interval',
@@ -225,7 +243,7 @@ const operationColumns: TableColumn[] = [
     label: 'Severity',
     path: 'severity',
     control: 'select',
-    options: PRIORITY_OPTIONS,
+    options: [NOT_OVERRIDDEN, ...PRIORITY_OPTIONS],
     visibleIf: { field: 'operationobject', eq: 'TRIGGER_PROTOTYPE' },
   },
   {
@@ -234,7 +252,7 @@ const operationColumns: TableColumn[] = [
     control: 'table',
     optionSource: { kind: 'templates' },
     visibleIf: { field: 'operationobject', eq: 'HOST_PROTOTYPE' },
-    columns: [{ label: 'Name', path: 'name', control: 'text' }],
+    columns: [{ label: 'Name', path: 'name', control: 'text', required: true }],
   },
   {
     label: 'Tags',
@@ -245,7 +263,7 @@ const operationColumns: TableColumn[] = [
       in: ['ITEM_PROTOTYPE', 'TRIGGER_PROTOTYPE', 'HOST_PROTOTYPE'],
     },
     columns: [
-      { label: 'Name', path: 'tag', control: 'text' },
+      { label: 'Name', path: 'tag', control: 'text', required: true },
       { label: 'Value', path: 'value', control: 'text' },
     ],
   },
@@ -254,6 +272,7 @@ const operationColumns: TableColumn[] = [
     path: 'inventory_mode',
     control: 'select',
     options: [
+      NOT_OVERRIDDEN,
       { value: 'DISABLED', label: 'Disabled' },
       { value: 'MANUAL', label: 'Manual' },
       { value: 'AUTOMATIC', label: 'Automatic' },
@@ -264,30 +283,34 @@ const operationColumns: TableColumn[] = [
 
 const overrideColumns: TableColumn[] = [
   { label: 'Name', path: 'name', control: 'text', required: true },
+  { label: 'Stop processing', path: 'stop', control: 'checkbox', checkedValue: 'STOP' },
+  // `filter` – объект, а не список: его поля – колонки с путём через точку.
   {
-    label: 'Stop processing',
-    path: 'stop',
-    control: 'checkbox',
+    label: 'Type of calculation',
+    path: 'filter.evaltype',
+    control: 'select',
+    defaultValue: 'AND_OR',
+    options: EVALTYPE_OPTIONS,
+    // Как в веб-интерфейсе: внутри override и только при двух и более условиях.
+    inDetails: true,
+    needsSeveral: 'filter.conditions',
   },
   {
-    label: 'Filter',
-    path: 'filter',
+    label: 'Formula',
+    path: 'filter.formula',
+    control: 'text',
+    inDetails: true,
+    joinPrevious: true,
+  },
+  {
+    label: 'Filter conditions',
+    path: 'filter.conditions',
     control: 'table',
-    columns: [
-      {
-        label: 'Type of calculation',
-        path: 'evaltype',
-        control: 'select',
-        options: EVALTYPE_OPTIONS,
-      },
-      { label: 'Formula', path: 'formula', control: 'code' },
-      {
-        label: 'Conditions',
-        path: 'conditions',
-        control: 'table',
-        columns: filterConditionColumns,
-      },
-    ],
+    columns: filterConditionColumns.map((column) =>
+      column.path === 'formulaid'
+        ? { ...column, visibleIf: { field: 'filter.evaltype', eq: 'FORMULA' } }
+        : column,
+    ),
   },
   { label: 'Operations', path: 'operations', control: 'table', columns: operationColumns },
 ];
@@ -703,15 +726,7 @@ const itemTabRows: FormRow[] = [
     width: 'standard',
     visibleIf: isType('TELEMETRY_QUERY'),
     since: '8.0',
-    columns: [
-      {
-        label: 'Name',
-        path: 'column',
-        control: 'select',
-        optionSource: { kind: 'telemetry-columns' },
-      },
-      { label: 'Key name', path: 'attribute_key', control: 'text' },
-    ],
+    columns: telemetrySelectedColumns,
   },
   {
     id: 'aggregated_columns',
@@ -722,29 +737,7 @@ const itemTabRows: FormRow[] = [
     required: true,
     visibleIf: isType('TELEMETRY_QUERY'),
     since: '8.0',
-    columns: [
-      {
-        label: 'Function',
-        path: 'function',
-        control: 'select',
-        options: [
-          { value: 'MIN', label: 'min' },
-          { value: 'MAX', label: 'max' },
-          { value: 'AVG', label: 'avg' },
-          { value: 'COUNT', label: 'count' },
-          { value: 'SUM', label: 'sum' },
-          { value: 'PERCENTILE', label: 'percentile' },
-        ],
-      },
-      { label: 'Column', path: 'column', control: 'text' },
-      {
-        label: 'Percentile',
-        path: 'parameters',
-        control: 'number',
-        visibleIf: { field: 'function', eq: 'PERCENTILE' },
-      },
-      { label: 'Alias', path: 'alias', control: 'text', required: true },
-    ],
+    columns: telemetryAggregatedColumns,
   },
   {
     id: 'evaltype',
@@ -762,9 +755,8 @@ const itemTabRows: FormRow[] = [
     path: 'query.filter.formula',
     control: 'code',
     width: 'standard',
-    visibleIf: {
-      all: [isType('TELEMETRY_QUERY'), { field: 'query.filter.evaltype', eq: 'FORMULA' }],
-    },
+    visibleIf: isType('TELEMETRY_QUERY'),
+    joinPrevious: true,
     since: '8.0',
   },
   {
@@ -775,35 +767,7 @@ const itemTabRows: FormRow[] = [
     width: 'standard',
     visibleIf: isType('TELEMETRY_QUERY'),
     since: '8.0',
-    columns: [
-      {
-        label: 'Column',
-        path: 'column',
-        control: 'select',
-        optionSource: { kind: 'telemetry-columns' },
-      },
-      { label: 'Key name', path: 'attribute_key', control: 'text' },
-      {
-        label: 'Operator',
-        path: 'operator',
-        control: 'select',
-        options: [
-          { value: 'EQUAL', label: 'equals' },
-          { value: 'NOT_EQUAL', label: 'does not equal' },
-          { value: 'LIKE', label: 'contains' },
-          { value: 'NOT_LIKE', label: 'does not contain' },
-          { value: 'EXISTS', label: 'exists' },
-          { value: 'GREATER_OR_EQUAL', label: 'is greater than or equals' },
-          { value: 'LESS_OR_EQUAL', label: 'is less than or equals' },
-        ],
-      },
-      {
-        label: 'Value',
-        path: 'value',
-        control: 'text',
-        visibleIf: { field: 'operator', notIn: ['EXISTS'] },
-      },
-    ],
+    columns: telemetryConditionColumns,
   },
   {
     id: 'delay',
@@ -960,7 +924,7 @@ const filtersTabRows: FormRow[] = [
     path: 'filter.formula',
     control: 'code',
     width: 'standard',
-    visibleIf: { field: 'filter.evaltype', eq: 'FORMULA' },
+    joinPrevious: true,
     since: '5.0',
   },
   {

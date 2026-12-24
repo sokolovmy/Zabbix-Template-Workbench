@@ -1,0 +1,227 @@
+diff --git a/src/core/form/locate.ts b/src/core/form/locate.ts
+index 1735c02..b87088b 100644
+--- a/src/core/form/locate.ts
++++ b/src/core/form/locate.ts
+@@ -420,6 +420,39 @@ export function diffToOps(
+   return ops;
+ }
+ 
++/**
++ * `applyEdits` не создаёт промежуточные блоки: правки внутри отсутствующего
++ * (`filter.conditions` при объекте без `filter`) объединяются в одну запись
++ * всего блока. Пути `ops` – относительно `object`.
++ */
++export function createMissingParents(ops: EditOp[], object: FormValue): EditOp[] {
++  const out: EditOp[] = [];
++  const blocks = new Map<string, { [key: string]: FormValue }>();
++  for (const op of ops) {
++    let depth = 1;
++    while (depth < op.path.length && valueAtPath(object, op.path.slice(0, depth).join('.')) !== undefined) {
++      depth++;
++    }
++    if (depth === op.path.length) {
++      out.push(op);
++      continue;
++    }
++    if (op.kind !== 'set') continue; // удалять в отсутствующем блоке нечего
++    const head = op.path.slice(0, depth);
++    let block = blocks.get(head.join('.'));
++    if (!block) {
++      block = {};
++      blocks.set(head.join('.'), block);
++      out.push({ kind: 'set', path: head, value: block });
++    }
++    let target = block;
++    const rest = op.path.slice(depth).map(String);
++    for (const key of rest.slice(0, -1)) target = (target[key] ??= {}) as { [key: string]: FormValue };
++    target[rest.at(-1)!] = op.value;
++  }
++  return out;
++}
++
+ /** Строки раскладки с путём (для маппинга контролов webview → путь). */
+ export function layoutRows(layout: FormLayout): FormRow[] {
+   const rows: FormRow[] = [];
+diff --git a/src/core/forms/overrides.ts b/src/core/forms/overrides.ts
+index 8115871..843ec05 100644
+--- a/src/core/forms/overrides.ts
++++ b/src/core/forms/overrides.ts
+@@ -106,3 +106,30 @@ export function normalizeOverrides(value: FormValue, version: string | null): Fo
+     }),
+   );
+ }
++
++/**
++ * То же для фильтра самого правила обнаружения: его поля лежат в форме плоскими
++ * путями `filter.*`. Фильтр, который пользователь не менял, не трогается.
++ */
++export function normalizeRuleFilter(
++  original: Record<string, FormValue>,
++  current: Record<string, FormValue>,
++  version: string | null,
++): Record<string, FormValue> {
++  const keys = ['evaltype', 'formula', 'conditions'];
++  if (keys.every((k) => current[`filter.${k}`] === original[`filter.${k}`])) return current;
++  const filter: Obj = {};
++  for (const key of keys) {
++    const value = current[`filter.${key}`];
++    if (value !== undefined) filter[key] = value;
++  }
++  const normalized = normalizeFilter(filter, version !== null && parseFloat(version) < 7);
++  const out = { ...current };
++  for (const key of keys) {
++    const value = normalized[key];
++    // Пустой список после удаления всех условий остаётся правкой, а не пропадает.
++    if (value !== undefined) out[`filter.${key}`] = value;
++    else if (key !== 'conditions') delete out[`filter.${key}`];
++  }
++  return out;
++}
+diff --git a/src/extension/properties.ts b/src/extension/properties.ts
+index 9d76365..30fc8a6 100644
+--- a/src/extension/properties.ts
++++ b/src/extension/properties.ts
+@@ -23,6 +23,7 @@ import { buildModel } from '../core/model/model';
+ import { planReferenceUpdates } from '../core/rename';
+ import {
+   buildValues,
++  createMissingParents,
+   diffToOps,
+   fieldRange,
+   locateObject,
+@@ -44,6 +45,7 @@ import {
+ import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
+ import { dropDefaults, prepareLayout } from '../core/form/prepare';
+ import { resolveOptions } from '../core/form/options';
++import { normalizeRuleFilter } from '../core/forms/overrides';
+ import { parseDocument, formatForLanguage } from '../core/document';
+ import { createScriptEditor, type ScriptEditor } from './scriptEditor';
+ 
+@@ -436,13 +438,14 @@ export function createPropertiesProvider(
+ 
+     const kind = formKindForNodeKind(located.kind);
+     const layout = kind ? layoutForKind(kind) : null;
+-    const current = layout
++    const edited = layout
+       ? dropDefaults(
+           prepareLayout(layout, currentText(), selectedNode, currentVersion()),
+           draft.original,
+           draft.current,
+         )
+       : draft.current;
++    const current = normalizeRuleFilter(draft.original, edited, currentVersion());
+     if (located.kind === 'template') {
+       // Пустое или совпадавшее Visible name следует за именем шаблона.
+       const before = draft.original['name'];
+@@ -451,7 +454,7 @@ export function createPropertiesProvider(
+         if (before !== undefined) current['name'] = current['template']!;
+       }
+     }
+-    const ops = diffToOps(draft.original, current).map((op) => {
++    const ops = createMissingParents(diffToOps(draft.original, current), located.value).map((op) => {
+       // Пустой объект-ссылку (`valuemap: {}`) не оставляем.
+       if (op.kind === 'remove' && (op.path[0] === 'valuemap' || op.path[0] === 'master_item')) {
+         op = { kind: 'remove', path: [op.path[0]] };
+diff --git a/test/unit/field-range.test.ts b/test/unit/field-range.test.ts
+index ebdd2a6..4fbdd0e 100644
+--- a/test/unit/field-range.test.ts
++++ b/test/unit/field-range.test.ts
+@@ -1,8 +1,13 @@
+ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+-import { fieldRange, locateObjects } from '../../src/core/form/locate';
++import {
++  createMissingParents,
++  diffToOps,
++  fieldRange,
++  locateObjects,
++} from '../../src/core/form/locate';
+ import { applyEdits } from '../../src/core/edit';
+-import { normalizeOverrides } from '../../src/core/forms/overrides';
++import { normalizeOverrides, normalizeRuleFilter } from '../../src/core/forms/overrides';
+ import { validateDocumentCore } from '../../src/extension/diagnostics';
+ 
+ const files = [
+@@ -39,3 +44,82 @@ describe.each(files)('%s', (file) => {
+     expect(errors(result.text)).toEqual(errors(text));
+   });
+ });
++
++describe.each(['6.0', '8.0'])('фильтр правила обнаружения, Zabbix %s', (version) => {
++  const text = `zabbix_export:
++  version: '${version}'
++  templates:
++    - uuid: 7df96b18c230490a9a0a9e2307226338
++      template: T
++      name: T
++      groups:
++        - name: Templates
++      discovery_rules:
++        - uuid: 1ab45c2e230490a9a0a9e230722633aa
++          name: R
++          key: r
++`;
++  const conditions = [{ macro: '{#A}', value: 'x' }];
++  const apply = (source: string, next: Record<string, any>): string => {
++    const rule = locateObjects(source).find((o) => o.kind === 'lld')!;
++    const filter = (rule.value as any).filter ?? {};
++    const original: Record<string, any> = {};
++    for (const [key, value] of Object.entries(filter)) original[`filter.${key}`] = value;
++    const current = normalizeRuleFilter(original, { ...original, ...next }, version);
++    const ops = createMissingParents(diffToOps(original, current), rule.value).map((op) => ({
++      ...op,
++      path: [...rule.editPath, ...op.path],
++    }));
++    return applyEdits(source, ops, { schemasDir: 'schemas', version }).text;
++  };
++  const errors = (source: string): string[] =>
++    validateDocumentCore(source, 'schemas').diagnostics.map((d) => d.message);
++
++  it('новое условие и смена типа расчёта не ломают файл', () => {
++    const added = apply(text, { 'filter.conditions': conditions });
++    expect(errors(added)).toEqual([]);
++    const formula = apply(added, { 'filter.evaltype': 'FORMULA', 'filter.formula': 'A' });
++    expect(formula).toContain('formulaid: A');
++    expect(errors(formula)).toEqual([]);
++    const back = apply(formula, { 'filter.evaltype': 'AND' });
++    expect(back.includes('formulaid')).toBe(version === '6.0');
++    expect(errors(back)).toEqual([]);
++  });
++});
++
++describe('первое условие фильтра в XML и JSON', () => {
++  const rule = { uuid: '1ab45c2e230490a9a0a9e230722633aa', name: 'R', key: 'r' };
++  const json = JSON.stringify(
++    { zabbix_export: { version: '6.0', templates: [{ template: 'T', discovery_rules: [rule] }] } },
++    null,
++    4,
++  );
++  const xml = `<?xml version="1.0" encoding="UTF-8"?>
++<zabbix_export>
++    <version>6.0</version>
++    <templates>
++        <template>
++            <template>T</template>
++            <discovery_rules>
++                <discovery_rule>
++                    <name>R</name>
++                    <key>r</key>
++                </discovery_rule>
++            </discovery_rules>
++        </template>
++    </templates>
++</zabbix_export>
++`;
++
++  it.each([json, xml])('записывается в файл', (text) => {
++    const found = locateObjects(text).find((o) => o.kind === 'lld')!;
++    const ops = createMissingParents(
++      [{ kind: 'set', path: ['filter', 'conditions'], value: [{ macro: '{#A}', formulaid: 'A' }] }],
++      found.value,
++    ).map((op) => ({ ...op, path: [...found.editPath, ...op.path] }));
++    const result = applyEdits(text, ops, { schemasDir: 'schemas', version: '6.0' });
++    expect(result.skipped).toEqual([]);
++    const after = locateObjects(result.text).find((o) => o.kind === 'lld')!;
++    expect((after.value as any).filter.conditions).toEqual([{ macro: '{#A}', formulaid: 'A' }]);
++  });
++});

@@ -66,25 +66,28 @@ async function main(): Promise<void> {
 
   for (const target of targets) {
     console.log(`Running integration tests on ${target.label}`);
-    const profileRoot = path.join(repoRoot, '.vscode-test', 'profiles', target.key);
-    fs.rmSync(profileRoot, { recursive: true, force: true });
-    fs.mkdirSync(path.join(profileRoot, 'data'), { recursive: true });
-    fs.mkdirSync(path.join(profileRoot, 'extensions'), { recursive: true });
-    await runTests({
-      ...target.options,
-      extensionDevelopmentPath,
-      extensionTestsPath,
-      launchArgs: [
-        workspacePath,
-        '--disable-extensions',
-        // CI (GitHub Actions): песочница Electron требует user namespaces,
-        // которых в контейнере runner'а нет. Профиль одноразовый, поэтому
-        // --no-sandbox добавляется только под CI.
-        ...(process.env['CI'] ? ['--no-sandbox'] : []),
-        `--user-data-dir=${path.join(profileRoot, 'data')}`,
-        `--extensions-dir=${path.join(profileRoot, 'extensions')}`,
-      ],
-    });
+    // Не внутри репозитория: путь к IPC-сокету в --user-data-dir ограничен
+    // (103 символа на macOS), иначе VS Code падает с `listen EINVAL`.
+    const profileRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ztw-'));
+    try {
+      await runTests({
+        ...target.options,
+        extensionDevelopmentPath,
+        extensionTestsPath,
+        launchArgs: [
+          workspacePath,
+          '--disable-extensions',
+          // CI (GitHub Actions): песочница Electron требует user namespaces,
+          // которых в контейнере runner'а нет. Профиль одноразовый, поэтому
+          // --no-sandbox добавляется только под CI.
+          ...(process.env['CI'] ? ['--no-sandbox'] : []),
+          `--user-data-dir=${path.join(profileRoot, 'data')}`,
+          `--extensions-dir=${path.join(profileRoot, 'extensions')}`,
+        ],
+      });
+    } finally {
+      fs.rmSync(profileRoot, { recursive: true, force: true });
+    }
   }
 }
 

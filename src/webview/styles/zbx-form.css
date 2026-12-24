@@ -1368,3 +1368,24 @@
 .zbx-form .table-forms tbody tr.form_row > td { padding-top: 3px; padding-bottom: 3px; vertical-align: top; }
 .zbx-form .table-forms tr.form_row > td > :is(.btn-link, .drag-icon) { height: 26px; min-height: 26px; vertical-align: top; }
 .zbx-form .zbx-deps .zbx-dep-add { max-width: 100%; }
+
+/* Тип расчёта и формула – в одну строку, как в Zabbix. */
+.zbx-form .zbx-inline-pair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zbx-form .zbx-inline-pair > select {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.zbx-form .zbx-inline-pair > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.zbx-form .zbx-inline-pair > input:disabled {
+  opacity: 0.5;
+}

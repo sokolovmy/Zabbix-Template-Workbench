@@ -24,6 +24,7 @@ import { setSelectOption } from './selectValue';
 import { BLANK_INTERVAL, renderIntervalRow, isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
 import {
   addRow,
+  getPath,
   moveRow,
   recordAt,
   removeRow,
@@ -31,6 +32,7 @@ import {
   updateRow,
   type TableLoc,
 } from '../../core/form/tableEdit';
+import { normalizeOverrides } from '../../core/forms/overrides';
 import {
   addStepGroup,
   changeStepType,
@@ -126,6 +128,7 @@ function post(msg: WebviewMessage): void {
 /** Значение контрола → `FormValue` (скаляр). */
 function scalarFrom(el: HTMLElement): FormValue {
   if (el instanceof HTMLInputElement) {
+    if (el.dataset.cellCheck !== undefined) return el.checked ? el.value : '';
     if (el.type === 'checkbox') return el.checked ? '1' : '0';
     if (el.type === 'number') {
       const n = Number(el.value);
@@ -165,6 +168,44 @@ const ROW_SELECTOR = 'tr.form_row, li.preprocessing-list-item';
 
 /** Ближайшая таблица (или список шагов), в которой лежит элемент. */
 const tableOf = (el: Element): HTMLElement | null => el.closest<HTMLElement>(TABLE_SELECTOR);
+const allTables = (container: HTMLElement): HTMLElement[] =>
+  Array.from(container.querySelectorAll<HTMLElement>(TABLE_SELECTOR));
+
+let restoringFocus = false;
+
+/** Значения, от которых зависят списки колонок телеметрии. */
+const QUERY_KINDS = ['query.signal_type', 'query.metric_point_type'];
+
+/** Путь в объекте для поля с фокусом (`overrides.0.filter.conditions.1.macro`). */
+function fieldPathOf(el: HTMLElement): string | null {
+  const code = el.closest<HTMLElement>('.zbx-code-field');
+  let name = code?.dataset.path ?? el.getAttribute('name') ?? '';
+  if (el.matches('[data-int-main], .zbx-intervals input')) name = 'delay';
+  name = name.replace(/^zbxmode:/, '');
+  const table = tableOf(el);
+  if (table === null) return name === '' ? null : name;
+  const index = rowIndexOf(el, table);
+  const loc = locOf(table);
+  const parts: (string | number)[] = [loc.top];
+  for (const step of loc.steps) parts.push(step.index, step.field);
+  if (index < 0) return parts.join('.');
+  if (/\[on_fail\]$/.test(name)) name = 'error_handler';
+  name = name.replace(/^parameters\[(\d+)\]$/, 'parameters.$1');
+  parts.push(index);
+  if (name !== '') parts.push(name);
+  return parts.join('.');
+}
+
+/** Фокус на поле – редактор переходит к его значению. */
+function initFieldReveal(container: HTMLElement): void {
+  container.addEventListener('focusin', (e) => {
+    if (restoringFocus || currentNode === null) return;
+    const target = e.target as HTMLElement;
+    if (!target.matches('input, select, textarea, [contenteditable="true"]')) return;
+    const path = fieldPathOf(target);
+    if (path !== null) post({ type: 'reveal', nodeId: currentNode, path });
+  });
+}
 
 /**
  * Кэш на время одного прохода обновления формы (`applyValuesInPlace`): строки
@@ -216,7 +257,7 @@ function computeLoc(table: HTMLElement): TableLoc {
 
 /** Опубликовать новое значение таблицы верхнего уровня. */
 function commitTable(top: string, value: FormValue): void {
-  sendEdit(top, value);
+  sendEdit(top, top === 'overrides' ? normalizeOverrides(value, currentVersion) : value);
 }
 
 /** Заготовка новой записи (`data-seed` таблицы). */
@@ -236,9 +277,16 @@ function seedOfTable(table: HTMLElement): Record<string, FormValue> {
 
 const isStepList = (table: HTMLElement): boolean => table.matches('ul.preprocessing-list');
 
+/** Строка записи для элемента; поле из раскрытой карточки относится к строке над ней. */
+function rowOf(el: Element): HTMLElement | null {
+  const row = el.closest<HTMLElement>(`${ROW_SELECTOR}, tr.form_row-details`);
+  if (row === null || !row.classList.contains('form_row-details')) return row;
+  return row.previousElementSibling as HTMLElement | null;
+}
+
 /** Строка таблицы и её индекс для элемента внутри таблицы. */
 function rowIndexOf(el: HTMLElement, table: HTMLElement): number {
-  const row = el.closest<HTMLElement>(ROW_SELECTOR);
+  const row = rowOf(el);
   return row === null ? -1 : rowsOf(table).indexOf(row);
 }
 
@@ -301,13 +349,15 @@ function editTableCell(
   leaf: string,
   value: FormValue,
 ): void {
-  const row = el.closest<HTMLElement>(ROW_SELECTOR);
+  const row = rowOf(el);
   if (row === null || leaf === '') return;
   const index = rowsOf(table).indexOf(row);
   if (index < 0) return;
   const loc = locOf(table);
   const keepEmpty = el.getAttribute('aria-required') === 'true';
   if (el instanceof HTMLSelectElement) forceFullRender = true; // меняет видимые колонки
+  // Percentile в файле – список из одного параметра.
+  if (loc.top === 'query.aggregated_columns' && leaf === 'parameters' && value !== '') value = [String(value)];
   commitTable(loc.top, setCell(currentValues, loc, index, leaf, value, keepEmpty));
 }
 
@@ -672,6 +722,10 @@ function handleChange(e: Event): void {
     return;
   }
   if (target.hasAttribute('data-modal') && e.type === 'input') return;
+  if (QUERY_KINDS.includes(name)) forceFullRender = true; // меняет списки колонок
+  // Поле формулы включается сразу, не дожидаясь ответа расширения.
+  const formula = target.parentElement?.querySelector<HTMLInputElement>(`[data-formula-of="${name}"]`);
+  if (formula) formula.disabled = target.value !== 'FORMULA';
   const table = tableOf(target);
   if (table !== null) {
     const param = /^parameters\[(\d+)\]$/.exec(name);
@@ -793,8 +847,13 @@ function tableShape(value: FormValue | undefined): string {
       .sort()
       .map((key) => [key, tableShape((value as Record<string, FormValue>)[key])] as const)
       // Появление простого значения в пустом поле разметку не меняет.
-      .filter(([key, shape]) => shape !== '.' || key === 'type' || key === 'error_handler')
-      .map(([key, shape]) => `${key}:${shape}`)
+      .filter(([key, shape]) => shape !== '.' || ['type', 'error_handler', 'operationobject', 'evaltype', ...QUERY_KINDS].includes(key))
+      // От этих значений зависит набор колонок override.
+      .map(([key, shape]) =>
+        key === 'operationobject' || key === 'evaltype' || QUERY_KINDS.includes(key)
+          ? `${key}=${String((value as Record<string, FormValue>)[key])}`
+          : `${key}:${shape}`,
+      )
       .join(',')}}`;
   }
   return '.';
@@ -879,7 +938,7 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
   const focused =
     prevNode === msg.nodeId && active && root.contains(active) && (active.name || active.id)
       ? {
-          field: tableOf(active)?.dataset.fieldName,
+          table: tableOf(active) ? allTables(root).indexOf(tableOf(active)!) : -1,
           row: tableOf(active) ? rowIndexOf(active, tableOf(active)!) : 0,
           name: active.name,
           id: active.id,
@@ -895,15 +954,15 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
   codeEditors = mountCodeEditors(root, codeEditorOptions());
   restoreExpandedRows(root);
   if (focused !== null) {
-    const table = Array.from(root.querySelectorAll<HTMLElement>(TABLE_SELECTOR)).find(
-      (t) => t.dataset.fieldName === focused.field,
-    );
+    const table = allTables(root)[focused.table];
     const scope: ParentNode | undefined =
-      focused.field === undefined ? root : table && rowsOf(table)[focused.row];
+      focused.table < 0 ? root : table && rowsOf(table)[focused.row];
     const next = Array.from(
       scope?.querySelectorAll<HTMLInputElement>('input, textarea, select') ?? [],
-    ).find((el) => el.name === focused.name && (focused.field !== undefined || el.id === focused.id));
+    ).find((el) => el.name === focused.name && (focused.table >= 0 || el.id === focused.id));
+    restoringFocus = true; // возврат фокуса – не выбор поля пользователем
     next?.focus();
+    restoringFocus = false;
     if (next && focused.start !== null) next.setSelectionRange?.(focused.start, focused.end);
   }
   if (focusTable !== null) {
@@ -936,11 +995,11 @@ function restoreExpandedRows(container: HTMLElement): void {
 
 /** Значение ячейки таблицы по её адресу в данных (`undefined` – нет ключа). */
 function tableCellValue(el: HTMLElement, table: HTMLElement, leaf: string): FormValue | undefined {
-  const row = el.closest<HTMLElement>(ROW_SELECTOR);
+  const row = rowOf(el);
   if (row === null) return undefined;
   const index = rowsOf(table).indexOf(row);
   if (index < 0) return undefined;
-  return recordAt(currentValues, locOf(table), index)?.[leaf];
+  return getPath(recordAt(currentValues, locOf(table), index), leaf);
 }
 
 /** Текст ячейки: список из одного значения – само значение (как в рендере). */
@@ -993,6 +1052,8 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
         }
       } else if (el instanceof HTMLInputElement && /^preprocessing\[\d+\]\[on_fail\]$/.test(name)) {
         el.checked = onFailChecked(tableCellValue(el, table, 'error_handler'));
+      } else if (el instanceof HTMLInputElement && el.dataset.cellCheck !== undefined) {
+        el.checked = cellText(tableCellValue(el, table, name)) === el.value;
       } else if (el instanceof HTMLSelectElement) {
         setSelectValue(el, cellText(tableCellValue(el, table, name)));
       } else if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
@@ -1002,6 +1063,8 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
       return;
     }
     if (el.closest('.zbx-intervals')) return;
+    const evaltype = el.dataset.formulaOf;
+    if (evaltype !== undefined) (el as HTMLInputElement).disabled = values[evaltype] !== 'FORMULA';
     if (name === 'delay') {
       const fallback = [...rowsById.values()].find((r) => r.path === name)?.defaultValue;
       syncIntervals(el.closest<HTMLElement>('.zbx-form') ?? document.body, scalarOf(values[name] ?? fallback));
@@ -1126,6 +1189,7 @@ if (root) {
   initDragSort(root);
   initScriptEditor(root);
   initFieldEditor(root);
+  initFieldReveal(root);
   openSuggest = initSuggest(root, (input, before) => {
     // На вкладке LLD macros макросы объявляются, а не используются.
     if (input.closest('[data-field-name="lld_macro_paths"]')) return null;

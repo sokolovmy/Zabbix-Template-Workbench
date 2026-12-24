@@ -231,6 +231,9 @@
   },
   "scripts": {
     "build": "node scripts/build.js",
+    "build:prod": "node scripts/build.js --production",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "vscode:prepublish": "npm run clean && npm run build:prod",
     "watch": "node scripts/build.js --watch",
     "typecheck": "tsc",
     "test:unit": "vitest run",
@@ -263,7 +266,7 @@
     "check:vsix:build": "npx esbuild scripts/check-vsix.ts --bundle --platform=node --format=cjs --outfile=dist/check-vsix.js",
     "zabbix-updates": "node scripts/zabbix-updates.js",
     "test:integration:docker": "docker compose -f compose.test.yaml run --rm --build vscode-test",
-    "test:host": "vitest run -c vitest.host.config.ts"
+    "test:host": "vitest run -c vitest.host.config.mts"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",

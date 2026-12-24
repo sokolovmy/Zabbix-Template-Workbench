@@ -149,7 +149,9 @@ describe('таблицы: Add / Remove / правка ячейки', () => {
 
   it('правка ячейки шлёт всю таблицу по пути поля, а не «tag»', () => {
     const h = open('template', { tags: [{ tag: 'a', value: '1' }, { tag: 'b' }] });
-    const input = h.doc.querySelectorAll<HTMLInputElement>('#tags-tab tr.form_row input[name="tag"]')[1];
+    const input = h.doc.querySelectorAll<HTMLInputElement>(
+      '#tags-tab tr.form_row input[name="tag"]',
+    )[1];
     input.value = 'bb';
     h.change(input);
     expect(edits(h).at(-1)).toMatchObject({
@@ -160,11 +162,21 @@ describe('таблицы: Add / Remove / правка ячейки', () => {
   });
 
   it('эхо state не затирает значения ячеек (мягкое обновление)', () => {
-    const h = open('template', { tags: [{ tag: 'a', value: '1' }, { tag: 'b', value: '2' }] });
-    h.state({ tags: [{ tag: 'a', value: '1' }, { tag: 'b', value: '2' }] });
-    const values = [...h.doc.querySelectorAll<HTMLTextAreaElement>('#tags-tab textarea[name="value"]')].map(
-      (i) => i.value,
-    );
+    const h = open('template', {
+      tags: [
+        { tag: 'a', value: '1' },
+        { tag: 'b', value: '2' },
+      ],
+    });
+    h.state({
+      tags: [
+        { tag: 'a', value: '1' },
+        { tag: 'b', value: '2' },
+      ],
+    });
+    const values = [
+      ...h.doc.querySelectorAll<HTMLTextAreaElement>('#tags-tab textarea[name="value"]'),
+    ].map((i) => i.value);
     expect(values).toEqual(['1', '2']);
   });
 });
@@ -203,7 +215,9 @@ describe('препроцессинг', () => {
     expect(h.doc.querySelectorAll('.preprocessing-list-item')).toHaveLength(3);
   });
 
-  const items = (h: Harness) => [...h.doc.querySelectorAll<HTMLElement>('.preprocessing-list-item')];
+  const items = (h: Harness) => [
+    ...h.doc.querySelectorAll<HTMLElement>('.preprocessing-list-item'),
+  ];
   const fire = (h: Harness, el: Element, type: string, clientY = 0): void => {
     el.dispatchEvent(new h.win.MouseEvent(type, { bubbles: true, cancelable: true, clientY }));
   };
@@ -309,7 +323,9 @@ describe('параметры шагов препроцессинга', () => {
   });
 
   it('CSV: чекбокс header row пишет 1/0', () => {
-    const h = open('item', { preprocessing: [{ type: 'CSV_TO_JSON', parameters: [',', '', '0'] }] });
+    const h = open('item', {
+      preprocessing: [{ type: 'CSV_TO_JSON', parameters: [',', '', '0'] }],
+    });
     const box = stepEl(h).querySelector<HTMLInputElement>('input[name="parameters[2]"]')!;
     box.checked = true;
     h.change(box);
@@ -331,14 +347,21 @@ describe('параметры шагов препроцессинга', () => {
     const steps = [{ type: 'REGEX', parameters: ['a', 'b'] }];
     const h = open('item', { preprocessing: steps as never });
     h.state({ preprocessing: steps as never });
-    const vals = [...stepEl(h).querySelectorAll<HTMLInputElement>('input[name^="parameters["]')].map((i) => i.value);
+    const vals = [
+      ...stepEl(h).querySelectorAll<HTMLInputElement>('input[name^="parameters["]'),
+    ].map((i) => i.value);
     expect(vals).toEqual(['a', 'b']);
   });
 
   it('Custom on fail: выбор DISCARD_VALUE убирает error_handler_params', () => {
     const h = open('item', {
       preprocessing: [
-        { type: 'MULTIPLIER', parameters: ['1'], error_handler: 'CUSTOM_VALUE', error_handler_params: '0' },
+        {
+          type: 'MULTIPLIER',
+          parameters: ['1'],
+          error_handler: 'CUSTOM_VALUE',
+          error_handler_params: '0',
+        },
       ],
     });
     const select = stepEl(h).querySelector<HTMLSelectElement>('select[name="error_handler"]')!;
@@ -352,8 +375,11 @@ describe('параметры шагов препроцессинга', () => {
 
 describe('вкладка Item: состав полей зависит от type', () => {
   const rowIds = (h: Harness): string[] =>
-    [...h.doc.querySelectorAll<HTMLElement>('#item-tab .form-grid > *')].map((el) => el.id || el.className);
-  const has = (h: Harness, name: string): boolean => h.doc.querySelector(`[name="${name}"]`) !== null;
+    [...h.doc.querySelectorAll<HTMLElement>('#item-tab .form-grid > *')].map(
+      (el) => el.id || el.className,
+    );
+  const has = (h: Harness, name: string): boolean =>
+    h.doc.querySelector(`[name="${name}"]`) !== null;
 
   it('смена type + ответ расширения перестраивает поля (SNMP agent → snmp_oid)', () => {
     const h = open('item', { type: 'ZABBIX_PASSIVE', key: 'k' });
@@ -402,7 +428,13 @@ describe('вкладка Item: состав полей зависит от type'
 describe('редактор JavaScript-шага в отдельной вкладке VS Code', () => {
   const step = { type: 'JAVASCRIPT', parameters: ['return 1;'] };
   const requests = (h: Harness) => h.posted.filter((m) => m.type === 'edit-script') as any[];
-  const result = (h: Harness, requestId: number, value: string, nodeId = 'n1', final = true): void => {
+  const result = (
+    h: Harness,
+    requestId: number,
+    value: string,
+    nodeId = 'n1',
+    final = true,
+  ): void => {
     h.win.dispatchEvent(
       new h.win.MessageEvent('message', {
         data: { type: 'script-result', requestId, nodeId, value, final },
@@ -503,7 +535,9 @@ describe('редактор JavaScript-шага в отдельной вклад�
     result(h, requestId, 'draft 2', 'n1', false);
     expect((edits(h).at(-1)!.value as any)[0].parameters).toEqual(['draft 2']);
     h.state({ preprocessing: edits(h).at(-1)!.value as never });
-    expect(h.doc.querySelector<HTMLTextAreaElement>('textarea[name="parameters[0]"]')!.value).toBe('draft 2');
+    expect(h.doc.querySelector<HTMLTextAreaElement>('textarea[name="parameters[0]"]')!.value).toBe(
+      'draft 2',
+    );
     expect(syncs(h)).toHaveLength(0);
     // после промежуточных правок запрос жив: итоговый Apply/Discard всё ещё применяется
     result(h, requestId, 'final', 'n1', true);
@@ -541,8 +575,6 @@ describe('редактор JavaScript-шага в отдельной вклад�
     expect(field.value).toBe('return 5;\nreturn 6;');
     expect(field.rows).toBe(3);
   });
-
-
 });
 
 describe('зависимости триггера', () => {
@@ -550,7 +582,11 @@ describe('зависимости триггера', () => {
     const h = open('trigger', {});
     const layout = {
       ...layoutForKind('trigger')!,
-      completions: { macros: [], keys: [], triggers: [{ name: 'CPU high', expression: 'b>1', recovery_expression: '' }] },
+      completions: {
+        macros: [],
+        keys: [],
+        triggers: [{ name: 'CPU high', expression: 'b>1', recovery_expression: '' }],
+      },
     };
     h.win.dispatchEvent(
       new h.win.MessageEvent('message', {
@@ -561,7 +597,186 @@ describe('зависимости триггера', () => {
     select.value = '0';
     h.change(select);
     expect(edits(h)).toContainEqual(
-      expect.objectContaining({ path: 'dependencies', value: [{ name: 'CPU high', expression: 'b>1' }] }),
+      expect.objectContaining({
+        path: 'dependencies',
+        value: [{ name: 'CPU high', expression: 'b>1' }],
+      }),
     );
+  });
+});
+
+describe('overrides', () => {
+  const overrides: FormValue[] = [
+    {
+      name: 'a',
+      step: '1',
+      filter: { conditions: [{ macro: '{#A}', value: 'x' }] },
+      operations: [{ operator: 'LIKE', value: 'v', discover: 'NO_DISCOVER', tags: [{ tag: 't' }] }],
+    },
+    { name: 'b', step: '2', operations: [{ operationobject: 'HOST_PROTOTYPE' }] },
+  ];
+  const tableOf = (h: Harness, name: string, n = 0): HTMLTableElement =>
+    h.doc.querySelectorAll<HTMLTableElement>(`#overrides-tab table[data-field-name="${name}"]`)[n]!;
+  const last = (h: Harness): any => edits(h).at(-1)!.value;
+  const addButton = (table: HTMLTableElement): Element =>
+    table.querySelector(':scope > tbody > tr:last-child .element-table-add')!;
+
+  it('показывает фильтр, теги и чекбокс Stop processing', () => {
+    const h = open('discovery-rule', { overrides });
+    expect(
+      tableOf(h, 'filter.conditions').querySelector<HTMLTextAreaElement>('[name="macro"]')!.value,
+    ).toBe('{#A}');
+    expect(tableOf(h, 'tags').querySelector<HTMLInputElement>('[name="tag"]')!.value).toBe('t');
+    expect(h.doc.querySelector<HTMLInputElement>('input[name="stop"]')!.type).toBe('checkbox');
+    expect(h.doc.querySelector<HTMLSelectElement>('select[name="discover"]')!.value).toBe(
+      'NO_DISCOVER',
+    );
+    expect(h.doc.querySelector('#overrides-tab')!.textContent).not.toContain('[object Object]');
+  });
+
+  it('Stop processing пишет STOP и убирает ключ', () => {
+    const h = open('discovery-rule', { overrides });
+    const box = h.doc.querySelector<HTMLInputElement>('input[name="stop"]')!;
+    box.checked = true;
+    h.change(box);
+    expect(last(h)[0].stop).toBe('STOP');
+    box.checked = false;
+    h.change(box);
+    expect(last(h)[0]).not.toHaveProperty('stop');
+  });
+
+  it('новый override получает step, Add тега идёт в нужную операцию', () => {
+    const h = open('discovery-rule', { overrides });
+    h.click(addButton(tableOf(h, 'overrides')));
+    expect(last(h)[2]).toMatchObject({ name: '', step: '3' });
+    const second = open('discovery-rule', { overrides });
+    second.click(addButton(tableOf(second, 'filter.conditions', 1)));
+    expect(last(second)[1].filter.conditions).toEqual([{ macro: '', value: '' }]);
+    expect(last(second)[0].filter.conditions).toHaveLength(1);
+  });
+
+  it('смена объекта операции убирает неприменимые поля', () => {
+    const h = open('discovery-rule', { overrides });
+    const select = h.doc.querySelector<HTMLSelectElement>('select[name="operationobject"]')!;
+    select.value = 'GRAPH_PROTOTYPE';
+    h.change(select);
+    expect(last(h)[0].operations[0]).not.toHaveProperty('tags');
+    expect(last(h)[0].operations[0].discover).toBe('NO_DISCOVER');
+  });
+
+  it('FORMULA добавляет метки условиям', () => {
+    const h = open('discovery-rule', {
+      overrides: [{ name: 'f', filter: { conditions: [{ macro: '{#A}' }, { macro: '{#B}' }] } }],
+    });
+    const select = h.doc.querySelector<HTMLSelectElement>(
+      '#overrides-tab select[name="filter.evaltype"]',
+    )!;
+    select.value = 'FORMULA';
+    h.change(select);
+    expect(last(h)[0].filter).toMatchObject({
+      evaltype: 'FORMULA',
+      conditions: [{ formulaid: 'A' }, { formulaid: 'B' }],
+    });
+  });
+
+  it('Type of calculation – внутри override и только при нескольких условиях', () => {
+    const one = open('discovery-rule', { overrides });
+    expect(one.doc.querySelector('#overrides-tab select[name="filter.evaltype"]')).toBeNull();
+    const two = structuredClone(overrides) as any[];
+    two[0].filter.conditions.push({ macro: '{#B}', value: 'y' });
+    const h = open('discovery-rule', { overrides: two });
+    const select = h.doc.querySelector<HTMLSelectElement>(
+      '#overrides-tab select[name="filter.evaltype"]',
+    )!;
+    expect(select.closest('tr')!.classList.contains('form_row-details')).toBe(true);
+    const formula = select.parentElement!.querySelector<HTMLInputElement>(
+      'input[name="filter.formula"]',
+    )!;
+    expect(formula.disabled).toBe(true);
+    select.value = 'FORMULA';
+    h.change(select);
+    expect(formula.disabled).toBe(false);
+    select.value = 'OR';
+    h.change(select);
+    expect(formula.disabled).toBe(true);
+    expect(last(h)[0].filter.evaltype).toBe('OR');
+    select.focus();
+    expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe(
+      'overrides.0.filter.evaltype',
+    );
+  });
+
+  it('фокус на поле сообщает его путь', () => {
+    const h = open('discovery-rule', { overrides });
+    tableOf(h, 'tags').querySelector<HTMLInputElement>('[name="tag"]')!.focus();
+    expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe(
+      'overrides.0.operations.0.tags.0.tag',
+    );
+  });
+});
+
+describe('фильтр правила обнаружения', () => {
+  it('формула в одной строке с типом расчёта и активна только для Custom expression', () => {
+    const h = open('discovery-rule', {});
+    const select = h.doc.querySelector<HTMLSelectElement>('select[name="filter.evaltype"]')!;
+    const formula = select.parentElement!.querySelector<HTMLInputElement>(
+      'input[name="filter.formula"]',
+    )!;
+    expect(formula.disabled).toBe(true);
+    h.state({ 'filter.evaltype': 'FORMULA', 'filter.formula': 'A' });
+    const after = h.doc.querySelector<HTMLInputElement>(
+      '#lldrule-filters-tab input[name="filter.formula"]',
+    )!;
+    expect([after.disabled, after.value]).toEqual([false, 'A']);
+  });
+});
+
+describe('telemetry query', () => {
+  const values = {
+    'type': 'TELEMETRY_QUERY',
+    'query.signal_type': 'LOGS',
+    'query.columns': [{ column: 'Body' }],
+    'query.aggregated_columns': [{ alias: 'n' }],
+    'query.filter.conditions': [
+      { column: 'LogAttributes', attribute_key: 'k', operator: 'EXISTS' },
+    ],
+  };
+  const table = (h: Harness, name: string): HTMLElement =>
+    h.doc.querySelector<HTMLElement>(`table[data-field-name="${name}"]`)!;
+  const options = (el: Element): string[] =>
+    Array.from(el.querySelectorAll('option')).map((o) => o.value);
+
+  it('колонки, операторы и поля записи зависят от выбора', () => {
+    const h = open('item', values);
+    expect(options(table(h, 'query.columns').querySelector('select')!)).toContain('Body');
+    expect(table(h, 'query.columns').querySelector('[name="attribute_key"]')).toBeNull();
+    const aggregated = table(h, 'query.aggregated_columns');
+    expect(aggregated.querySelector<HTMLSelectElement>('[name="function"]')!.value).toBe('COUNT');
+    expect(aggregated.querySelector('[name="column"]')).toBeNull();
+    const conditions = table(h, 'query.filter.conditions');
+    expect(options(conditions.querySelector('[name="operator"]')!)).toEqual([
+      'EQUAL',
+      'NOT_EQUAL',
+      'EXISTS',
+    ]);
+    expect(conditions.querySelector('[name="value"]')).toBeNull();
+  });
+
+  it('percentile пишется списком, смена категории перестраивает списки', () => {
+    const h = open('item', {
+      ...values,
+      'query.aggregated_columns': [{ function: 'PERCENTILE', column: 'Timestamp', alias: 'p' }],
+    });
+    const input = table(h, 'query.aggregated_columns').querySelector<HTMLInputElement>(
+      '[name="parameters"]',
+    )!;
+    input.value = '95';
+    h.change(input);
+    expect((edits(h).at(-1)!.value as any)[0].parameters).toEqual(['95']);
+    const category = h.doc.querySelector<HTMLSelectElement>('select[name="query.signal_type"]')!;
+    category.value = 'TRACES';
+    h.change(category);
+    h.state({ ...values, 'query.signal_type': 'TRACES' });
+    expect(options(table(h, 'query.columns').querySelector('select')!)).toContain('SpanName');
   });
 });

@@ -1,0 +1,75 @@
+diff --git a/.vscodeignore b/.vscodeignore
+index 589eba0..bb82795 100644
+--- a/.vscodeignore
++++ b/.vscodeignore
+@@ -16,7 +16,7 @@ scripts/
+ test/
+ node_modules/
+ tsconfig.json
+-vitest.config.ts
++vitest.config.mts
+ package-lock.json
+ zabbix.lock
+ *.vsix
+@@ -36,4 +36,4 @@ src/**
+ # Файлы тестового окружения.
+ docker/
+ compose.test.yaml
+-vitest.host.config.ts
++vitest.host.config.mts
+diff --git a/package.json b/package.json
+index 90dfa7e..850610c 100644
+--- a/package.json
++++ b/package.json
+@@ -266,7 +266,7 @@
+     "check:vsix:build": "npx esbuild scripts/check-vsix.ts --bundle --platform=node --format=cjs --outfile=dist/check-vsix.js",
+     "zabbix-updates": "node scripts/zabbix-updates.js",
+     "test:integration:docker": "docker compose -f compose.test.yaml run --rm --build vscode-test",
+-    "test:host": "vitest run -c vitest.host.config.ts"
++    "test:host": "vitest run -c vitest.host.config.mts"
+   },
+   "devDependencies": {
+     "@types/jsdom": "^30.0.0",
+diff --git a/scripts/check-vsix.ts b/scripts/check-vsix.ts
+index 182bf52..8c023b7 100644
+--- a/scripts/check-vsix.ts
++++ b/scripts/check-vsix.ts
+@@ -48,7 +48,7 @@ const FORBIDDEN = [
+   '.vscode',
+   'node_modules',
+   'tsconfig.json',
+-  'vitest.config.ts',
++  'vitest.config.mts',
+   'package-lock.json',
+   'zabbix.lock',
+   '.prettierrc',
+diff --git a/vitest.config.ts b/vitest.config.mts
+similarity index 100%
+rename from vitest.config.ts
+rename to vitest.config.mts
+diff --git a/vitest.host.config.mts b/vitest.host.config.mts
+new file mode 100644
+index 0000000..6554c4d
+--- /dev/null
++++ b/vitest.host.config.mts
+@@ -0,0 +1,7 @@
++import { defineConfig } from 'vitest/config';
++import { fileURLToPath } from 'node:url';
++
++export default defineConfig({
++  resolve: { alias: { vscode: fileURLToPath(new URL('test/host/fake-vscode.ts', import.meta.url)) } },
++  test: { include: ['test/host/**/*.test.ts'] },
++});
+diff --git a/vitest.host.config.ts b/vitest.host.config.ts
+deleted file mode 100644
+index 080ee7e..0000000
+--- a/vitest.host.config.ts
++++ /dev/null
+@@ -1,7 +0,0 @@
+-import { defineConfig } from 'vitest/config';
+-import path from 'node:path';
+-
+-export default defineConfig({
+-  resolve: { alias: { vscode: path.resolve(__dirname, 'test/host/fake-vscode.ts') } },
+-  test: { include: ['test/host/**/*.test.ts'] },
+-});

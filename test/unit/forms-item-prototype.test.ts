@@ -291,6 +291,7 @@ const TELEMETRY_ROWS = [
   'columns',
   'aggregated_columns',
   'evaltype',
+  'query_formula',
   'conditions',
   'time_shift',
   'lookback_limit',
@@ -391,7 +392,7 @@ const SCENARIOS: Scenario[] = [
       'query.signal_type': 'METRICS',
       'query.filter.evaltype': 'FORMULA',
     },
-    extra: [...TELEMETRY_ROWS, 'metric_points', 'query_formula'],
+    extra: [...TELEMETRY_ROWS, 'metric_points'],
   },
 ];
 

@@ -28,6 +28,7 @@
  * «Открыть крупно»); CodeMirror монтируется в webview (`editors.ts`),
  * язык поля – `codeLang.ts`.
  */
+import { telemetryColumns, telemetryOperators } from '../../core/forms/telemetry';
 import { parseDelay, type CustomInterval } from './intervals';
 import type {
   FormLayout,
@@ -106,6 +107,10 @@ const seedOf = (columns: TableColumn[], stepList = false): string => {
   for (const column of columns) {
     if (column.path === null || column.columns !== undefined) continue;
     if (column.required === true && column.control !== 'select') seed[column.path] = '';
+    // Колонка с умолчанием пишется сразу: запись не должна быть пустой `{}`.
+    if (column.defaultValue !== undefined && column.path === 'operationobject') {
+      seed[column.path] = column.defaultValue;
+    }
     if (stepList && column.path === 'type' && column.options?.[0] !== undefined) {
       seed[column.path] = column.options[0].value;
     }
@@ -362,10 +367,11 @@ const GROWING = new Set(['macro', 'value', 'description', 'name', 'expression', 
 function renderCellControl(
   column: TableColumn,
   record: Record<string, FormValue>,
+  context: Record<string, FormValue>,
   id?: string,
   version?: string,
 ): string {
-  const raw = column.path === null ? undefined : record[column.path];
+  const raw = column.path === null ? undefined : lookup(record, column.path);
   const value = Array.isArray(raw) ? raw.map((item) => scalarOf(item as FormValue)).join('\n') : scalarOf(raw);
   // Список из нескольких значений (`parameters` шага) одним полем без потерь
   // не отредактировать – показываем только для чтения, правка – в тексте.
@@ -376,8 +382,15 @@ function renderCellControl(
   const required = column.required === true ? ' aria-required="true"' : '';
   const idAttr = id === undefined ? '' : ` id="${esc(id)}"`;
   switch (column.control) {
+    case 'checkbox': {
+      const on = column.checkedValue ?? 'YES';
+      return `<input type="checkbox" name="${esc(column.path ?? '')}"${idAttr} value="${esc(on)}" data-cell-check=""${
+        value === on ? ' checked="checked"' : ''
+      } />`;
+    }
     case 'select': {
-      const options = optionsHtml(column.options ?? [], value, version);
+      const current = value === '' ? (column.defaultValue ?? '') : value;
+      const options = optionsHtml(column.telemetry ? telemetryOptions(column, context) : (column.options ?? []), current, version);
       return `<select name="${esc(column.path ?? '')}"${idAttr}${required}>${options}</select>`;
     }
     case 'number':
@@ -400,93 +413,142 @@ function renderCellControl(
   }
 }
 
-function renderCell(column: TableColumn, record: Record<string, FormValue>): string {
-  return `<td>${renderCellControl(column, record)}</td>`;
+/** Опции select телеметрии по значениям формы и записи. */
+function telemetryOptions(column: TableColumn, context: Record<string, FormValue>): FormOption[] {
+  if (column.telemetry === 'operator') return telemetryOperators(scalarOf(context['column']));
+  const names = telemetryColumns(
+    column.telemetry!,
+    scalarOf(context['query.signal_type'] ?? 'TRACES'),
+    scalarOf(context['query.metric_point_type'] ?? 'SUM'),
+  );
+  const options = names.map((n) => ({ value: n, label: n }));
+  return context[column.path!] ? options : [{ value: '', label: '—' }, ...options];
 }
 
+function renderCell(
+  column: TableColumn,
+  record: Record<string, FormValue>,
+  context: Record<string, FormValue>,
+): string {
+  return `<td>${renderCellControl(column, record, context)}</td>`;
+}
+
+/** Поле формулы рядом с типом расчёта `evaltypePath`: активно только при `FORMULA`. */
+function formulaInput(path: string, value: string, evaltypePath: string, evaltype: string): string {
+  return `<input type="text" name="${esc(path)}" value="${esc(value)}" placeholder="A or (B and C) ..." aria-label="Custom expression" data-formula-of="${esc(
+    evaltypePath,
+  )}"${evaltype === 'FORMULA' ? '' : ' disabled=""'} />`;
+}
+
+/** Значения записи по путям колонок (с умолчаниями) – для `visibleIf`. */
+function contextOf(
+  columns: TableColumn[],
+  record: Record<string, FormValue>,
+  parent: Record<string, FormValue>,
+): Record<string, FormValue> {
+  const out = { ...parent };
+  for (const column of columns) {
+    if (column.path === null) continue;
+    const value = lookup(record, column.path) ?? column.defaultValue;
+    if (value !== undefined) out[column.path] = value;
+  }
+  return out;
+}
+
+const columnVisible = (column: TableColumn, context: Record<string, FormValue>): boolean =>
+  column.visibleIf === undefined || evaluateVisible(column.visibleIf, context);
+
 /**
- * D1c: вложенная таблица группы колонок (`TableColumn.columns`). Записи –
- * массив по точечному `path` группы внутри записи строки (например,
- * `filter.conditions`); пути вложенных колонок – относительно вложенной
- * записи. Так рисуются условия и операции override карточкой (эталон
- * структуры: `popup.lldoverride.php`); подключение – когда F1 добавит
- * раскладку discovery-rule (запрос в `docs/handoff/D1-requests.md`).
+ * Таблица записей. Колонки с вложенными колонками (фильтр и операции override,
+ * теги операции) идут строкой `form_row-details` под записью: на верхнем уровне
+ * она раскрывается кнопкой, глубже видна сразу. `idBase` делает id уникальными.
+ * `parent` – значения внешней записи, от которых зависит видимость колонок.
  */
-function renderNestedTable(group: TableColumn, record: Record<string, FormValue>): string {
-  const records = recordsOf(group.path === null ? undefined : lookup(record, group.path));
-  const columns = group.columns ?? [];
-  const body = records
-    .map((nested) => {
-      const cells = columns
+function renderRecords(
+  name: string,
+  columns: TableColumn[],
+  records: Record<string, FormValue>[],
+  idBase: string,
+  parent: Record<string, FormValue>,
+  top: boolean,
+): string {
+  const flat = columns.filter((column) => !hasNestedColumns(column) && !column.inDetails);
+  const fields = columns.filter((column) => column.inDetails);
+  const groups = columns.filter(hasNestedColumns);
+  const expandable = top && groups.length > 0;
+  // Пустая таблица показывает строку для ввода; в файл она попадает после правки.
+  const blank = top && records.length === 0 && groups.length === 0;
+  const arrows = flat.filter((column) => column.path === 'newvalue').length;
+  const colspan = flat.length + arrows + (expandable ? 3 : 2);
+  const arrow = (column: TableColumn, html: string): string => (column.path === 'newvalue' ? html : '');
+
+  const body = (blank ? [{}] : records)
+    .map((record: Record<string, FormValue>, index) => {
+      const context = contextOf(columns, record, parent);
+      const cells = flat
+        .map((column) =>
+          columnVisible(column, context)
+            ? arrow(column, '<td class="zbx-arrow">⇒</td>') + renderCell(column, record, context)
+            : '<td></td>',
+        )
+        .join('');
+      const id = `${idBase}-${index}`;
+      const toggle = expandable
+        ? `<td class="nowrap top zbx-expand"><button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-${esc(
+            id,
+          )}" data-expand-target="details-${esc(id)}" aria-label="Edit"></button></td>`
+        : '';
+      const summary = `<tr class="form_row"${blank ? ' data-blank=""' : ''}><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${toggle}<td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
+      const settings = fields
+        .filter(
+          (column) =>
+            !column.joinPrevious &&
+            columnVisible(column, context) &&
+            (column.needsSeveral === undefined ||
+              recordsOf(lookup(record, column.needsSeveral)).length > 1 ||
+              context[column.path!] === 'FORMULA'),
+        )
         .map((column) => {
-          if (column.visibleIf !== undefined && !evaluateVisible(column.visibleIf, nested)) {
-            return '<td></td>';
-          }
-          return (column.path === 'newvalue' ? '<td class="zbx-arrow">⇒</td>' : '') + renderCell(column, nested);
+          const next = fields[fields.indexOf(column) + 1];
+          const joined = next?.joinPrevious
+            ? formulaInput(
+                next.path!,
+                scalarOf(lookup(record, next.path!)),
+                column.path!,
+                scalarOf(context[column.path!]),
+              )
+            : '';
+          return `<div class="nested-table-block zbx-inline-pair"><div class="nested-table-label">${esc(column.label)}</div>${renderCellControl(column, record, context)}${joined}</div>`;
         })
         .join('');
-      return `<tr class="form_row"><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}<td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
+      const nested = groups
+        .filter((group) => columnVisible(group, context))
+        .map((group) => {
+          const path = group.path ?? '';
+          return `<div class="nested-table-block"><div class="nested-table-label">${esc(
+            group.label,
+          )}</div>${renderRecords(path, group.columns!, recordsOf(lookup(record, path)), `${id}-${path}`, context, false)}</div>`;
+        })
+        .join('');
+      const blocks = settings + nested;
+      if (blocks === '') return summary;
+      return `${summary}<tr class="form_row-details" id="details-${esc(id)}"${
+        top ? ' hidden' : ''
+      }><td colspan="${colspan}">${blocks}</td></tr>`;
     })
     .join('');
-  const arrow = (column: TableColumn, html: string): string => (column.path === 'newvalue' ? html : '');
-  const head = columns.map((column) => `${arrow(column, '<th></th>')}<th>${esc(column.label)}</th>`).join('');
-  const cols = columns.map((column) => `${arrow(column, '<col />')}<col />`).join('');
+  const head = flat.map((column) => `${arrow(column, '<th></th>')}<th>${esc(column.label)}</th>`).join('');
+  const cols = flat.map((column) => `${arrow(column, '<col />')}<col />`).join('');
   return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
-    group.path ?? '',
-  )}" data-seed="${seedOf(columns)}"><colgroup><col class="zbx-col-drag" />${cols}<col /></colgroup><thead><tr><th></th>${head}<th></th></tr></thead><tbody>${body}<tr><td colspan="${
-    columns.length + 2 + columns.filter((c) => c.path === 'newvalue').length
-  }"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
+    name,
+  )}" data-seed="${seedOf(columns)}"><colgroup><col class="zbx-col-drag" />${cols}${expandable ? '<col />' : ''}<col /></colgroup><thead><tr><th></th>${head}${
+    expandable ? '<th></th>' : ''
+  }<th></th></tr></thead><tbody>${body}<tr><td colspan="${colspan}"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
 }
 
 function renderTable(row: FormRow, values: Record<string, FormValue>): string {
   const stored = recordsOf(row.path === null ? undefined : values[row.path]);
-  const columns = row.columns ?? [];
-  const nestedColumns = columns.filter(hasNestedColumns);
-  const expandable = nestedColumns.length > 0;
-  const detailsColspan = columns.length - nestedColumns.length + (expandable ? 3 : 2);
-  // Пустая таблица показывает строку для ввода; в файл она попадает после правки.
-  const blank = stored.length === 0 && !expandable;
-  const records: Record<string, FormValue>[] = blank ? [{}] : stored;
-  const body = records
-    .map((record, index) => {
-      const cells = columns
-        .filter((column) => !hasNestedColumns(column))
-        .map((column) => {
-          if (column.visibleIf !== undefined && !evaluateVisible(column.visibleIf, record)) {
-            return '<td></td>';
-          }
-          return renderCell(column, record);
-        })
-        .join('');
-      const summary = `<tr class="form_row"${blank ? ' data-blank=""' : ''}><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${
-        expandable
-          ? `<td class="nowrap top zbx-expand"><button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-${esc(
-              row.id,
-            )}-${index}" data-expand-target="details-${esc(row.id)}-${index}" aria-label="Edit"></button></td>`
-          : ''
-      }<td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
-      if (!expandable) {
-        return summary;
-      }
-      const details = nestedColumns
-        .map(
-          (group) =>
-            `<div class="nested-table-block"><div class="nested-table-label">${esc(
-              group.label,
-            )}</div>${renderNestedTable(group, record)}</div>`,
-        )
-        .join('');
-      return `${summary}<tr class="form_row-details" id="details-${esc(row.id)}-${index}" hidden><td colspan="${detailsColspan}">${details}</td></tr>`;
-    })
-    .join('');
-  const flat = columns.filter((column) => !hasNestedColumns(column));
-  const head = flat.map((column) => `<th>${esc(column.label)}</th>`).join('');
-  const cols = flat.map(() => '<col />').join('');
-  return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
-    row.path ?? row.id,
-  )}" data-seed="${seedOf(columns)}"><colgroup><col class="zbx-col-drag" />${cols}${expandable ? '<col />' : ''}<col /></colgroup><thead><tr><th></th>${head}${
-    expandable ? '<th></th>' : ''
-  }<th></th></tr></thead><tbody>${body}<tr><td colspan="${detailsColspan}"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
+  return renderRecords(row.path ?? row.id, row.columns ?? [], stored, row.id, values, true);
 }
 
 /**
@@ -601,7 +663,7 @@ function renderStepList(
       const onFail = failValue !== '' && failValue !== '0' && failValue !== 'ORIGINAL_ERROR';
       const supportsOnFail = stepSupportsOnFail(type);
       const cell = (column: TableColumn | undefined, id?: string): string =>
-        column === undefined ? '' : renderCellControl(column, record, id, version);
+        column === undefined ? '' : renderCellControl(column, record, record, id, version);
       const failBlock =
         supportsOnFail && failColumn !== undefined
           ? `<div class="on-fail-options">` +
@@ -836,7 +898,12 @@ function renderDependencies(
   )}" data-seed="{}"><tbody>${body}<tr><td colspan="2"><select class="zbx-dep-add" aria-label="Add dependency"><option value="" selected="selected">Add dependency…</option>${options}</select></td></tr></tbody></table></div>`;
 }
 
-function renderRow(row: FormRow, values: Record<string, FormValue>, opts: RenderOptions): string {
+function renderRow(
+  row: FormRow,
+  values: Record<string, FormValue>,
+  opts: RenderOptions,
+  joined?: FormRow,
+): string {
   const labelAttrs = row.control === 'table' || row.path === null ? '' : ` for="${esc(row.id)}"`;
   const labelClass = row.required === true ? ' class="form-label-asterisk"' : '';
   const label = `<label${labelAttrs}${labelClass}${
@@ -845,11 +912,19 @@ function renderRow(row: FormRow, values: Record<string, FormValue>, opts: Render
   if (row.path === null) {
     return label;
   }
-  return `${label}<div class="form-field" id="${esc(row.id)}-field">${renderControl(
+  const formula = joined
+    ? formulaInput(
+        joined.path!,
+        scalarOf(values[joined.path!]),
+        row.path,
+        scalarOf(values[row.path] ?? row.defaultValue),
+      )
+    : '';
+  return `${label}<div class="form-field${joined ? ' zbx-inline-pair' : ''}" id="${esc(row.id)}-field">${renderControl(
     row,
     values,
     opts,
-  )}${
+  )}${formula}${
     row.optionSource?.kind === 'valuemaps'
       ? '<button type="button" class="btn-link js-open-valuemaps" title="Open the Value mapping tab">Value mappings…</button>'
       : ''
@@ -916,10 +991,12 @@ export function renderFormHtml(
       // Единственная таблица вкладки: подпись повторяет вкладку – место отдаём таблице.
       const solo = visible.length === 1 && visible[0]!.control === 'table' ? ' zbx-solo' : '';
       const grid = visible
-        .map((row) =>
-          row.id === 'dependencies'
+        .map((row, i) =>
+          row.joinPrevious
+            ? ''
+            : row.id === 'dependencies'
             ? `<label>${esc(row.label)}</label><div class="form-field" id="${esc(row.id)}-field">${renderDependencies(row, values, layout.completions?.triggers)}</div>`
-            : renderRow(row, values, opts),
+            : renderRow(row, values, opts, visible[i + 1]?.joinPrevious ? visible[i + 1] : undefined),
         )
         .join('');
       return `<div id="${esc(

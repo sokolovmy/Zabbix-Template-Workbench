@@ -93,15 +93,14 @@ export function createTreeProvider(
     // (F4) показывается только на реальных объектах (у секции «LLD» тот же
     // kind, что и у правила LLD)
     item.contextValue = node.range === null ? `${node.kind}-section` : node.kind;
-    // Ветка без команды: один клик раскрывает и сворачивает её, как у секций.
-    // Переход к тексту у веток – кнопкой в строке.
-    if (node.range && node.children.length === 0) {
-      item.command = {
-        command: 'zabbix-template-workbench.revealInEditor',
-        title: 'Go to text',
-        arguments: [node.id],
-      };
-    }
+    // Команда есть у каждого узла: с ней VS Code по одиночному клику только
+    // выделяет ветку, а раскрывает её двойным (или стрелкой). У секций
+    // переходить некуда – `revealToText` ничего не делает.
+    item.command = {
+      command: 'zabbix-template-workbench.revealInEditor',
+      title: 'Go to text',
+      arguments: [node.id],
+    };
     return item;
   }
 
@@ -245,7 +244,9 @@ export function createTreeProvider(
       const node = model.nodes.get(id);
       if (!node) return;
       lastCursorNode = id;
-      Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: true })).catch(() => {
+      // Клик по узлу сам переводит курсор на него – узел уже выделен.
+      if (tree.selection?.[0]?.id === id) return;
+      Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: false })).catch(() => {
         lastCursorNode = null;
       });
     }, 120);

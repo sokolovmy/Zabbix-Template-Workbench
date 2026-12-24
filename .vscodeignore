@@ -16,7 +16,7 @@ scripts/
 test/
 node_modules/
 tsconfig.json
-vitest.config.ts
+vitest.config.mts
 package-lock.json
 zabbix.lock
 *.vsix
@@ -26,11 +26,14 @@ zabbix.lock
 # рантайм их не читает, в пакет не берём.
 dist/**
 !dist/extension.js
-!dist/extension.js.map
 !dist/webview/properties.js
-!dist/webview/properties.js.map
 
 # src: только стили webview (properties.ts читает их по пути src/webview/styles).
 src/**
 !src/webview/styles/**
 .vscode-test/
+
+# Файлы тестового окружения.
+docker/
+compose.test.yaml
+vitest.host.config.mts

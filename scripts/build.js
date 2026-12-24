@@ -1,5 +1,9 @@
 const esbuild = require('esbuild');
 
+// `--production` – бандлы для .vsix: минификация, без карт кода.
+const production = process.argv.includes('--production');
+const output = { minify: production, sourcemap: !production };
+
 const shared = {
   bundle: true,
   platform: 'node',
@@ -8,7 +12,7 @@ const shared = {
   // jsonc-parser: main – UMD-сборка с ленивым require("./impl/format"),
   // который esbuild не разрешает (карточка P3); module – ESM, бандлится целиком.
   mainFields: ['module', 'main'],
-  sourcemap: true,
+  ...output,
   logLevel: 'info',
 };
 
@@ -38,7 +42,7 @@ const webviewConfig = {
   platform: 'browser',
   target: 'es2022',
   format: 'iife',
-  sourcemap: true,
+  ...output,
   logLevel: 'info',
   entryPoints: ['src/webview/form/webview.ts'],
   outfile: 'dist/webview/properties.js',
@@ -62,7 +66,7 @@ async function main() {
   } else {
     await Promise.all([
       esbuild.build(extensionConfig),
-      esbuild.build(testsConfig),
+      ...(production ? [] : [esbuild.build(testsConfig)]),
       esbuild.build(webviewConfig),
       esbuild.build(hookCheckConfig),
     ]);

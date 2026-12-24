@@ -48,7 +48,7 @@ const FORBIDDEN = [
   '.vscode',
   'node_modules',
   'tsconfig.json',
-  'vitest.config.ts',
+  'vitest.config.mts',
   'package-lock.json',
   'zabbix.lock',
   '.prettierrc',

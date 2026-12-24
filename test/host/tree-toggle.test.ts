@@ -4,7 +4,7 @@ import { createTreeProvider } from '../../src/extension/tree';
 import { TEMPLATE } from './template-3formats';
 
 describe('клик по ветке дерева', () => {
-  it('у веток нет команды (клик раскрывает), у листьев есть', () => {
+  it('у каждого узла есть команда: раскрытие – только двойным кликом или стрелкой', () => {
     vscode.handlers.clear();
     const doc = new vscode.FakeDocument('yaml', TEMPLATE.yaml);
     let provider: any;
@@ -19,11 +19,7 @@ describe('клик по ветке дерева', () => {
     tree.handleOpen(doc as never);
     const walk = (nodes: any[]): any[] => nodes.flatMap((n) => [n, ...walk(provider.getChildren(n))]);
     for (const node of walk(provider.getChildren())) {
-      if (node.children.length > 0) {
-        expect(provider.getTreeItem(node).command, node.label).toBeUndefined();
-      } else if (node.range) {
-        expect(provider.getTreeItem(node).command, node.label).toBeDefined();
-      }
+      expect(provider.getTreeItem(node).command, node.label).toBeDefined();
     }
   });
 });

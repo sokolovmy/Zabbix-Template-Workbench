@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="24" height="24" rx="5" fill="#262626"/>
+  <g transform="translate(1.8 1.8) scale(0.85)">
+    <path d="M4 2h10l5 5v15H4z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1"/>
+    <path d="M14 2v5h5" stroke="#BDBDBD" stroke-width="1.2"/>
+    <polyline points="7,8 13.5,8 7,18 10,18" stroke="#D40000" stroke-width="2.2"/>
+    <g stroke="#262626" stroke-width="1.6" paint-order="stroke">
+      <polygon points="12.5,14.4 16,10.9 19.1,14 15.6,17.5" fill="#D40000"/>
+      <polygon points="16,10.9 16.7,10.2 19.9,13.3 19.1,14" fill="#BDBDBD"/>
+      <polygon points="16.7,10.2 18.4,8.4 21.6,11.6 19.9,13.3" fill="#EF9F9F"/>
+      <polygon points="11.5,18.5 12.5,14.4 15.6,17.5" fill="#FBEEEE"/>
+    </g>
+    <polygon points="11.5,18.5 11.9,16.7 13.3,18.1" fill="#262626"/>
+  </g>
+</svg>

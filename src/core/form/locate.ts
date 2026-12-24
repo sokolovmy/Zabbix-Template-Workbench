@@ -420,6 +420,39 @@ export function diffToOps(
   return ops;
 }
 
+/**
+ * `applyEdits` не создаёт промежуточные блоки: правки внутри отсутствующего
+ * (`filter.conditions` при объекте без `filter`) объединяются в одну запись
+ * всего блока. Пути `ops` – относительно `object`.
+ */
+export function createMissingParents(ops: EditOp[], object: FormValue): EditOp[] {
+  const out: EditOp[] = [];
+  const blocks = new Map<string, { [key: string]: FormValue }>();
+  for (const op of ops) {
+    let depth = 1;
+    while (depth < op.path.length && valueAtPath(object, op.path.slice(0, depth).join('.')) !== undefined) {
+      depth++;
+    }
+    if (depth === op.path.length) {
+      out.push(op);
+      continue;
+    }
+    if (op.kind !== 'set') continue; // удалять в отсутствующем блоке нечего
+    const head = op.path.slice(0, depth);
+    let block = blocks.get(head.join('.'));
+    if (!block) {
+      block = {};
+      blocks.set(head.join('.'), block);
+      out.push({ kind: 'set', path: head, value: block });
+    }
+    let target = block;
+    const rest = op.path.slice(depth).map(String);
+    for (const key of rest.slice(0, -1)) target = (target[key] ??= {}) as { [key: string]: FormValue };
+    target[rest.at(-1)!] = op.value;
+  }
+  return out;
+}
+
 /** Строки раскладки с путём (для маппинга контролов webview → путь). */
 export function layoutRows(layout: FormLayout): FormRow[] {
   const rows: FormRow[] = [];
@@ -429,4 +462,37 @@ export function layoutRows(layout: FormLayout): FormRow[] {
     }
   }
   return rows;
+}
+
+/**
+ * Диапазон значения по пути внутри объекта (для перехода от поля формы к
+ * тексту). Нет такого ключа – диапазон самого глубокого найденного узла
+ * (записи таблицы или объекта), `exact: false`.
+ */
+export function fieldRange(
+  text: string,
+  nodeId: string,
+  path: string,
+  format?: 'yaml' | 'xml' | 'json',
+): { start: number; end: number; exact: boolean } | null {
+  const located = locateObject(text, nodeId, format);
+  if (!located) return null;
+  let node: AstNode = parseDocument(text, format).document.root!;
+  const segments = [...located.editPath, ...path.split('.')];
+  let exact = true;
+  for (const seg of segments) {
+    const index = typeof seg === 'number' || /^\d+$/.test(seg) ? Number(seg) : null;
+    let next: AstNode | null | undefined;
+    if (isSequence(node)) next = index === null ? null : node.items[index];
+    else if (isMapping(node)) {
+      // XML: списки – mapping с ключами `tag`, `tag1`, …
+      next = findEntryValue(node, String(seg)) ?? (index === null ? null : node.entries[index]?.value);
+    }
+    if (!next) {
+      exact = false;
+      break;
+    }
+    node = next;
+  }
+  return { start: node.range.start, end: node.range.end, exact };
 }

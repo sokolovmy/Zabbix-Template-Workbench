@@ -1,0 +1,933 @@
+diff --git a/docs/contracts/view.ts b/docs/contracts/view.ts
+index ac09e9d..c81f830 100644
+--- a/docs/contracts/view.ts
++++ b/docs/contracts/view.ts
+@@ -86,6 +86,10 @@ export interface TableColumn {
+   control?: ControlType;
+   width?: FieldWidth;
+   required?: boolean;
++  /** Checkbox: значение в файле при включённом состоянии (выключен – нет ключа). */
++  checkedValue?: string;
++  /** Значение, подразумеваемое при отсутствии ключа (для `visibleIf`). */
++  defaultValue?: string;
+   /** Условие видимости колонки (например, `value` условия – только не для EXISTS). */
+   visibleIf?: VisibleCondition;
+   options?: FormOption[];
+diff --git a/src/core/form/locate.ts b/src/core/form/locate.ts
+index 4b80ee0..1735c02 100644
+--- a/src/core/form/locate.ts
++++ b/src/core/form/locate.ts
+@@ -430,3 +430,36 @@ export function layoutRows(layout: FormLayout): FormRow[] {
+   }
+   return rows;
+ }
++
++/**
++ * Диапазон значения по пути внутри объекта (для перехода от поля формы к
++ * тексту). Нет такого ключа – диапазон самого глубокого найденного узла
++ * (записи таблицы или объекта), `exact: false`.
++ */
++export function fieldRange(
++  text: string,
++  nodeId: string,
++  path: string,
++  format?: 'yaml' | 'xml' | 'json',
++): { start: number; end: number; exact: boolean } | null {
++  const located = locateObject(text, nodeId, format);
++  if (!located) return null;
++  let node: AstNode = parseDocument(text, format).document.root!;
++  const segments = [...located.editPath, ...path.split('.')];
++  let exact = true;
++  for (const seg of segments) {
++    const index = typeof seg === 'number' || /^\d+$/.test(seg) ? Number(seg) : null;
++    let next: AstNode | null | undefined;
++    if (isSequence(node)) next = index === null ? null : node.items[index];
++    else if (isMapping(node)) {
++      // XML: списки – mapping с ключами `tag`, `tag1`, …
++      next = findEntryValue(node, String(seg)) ?? (index === null ? null : node.entries[index]?.value);
++    }
++    if (!next) {
++      exact = false;
++      break;
++    }
++    node = next;
++  }
++  return { start: node.range.start, end: node.range.end, exact };
++}
+diff --git a/src/core/forms/discovery-rule.layout.ts b/src/core/forms/discovery-rule.layout.ts
+index aa870c5..a884da5 100644
+--- a/src/core/forms/discovery-rule.layout.ts
++++ b/src/core/forms/discovery-rule.layout.ts
+@@ -162,11 +162,14 @@ const filterConditionColumns: TableColumn[] = [
+  * History, Trends, Severity, Link templates, Tags, Host inventory); условия
+  * видимости – `if` схемы по `operationobject`.
+  */
++const NOT_OVERRIDDEN: FormOption = { value: '', label: '—' };
++
+ const operationColumns: TableColumn[] = [
+   {
+     label: 'Object',
+     path: 'operationobject',
+     control: 'select',
++    defaultValue: 'ITEM_PROTOTYPE',
+     options: [
+       { value: 'ITEM_PROTOTYPE', label: 'Item prototype' },
+       { value: 'TRIGGER_PROTOTYPE', label: 'Trigger prototype' },
+@@ -192,7 +195,12 @@ const operationColumns: TableColumn[] = [
+   {
+     label: 'Create enabled',
+     path: 'status',
+-    control: 'checkbox',
++    control: 'select',
++    options: [
++      NOT_OVERRIDDEN,
++      { value: 'ENABLED', label: 'Yes' },
++      { value: 'DISABLED', label: 'No' },
++    ],
+     visibleIf: {
+       field: 'operationobject',
+       in: ['ITEM_PROTOTYPE', 'TRIGGER_PROTOTYPE', 'HOST_PROTOTYPE', 'LLD_RULE_PROTOTYPE'],
+@@ -201,7 +209,12 @@ const operationColumns: TableColumn[] = [
+   {
+     label: 'Discover',
+     path: 'discover',
+-    control: 'checkbox',
++    control: 'select',
++    options: [
++      NOT_OVERRIDDEN,
++      { value: 'DISCOVER', label: 'Yes' },
++      { value: 'NO_DISCOVER', label: 'No' },
++    ],
+   },
+   {
+     label: 'Update interval',
+@@ -225,7 +238,7 @@ const operationColumns: TableColumn[] = [
+     label: 'Severity',
+     path: 'severity',
+     control: 'select',
+-    options: PRIORITY_OPTIONS,
++    options: [NOT_OVERRIDDEN, ...PRIORITY_OPTIONS],
+     visibleIf: { field: 'operationobject', eq: 'TRIGGER_PROTOTYPE' },
+   },
+   {
+@@ -234,7 +247,7 @@ const operationColumns: TableColumn[] = [
+     control: 'table',
+     optionSource: { kind: 'templates' },
+     visibleIf: { field: 'operationobject', eq: 'HOST_PROTOTYPE' },
+-    columns: [{ label: 'Name', path: 'name', control: 'text' }],
++    columns: [{ label: 'Name', path: 'name', control: 'text', required: true }],
+   },
+   {
+     label: 'Tags',
+@@ -245,7 +258,7 @@ const operationColumns: TableColumn[] = [
+       in: ['ITEM_PROTOTYPE', 'TRIGGER_PROTOTYPE', 'HOST_PROTOTYPE'],
+     },
+     columns: [
+-      { label: 'Name', path: 'tag', control: 'text' },
++      { label: 'Name', path: 'tag', control: 'text', required: true },
+       { label: 'Value', path: 'value', control: 'text' },
+     ],
+   },
+@@ -254,6 +267,7 @@ const operationColumns: TableColumn[] = [
+     path: 'inventory_mode',
+     control: 'select',
+     options: [
++      NOT_OVERRIDDEN,
+       { value: 'DISABLED', label: 'Disabled' },
+       { value: 'MANUAL', label: 'Manual' },
+       { value: 'AUTOMATIC', label: 'Automatic' },
+@@ -264,30 +278,30 @@ const operationColumns: TableColumn[] = [
+ 
+ const overrideColumns: TableColumn[] = [
+   { label: 'Name', path: 'name', control: 'text', required: true },
++  { label: 'Stop processing', path: 'stop', control: 'checkbox', checkedValue: 'STOP' },
++  // `filter` – объект, а не список: его поля – колонки с путём через точку.
+   {
+-    label: 'Stop processing',
+-    path: 'stop',
+-    control: 'checkbox',
++    label: 'Type of calculation',
++    path: 'filter.evaltype',
++    control: 'select',
++    defaultValue: 'AND_OR',
++    options: EVALTYPE_OPTIONS,
+   },
+   {
+-    label: 'Filter',
+-    path: 'filter',
++    label: 'Formula',
++    path: 'filter.formula',
++    control: 'text',
++    visibleIf: { field: 'filter.evaltype', eq: 'FORMULA' },
++  },
++  {
++    label: 'Filter conditions',
++    path: 'filter.conditions',
+     control: 'table',
+-    columns: [
+-      {
+-        label: 'Type of calculation',
+-        path: 'evaltype',
+-        control: 'select',
+-        options: EVALTYPE_OPTIONS,
+-      },
+-      { label: 'Formula', path: 'formula', control: 'code' },
+-      {
+-        label: 'Conditions',
+-        path: 'conditions',
+-        control: 'table',
+-        columns: filterConditionColumns,
+-      },
+-    ],
++    columns: filterConditionColumns.map((column) =>
++      column.path === 'formulaid'
++        ? { ...column, visibleIf: { field: 'filter.evaltype', eq: 'FORMULA' } }
++        : column,
++    ),
+   },
+   { label: 'Operations', path: 'operations', control: 'table', columns: operationColumns },
+ ];
+diff --git a/src/core/forms/overrides.ts b/src/core/forms/overrides.ts
+new file mode 100644
+index 0000000..8115871
+--- /dev/null
++++ b/src/core/forms/overrides.ts
+@@ -0,0 +1,108 @@
++/**
++ * Приведение `overrides` после правки в форме к виду, который принимает импорт
++ * Zabbix: обязательный `step`, нет полей, неприменимых к выбранному объекту
++ * или типу расчёта, нет пустых списков.
++ */
++import type { FormValue } from '../../../docs/contracts/view';
++
++type Obj = Record<string, FormValue>;
++
++const isObj = (v: FormValue | undefined): v is Obj =>
++  v !== null && typeof v === 'object' && !Array.isArray(v);
++const list = (v: FormValue | undefined): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
++
++/** Поле операции → объекты, для которых оно допустимо (условия `if` схемы). */
++const APPLIES: Record<string, string[]> = {
++  status: ['ITEM_PROTOTYPE', 'TRIGGER_PROTOTYPE', 'HOST_PROTOTYPE', 'LLD_RULE_PROTOTYPE'],
++  delay: ['ITEM_PROTOTYPE', 'LLD_RULE_PROTOTYPE'],
++  history: ['ITEM_PROTOTYPE'],
++  trends: ['ITEM_PROTOTYPE'],
++  severity: ['TRIGGER_PROTOTYPE'],
++  tags: ['ITEM_PROTOTYPE', 'TRIGGER_PROTOTYPE', 'HOST_PROTOTYPE'],
++  templates: ['HOST_PROTOTYPE'],
++  inventory_mode: ['HOST_PROTOTYPE'],
++};
++
++function dropEmptyLists(record: Obj, keys: string[]): void {
++  for (const key of keys) {
++    const value = record[key];
++    if (Array.isArray(value) && value.length === 0) delete record[key];
++  }
++}
++
++/** Метки формулы: A…Z, AA… – первая свободная. */
++function nextLabel(used: Set<string>): string {
++  for (let n = 1; ; n++) {
++    let label = '';
++    for (let i = n; i > 0; i = Math.floor((i - 1) / 26)) {
++      label = String.fromCharCode(65 + ((i - 1) % 26)) + label;
++    }
++    if (!used.has(label)) return label;
++  }
++}
++
++/** `always` – версии до 7.0: `formulaid` обязателен при любом типе расчёта. */
++function normalizeFilter(filter: Obj, always: boolean): Obj {
++  const out = { ...filter };
++  const formula = out['evaltype'] === 'FORMULA';
++  if (!formula && !always) delete out['formula'];
++  if (Array.isArray(out['conditions'])) {
++    const used = new Set(list(out['conditions']).map((c) => String(c['formulaid'] ?? '')));
++    out['conditions'] = list(out['conditions']).map((condition) => {
++      const next = { ...condition };
++      if (!formula && !always) delete next['formulaid'];
++      else if (!next['formulaid']) {
++        const label = nextLabel(used);
++        used.add(label);
++        next['formulaid'] = label;
++      }
++      return next;
++    });
++  }
++  dropEmptyLists(out, ['conditions']);
++  return out;
++}
++
++function normalizeOperation(operation: Obj): Obj {
++  const out = { ...operation };
++  const object = String(out['operationobject'] ?? 'ITEM_PROTOTYPE');
++  for (const [key, objects] of Object.entries(APPLIES)) {
++    if (!objects.includes(object)) delete out[key];
++  }
++  dropEmptyLists(out, ['tags', 'templates']);
++  return out;
++}
++
++/**
++ * `step` сохраняется, пока порядок по нему не нарушен; новому override – следующий
++ * номер. После перестановки все номера выдаются заново по порядку.
++ */
++function withSteps(overrides: Obj[]): Obj[] {
++  let last = 0;
++  let ordered = true;
++  const kept = overrides.map((override) => {
++    const step = override['step'] === undefined ? last + 1 : Number(override['step']);
++    if (!(step > last)) ordered = false;
++    last = step;
++    return { ...override, step: override['step'] ?? String(step) };
++  });
++  return ordered ? kept : kept.map((override, i) => ({ ...override, step: String(i + 1) }));
++}
++
++export function normalizeOverrides(value: FormValue, version: string | null): FormValue {
++  const always = version !== null && parseFloat(version) < 7;
++  return withSteps(
++    list(value).map((override) => {
++      const out = { ...override };
++      if (isObj(out['filter'])) {
++        const filter = normalizeFilter(out['filter'], always);
++        if (Object.keys(filter).length > 0) out['filter'] = filter;
++        else delete out['filter'];
++      }
++      if (Array.isArray(out['operations']))
++        out['operations'] = list(out['operations']).map(normalizeOperation);
++      dropEmptyLists(out, ['operations']);
++      return out;
++    }),
++  );
++}
+diff --git a/src/extension/extension.ts b/src/extension/extension.ts
+index dcf2413..07020b2 100644
+--- a/src/extension/extension.ts
++++ b/src/extension/extension.ts
+@@ -126,6 +126,10 @@ export function activate(context: vscode.ExtensionContext): void {
+       return false;
+     }
+     const key = document.uri.toString();
++    if (properties.isFieldCursor(document, offset)) {
++      offsets.set(key, offset);
++      return false;
++    }
+     if (fromScript && offsets.get(key) === offset) return false;
+     fromScript = false;
+     offsets.set(key, offset);
+diff --git a/src/extension/properties.ts b/src/extension/properties.ts
+index 7e48b8a..9d76365 100644
+--- a/src/extension/properties.ts
++++ b/src/extension/properties.ts
+@@ -24,6 +24,7 @@ import { planReferenceUpdates } from '../core/rename';
+ import {
+   buildValues,
+   diffToOps,
++  fieldRange,
+   locateObject,
+   locateObjects,
+   nodeAtOffset,
+@@ -153,6 +154,7 @@ export function createPropertiesProvider(
+ ): PropertiesProvider & {
+   apply: () => Promise<void>;
+   revert: () => Promise<void>;
++  isFieldCursor: (doc: vscodeNs.TextDocument, offset: number) => boolean;
+   scriptEditor: ScriptEditor;
+ } {
+   const schemasDir = path.join(extensionPath, 'schemas');
+@@ -178,6 +180,33 @@ export function createPropertiesProvider(
+   const drafts = new Map<string, Draft>();
+   let webview: vscodeNs.WebviewView | null = null;
+   let suppressSync = false;
++  /** Куда форма поставила курсор: это перемещение не меняет выбранный объект. */
++  let fieldCursor: { doc: vscodeNs.TextDocument; offset: number } | null = null;
++
++  function revealField(nodeId: string, fieldPath: string): void {
++    const doc = activeDoc;
++    if (!doc) return;
++    const found = fieldRange(doc.getText(), nodeId, fieldPath);
++    if (!found) return;
++    const start = doc.positionAt(found.start);
++    const end = doc.positionAt(found.end);
++    // Значение в одну строку выделяется целиком, блок – курсор в начало.
++    const whole = found.exact && start.line === end.line;
++    const selection = new vscode.Selection(start, whole ? end : start);
++    fieldCursor = { doc, offset: whole ? found.end : found.start };
++    void vscode.window.showTextDocument(doc, {
++      selection,
++      preserveFocus: true,
++      preview: false,
++      viewColumn: vscode.window.visibleTextEditors.find((e) => e.document === doc)?.viewColumn,
++    });
++  }
++
++  function isFieldCursor(doc: vscodeNs.TextDocument, offset: number): boolean {
++    if (fieldCursor?.doc === doc && fieldCursor.offset === offset) return true;
++    fieldCursor = null;
++    return false;
++  }
+ 
+   function currentText(): string {
+     return activeDoc ? activeDoc.getText() : '';
+@@ -565,6 +594,10 @@ export function createPropertiesProvider(
+           break;
+         }
+         case 'reveal': {
++          if (msg.path !== null) {
++            revealField(msg.nodeId, msg.path);
++            break;
++          }
+           void vscode.commands.executeCommand(
+             'zabbix-template-workbench.revealInEditor',
+             msg.nodeId,
+@@ -624,6 +657,7 @@ ${css('zbx-form.css')}
+ 
+   return {
+     handleTreeSelection,
++    isFieldCursor,
+     showSuggestions: () => void webview?.webview.postMessage({ type: 'suggest' }),
+     handleCursor,
+     handleOpen,
+diff --git a/src/extension/tree.ts b/src/extension/tree.ts
+index b239b40..d7e851e 100644
+--- a/src/extension/tree.ts
++++ b/src/extension/tree.ts
+@@ -93,15 +93,14 @@ export function createTreeProvider(
+     // (F4) показывается только на реальных объектах (у секции «LLD» тот же
+     // kind, что и у правила LLD)
+     item.contextValue = node.range === null ? `${node.kind}-section` : node.kind;
+-    // Ветка без команды: один клик раскрывает и сворачивает её, как у секций.
+-    // Переход к тексту у веток – кнопкой в строке.
+-    if (node.range && node.children.length === 0) {
+-      item.command = {
+-        command: 'zabbix-template-workbench.revealInEditor',
+-        title: 'Go to text',
+-        arguments: [node.id],
+-      };
+-    }
++    // Команда есть у каждого узла: с ней VS Code по одиночному клику только
++    // выделяет ветку, а раскрывает её двойным (или стрелкой). У секций
++    // переходить некуда – `revealToText` ничего не делает.
++    item.command = {
++      command: 'zabbix-template-workbench.revealInEditor',
++      title: 'Go to text',
++      arguments: [node.id],
++    };
+     return item;
+   }
+ 
+@@ -245,7 +244,9 @@ export function createTreeProvider(
+       const node = model.nodes.get(id);
+       if (!node) return;
+       lastCursorNode = id;
+-      Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: true })).catch(() => {
++      // Клик по узлу сам переводит курсор на него – узел уже выделен.
++      if (tree.selection?.[0]?.id === id) return;
++      Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: false })).catch(() => {
+         lastCursorNode = null;
+       });
+     }, 120);
+diff --git a/src/webview/form/render.ts b/src/webview/form/render.ts
+index 79d3a4d..4496c7f 100644
+--- a/src/webview/form/render.ts
++++ b/src/webview/form/render.ts
+@@ -106,6 +106,10 @@ const seedOf = (columns: TableColumn[], stepList = false): string => {
+   for (const column of columns) {
+     if (column.path === null || column.columns !== undefined) continue;
+     if (column.required === true && column.control !== 'select') seed[column.path] = '';
++    // Колонка с умолчанием пишется сразу: запись не должна быть пустой `{}`.
++    if (column.defaultValue !== undefined && column.path === 'operationobject') {
++      seed[column.path] = column.defaultValue;
++    }
+     if (stepList && column.path === 'type' && column.options?.[0] !== undefined) {
+       seed[column.path] = column.options[0].value;
+     }
+@@ -365,7 +369,7 @@ function renderCellControl(
+   id?: string,
+   version?: string,
+ ): string {
+-  const raw = column.path === null ? undefined : record[column.path];
++  const raw = column.path === null ? undefined : lookup(record, column.path);
+   const value = Array.isArray(raw) ? raw.map((item) => scalarOf(item as FormValue)).join('\n') : scalarOf(raw);
+   // Список из нескольких значений (`parameters` шага) одним полем без потерь
+   // не отредактировать – показываем только для чтения, правка – в тексте.
+@@ -376,6 +380,12 @@ function renderCellControl(
+   const required = column.required === true ? ' aria-required="true"' : '';
+   const idAttr = id === undefined ? '' : ` id="${esc(id)}"`;
+   switch (column.control) {
++    case 'checkbox': {
++      const on = column.checkedValue ?? 'YES';
++      return `<input type="checkbox" name="${esc(column.path ?? '')}"${idAttr} value="${esc(on)}" data-cell-check=""${
++        value === on ? ' checked="checked"' : ''
++      } />`;
++    }
+     case 'select': {
+       const options = optionsHtml(column.options ?? [], value, version);
+       return `<select name="${esc(column.path ?? '')}"${idAttr}${required}>${options}</select>`;
+@@ -404,89 +414,91 @@ function renderCell(column: TableColumn, record: Record<string, FormValue>): str
+   return `<td>${renderCellControl(column, record)}</td>`;
+ }
+ 
++/** Значения записи по путям колонок (с умолчаниями) – для `visibleIf`. */
++function contextOf(
++  columns: TableColumn[],
++  record: Record<string, FormValue>,
++  parent: Record<string, FormValue>,
++): Record<string, FormValue> {
++  const out = { ...parent };
++  for (const column of columns) {
++    if (column.path === null) continue;
++    const value = lookup(record, column.path) ?? column.defaultValue;
++    if (value !== undefined) out[column.path] = value;
++  }
++  return out;
++}
++
++const columnVisible = (column: TableColumn, context: Record<string, FormValue>): boolean =>
++  column.visibleIf === undefined || evaluateVisible(column.visibleIf, context);
++
+ /**
+- * D1c: вложенная таблица группы колонок (`TableColumn.columns`). Записи –
+- * массив по точечному `path` группы внутри записи строки (например,
+- * `filter.conditions`); пути вложенных колонок – относительно вложенной
+- * записи. Так рисуются условия и операции override карточкой (эталон
+- * структуры: `popup.lldoverride.php`); подключение – когда F1 добавит
+- * раскладку discovery-rule (запрос в `docs/handoff/D1-requests.md`).
++ * Таблица записей. Колонки с вложенными колонками (фильтр и операции override,
++ * теги операции) идут строкой `form_row-details` под записью: на верхнем уровне
++ * она раскрывается кнопкой, глубже видна сразу. `idBase` делает id уникальными.
++ * `parent` – значения внешней записи, от которых зависит видимость колонок.
+  */
+-function renderNestedTable(group: TableColumn, record: Record<string, FormValue>): string {
+-  const records = recordsOf(group.path === null ? undefined : lookup(record, group.path));
+-  const columns = group.columns ?? [];
+-  const body = records
+-    .map((nested) => {
+-      const cells = columns
+-        .map((column) => {
+-          if (column.visibleIf !== undefined && !evaluateVisible(column.visibleIf, nested)) {
+-            return '<td></td>';
+-          }
+-          return (column.path === 'newvalue' ? '<td class="zbx-arrow">⇒</td>' : '') + renderCell(column, nested);
+-        })
+-        .join('');
+-      return `<tr class="form_row"><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}<td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
+-    })
+-    .join('');
++function renderRecords(
++  name: string,
++  columns: TableColumn[],
++  records: Record<string, FormValue>[],
++  idBase: string,
++  parent: Record<string, FormValue>,
++  top: boolean,
++): string {
++  const flat = columns.filter((column) => !hasNestedColumns(column));
++  const groups = columns.filter(hasNestedColumns);
++  const expandable = top && groups.length > 0;
++  // Пустая таблица показывает строку для ввода; в файл она попадает после правки.
++  const blank = top && records.length === 0 && groups.length === 0;
++  const arrows = flat.filter((column) => column.path === 'newvalue').length;
++  const colspan = flat.length + arrows + (expandable ? 3 : 2);
+   const arrow = (column: TableColumn, html: string): string => (column.path === 'newvalue' ? html : '');
+-  const head = columns.map((column) => `${arrow(column, '<th></th>')}<th>${esc(column.label)}</th>`).join('');
+-  const cols = columns.map((column) => `${arrow(column, '<col />')}<col />`).join('');
+-  return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
+-    group.path ?? '',
+-  )}" data-seed="${seedOf(columns)}"><colgroup><col class="zbx-col-drag" />${cols}<col /></colgroup><thead><tr><th></th>${head}<th></th></tr></thead><tbody>${body}<tr><td colspan="${
+-    columns.length + 2 + columns.filter((c) => c.path === 'newvalue').length
+-  }"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
+-}
+ 
+-function renderTable(row: FormRow, values: Record<string, FormValue>): string {
+-  const stored = recordsOf(row.path === null ? undefined : values[row.path]);
+-  const columns = row.columns ?? [];
+-  const nestedColumns = columns.filter(hasNestedColumns);
+-  const expandable = nestedColumns.length > 0;
+-  const detailsColspan = columns.length - nestedColumns.length + (expandable ? 3 : 2);
+-  // Пустая таблица показывает строку для ввода; в файл она попадает после правки.
+-  const blank = stored.length === 0 && !expandable;
+-  const records: Record<string, FormValue>[] = blank ? [{}] : stored;
+-  const body = records
+-    .map((record, index) => {
+-      const cells = columns
+-        .filter((column) => !hasNestedColumns(column))
+-        .map((column) => {
+-          if (column.visibleIf !== undefined && !evaluateVisible(column.visibleIf, record)) {
+-            return '<td></td>';
+-          }
+-          return renderCell(column, record);
+-        })
+-        .join('');
+-      const summary = `<tr class="form_row"${blank ? ' data-blank=""' : ''}><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${
+-        expandable
+-          ? `<td class="nowrap top zbx-expand"><button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-${esc(
+-              row.id,
+-            )}-${index}" data-expand-target="details-${esc(row.id)}-${index}" aria-label="Edit"></button></td>`
+-          : ''
+-      }<td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
+-      if (!expandable) {
+-        return summary;
+-      }
+-      const details = nestedColumns
+-        .map(
+-          (group) =>
+-            `<div class="nested-table-block"><div class="nested-table-label">${esc(
+-              group.label,
+-            )}</div>${renderNestedTable(group, record)}</div>`,
++  const body = (blank ? [{}] : records)
++    .map((record: Record<string, FormValue>, index) => {
++      const context = contextOf(columns, record, parent);
++      const cells = flat
++        .map((column) =>
++          columnVisible(column, context)
++            ? arrow(column, '<td class="zbx-arrow">⇒</td>') + renderCell(column, record)
++            : '<td></td>',
+         )
+         .join('');
+-      return `${summary}<tr class="form_row-details" id="details-${esc(row.id)}-${index}" hidden><td colspan="${detailsColspan}">${details}</td></tr>`;
++      const id = `${idBase}-${index}`;
++      const toggle = expandable
++        ? `<td class="nowrap top zbx-expand"><button type="button" class="btn-icon icon-pencil" aria-expanded="false" aria-controls="details-${esc(
++            id,
++          )}" data-expand-target="details-${esc(id)}" aria-label="Edit"></button></td>`
++        : '';
++      const summary = `<tr class="form_row"${blank ? ' data-blank=""' : ''}><td class="td-drag-icon"><div class="drag-icon"></div></td>${cells}${toggle}<td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
++      const blocks = groups
++        .filter((group) => columnVisible(group, context))
++        .map((group) => {
++          const path = group.path ?? '';
++          return `<div class="nested-table-block"><div class="nested-table-label">${esc(
++            group.label,
++          )}</div>${renderRecords(path, group.columns!, recordsOf(lookup(record, path)), `${id}-${path}`, context, false)}</div>`;
++        })
++        .join('');
++      if (blocks === '') return summary;
++      return `${summary}<tr class="form_row-details" id="details-${esc(id)}"${
++        top ? ' hidden' : ''
++      }><td colspan="${colspan}">${blocks}</td></tr>`;
+     })
+     .join('');
+-  const flat = columns.filter((column) => !hasNestedColumns(column));
+-  const head = flat.map((column) => `<th>${esc(column.label)}</th>`).join('');
+-  const cols = flat.map(() => '<col />').join('');
++  const head = flat.map((column) => `${arrow(column, '<th></th>')}<th>${esc(column.label)}</th>`).join('');
++  const cols = flat.map((column) => `${arrow(column, '<col />')}<col />`).join('');
+   return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
+-    row.path ?? row.id,
++    name,
+   )}" data-seed="${seedOf(columns)}"><colgroup><col class="zbx-col-drag" />${cols}${expandable ? '<col />' : ''}<col /></colgroup><thead><tr><th></th>${head}${
+     expandable ? '<th></th>' : ''
+-  }<th></th></tr></thead><tbody>${body}<tr><td colspan="${detailsColspan}"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
++  }<th></th></tr></thead><tbody>${body}<tr><td colspan="${colspan}"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
++}
++
++function renderTable(row: FormRow, values: Record<string, FormValue>): string {
++  const stored = recordsOf(row.path === null ? undefined : values[row.path]);
++  return renderRecords(row.path ?? row.id, row.columns ?? [], stored, row.id, {}, true);
+ }
+ 
+ /**
+diff --git a/src/webview/form/webview.ts b/src/webview/form/webview.ts
+index 4f598c8..0818250 100644
+--- a/src/webview/form/webview.ts
++++ b/src/webview/form/webview.ts
+@@ -24,6 +24,7 @@ import { setSelectOption } from './selectValue';
+ import { BLANK_INTERVAL, renderIntervalRow, isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
+ import {
+   addRow,
++  getPath,
+   moveRow,
+   recordAt,
+   removeRow,
+@@ -31,6 +32,7 @@ import {
+   updateRow,
+   type TableLoc,
+ } from '../../core/form/tableEdit';
++import { normalizeOverrides } from '../../core/forms/overrides';
+ import {
+   addStepGroup,
+   changeStepType,
+@@ -126,6 +128,7 @@ function post(msg: WebviewMessage): void {
+ /** Значение контрола → `FormValue` (скаляр). */
+ function scalarFrom(el: HTMLElement): FormValue {
+   if (el instanceof HTMLInputElement) {
++    if (el.dataset.cellCheck !== undefined) return el.checked ? el.value : '';
+     if (el.type === 'checkbox') return el.checked ? '1' : '0';
+     if (el.type === 'number') {
+       const n = Number(el.value);
+@@ -165,6 +168,41 @@ const ROW_SELECTOR = 'tr.form_row, li.preprocessing-list-item';
+ 
+ /** Ближайшая таблица (или список шагов), в которой лежит элемент. */
+ const tableOf = (el: Element): HTMLElement | null => el.closest<HTMLElement>(TABLE_SELECTOR);
++const allTables = (container: HTMLElement): HTMLElement[] =>
++  Array.from(container.querySelectorAll<HTMLElement>(TABLE_SELECTOR));
++
++let restoringFocus = false;
++
++/** Путь в объекте для поля с фокусом (`overrides.0.filter.conditions.1.macro`). */
++function fieldPathOf(el: HTMLElement): string | null {
++  const code = el.closest<HTMLElement>('.zbx-code-field');
++  let name = code?.dataset.path ?? el.getAttribute('name') ?? '';
++  if (el.matches('[data-int-main], .zbx-intervals input')) name = 'delay';
++  name = name.replace(/^zbxmode:/, '');
++  const table = tableOf(el);
++  if (table === null) return name === '' ? null : name;
++  const index = rowIndexOf(el, table);
++  const loc = locOf(table);
++  const parts: (string | number)[] = [loc.top];
++  for (const step of loc.steps) parts.push(step.index, step.field);
++  if (index < 0) return parts.join('.');
++  if (/\[on_fail\]$/.test(name)) name = 'error_handler';
++  name = name.replace(/^parameters\[(\d+)\]$/, 'parameters.$1');
++  parts.push(index);
++  if (name !== '') parts.push(name);
++  return parts.join('.');
++}
++
++/** Фокус на поле – редактор переходит к его значению. */
++function initFieldReveal(container: HTMLElement): void {
++  container.addEventListener('focusin', (e) => {
++    if (restoringFocus || currentNode === null) return;
++    const target = e.target as HTMLElement;
++    if (!target.matches('input, select, textarea, [contenteditable="true"]')) return;
++    const path = fieldPathOf(target);
++    if (path !== null) post({ type: 'reveal', nodeId: currentNode, path });
++  });
++}
+ 
+ /**
+  * Кэш на время одного прохода обновления формы (`applyValuesInPlace`): строки
+@@ -216,7 +254,7 @@ function computeLoc(table: HTMLElement): TableLoc {
+ 
+ /** Опубликовать новое значение таблицы верхнего уровня. */
+ function commitTable(top: string, value: FormValue): void {
+-  sendEdit(top, value);
++  sendEdit(top, top === 'overrides' ? normalizeOverrides(value, currentVersion) : value);
+ }
+ 
+ /** Заготовка новой записи (`data-seed` таблицы). */
+@@ -793,8 +831,13 @@ function tableShape(value: FormValue | undefined): string {
+       .sort()
+       .map((key) => [key, tableShape((value as Record<string, FormValue>)[key])] as const)
+       // Появление простого значения в пустом поле разметку не меняет.
+-      .filter(([key, shape]) => shape !== '.' || key === 'type' || key === 'error_handler')
+-      .map(([key, shape]) => `${key}:${shape}`)
++      .filter(([key, shape]) => shape !== '.' || ['type', 'error_handler', 'operationobject', 'evaltype'].includes(key))
++      // От этих значений зависит набор колонок override.
++      .map(([key, shape]) =>
++        key === 'operationobject' || key === 'evaltype'
++          ? `${key}=${String((value as Record<string, FormValue>)[key])}`
++          : `${key}:${shape}`,
++      )
+       .join(',')}}`;
+   }
+   return '.';
+@@ -879,7 +922,7 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
+   const focused =
+     prevNode === msg.nodeId && active && root.contains(active) && (active.name || active.id)
+       ? {
+-          field: tableOf(active)?.dataset.fieldName,
++          table: tableOf(active) ? allTables(root).indexOf(tableOf(active)!) : -1,
+           row: tableOf(active) ? rowIndexOf(active, tableOf(active)!) : 0,
+           name: active.name,
+           id: active.id,
+@@ -895,15 +938,15 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
+   codeEditors = mountCodeEditors(root, codeEditorOptions());
+   restoreExpandedRows(root);
+   if (focused !== null) {
+-    const table = Array.from(root.querySelectorAll<HTMLElement>(TABLE_SELECTOR)).find(
+-      (t) => t.dataset.fieldName === focused.field,
+-    );
++    const table = allTables(root)[focused.table];
+     const scope: ParentNode | undefined =
+-      focused.field === undefined ? root : table && rowsOf(table)[focused.row];
++      focused.table < 0 ? root : table && rowsOf(table)[focused.row];
+     const next = Array.from(
+       scope?.querySelectorAll<HTMLInputElement>('input, textarea, select') ?? [],
+-    ).find((el) => el.name === focused.name && (focused.field !== undefined || el.id === focused.id));
++    ).find((el) => el.name === focused.name && (focused.table >= 0 || el.id === focused.id));
++    restoringFocus = true; // возврат фокуса – не выбор поля пользователем
+     next?.focus();
++    restoringFocus = false;
+     if (next && focused.start !== null) next.setSelectionRange?.(focused.start, focused.end);
+   }
+   if (focusTable !== null) {
+@@ -940,7 +983,7 @@ function tableCellValue(el: HTMLElement, table: HTMLElement, leaf: string): Form
+   if (row === null) return undefined;
+   const index = rowsOf(table).indexOf(row);
+   if (index < 0) return undefined;
+-  return recordAt(currentValues, locOf(table), index)?.[leaf];
++  return getPath(recordAt(currentValues, locOf(table), index), leaf);
+ }
+ 
+ /** Текст ячейки: список из одного значения – само значение (как в рендере). */
+@@ -993,6 +1036,8 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
+         }
+       } else if (el instanceof HTMLInputElement && /^preprocessing\[\d+\]\[on_fail\]$/.test(name)) {
+         el.checked = onFailChecked(tableCellValue(el, table, 'error_handler'));
++      } else if (el instanceof HTMLInputElement && el.dataset.cellCheck !== undefined) {
++        el.checked = cellText(tableCellValue(el, table, name)) === el.value;
+       } else if (el instanceof HTMLSelectElement) {
+         setSelectValue(el, cellText(tableCellValue(el, table, name)));
+       } else if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+@@ -1126,6 +1171,7 @@ if (root) {
+   initDragSort(root);
+   initScriptEditor(root);
+   initFieldEditor(root);
++  initFieldReveal(root);
+   openSuggest = initSuggest(root, (input, before) => {
+     // На вкладке LLD macros макросы объявляются, а не используются.
+     if (input.closest('[data-field-name="lld_macro_paths"]')) return null;
+diff --git a/test/host/tree-toggle.test.ts b/test/host/tree-toggle.test.ts
+index 7b31e21..3c352e3 100644
+--- a/test/host/tree-toggle.test.ts
++++ b/test/host/tree-toggle.test.ts
+@@ -4,7 +4,7 @@ import { createTreeProvider } from '../../src/extension/tree';
+ import { TEMPLATE } from './template-3formats';
+ 
+ describe('клик по ветке дерева', () => {
+-  it('у веток нет команды (клик раскрывает), у листьев есть', () => {
++  it('у каждого узла есть команда: раскрытие – только двойным кликом или стрелкой', () => {
+     vscode.handlers.clear();
+     const doc = new vscode.FakeDocument('yaml', TEMPLATE.yaml);
+     let provider: any;
+@@ -19,11 +19,7 @@ describe('клик по ветке дерева', () => {
+     tree.handleOpen(doc as never);
+     const walk = (nodes: any[]): any[] => nodes.flatMap((n) => [n, ...walk(provider.getChildren(n))]);
+     for (const node of walk(provider.getChildren())) {
+-      if (node.children.length > 0) {
+-        expect(provider.getTreeItem(node).command, node.label).toBeUndefined();
+-      } else if (node.range) {
+-        expect(provider.getTreeItem(node).command, node.label).toBeDefined();
+-      }
++      expect(provider.getTreeItem(node).command, node.label).toBeDefined();
+     }
+   });
+ });
+diff --git a/test/unit/field-range.test.ts b/test/unit/field-range.test.ts
+new file mode 100644
+index 0000000..ebdd2a6
+--- /dev/null
++++ b/test/unit/field-range.test.ts
+@@ -0,0 +1,41 @@
++import { readFileSync } from 'node:fs';
++import { describe, expect, it } from 'vitest';
++import { fieldRange, locateObjects } from '../../src/core/form/locate';
++import { applyEdits } from '../../src/core/edit';
++import { normalizeOverrides } from '../../src/core/forms/overrides';
++import { validateDocumentCore } from '../../src/extension/diagnostics';
++
++const files = [
++  'test/fixtures/corpus/8.0/src/template_os_linux.yaml',
++  'test/fixtures/json/template_os_linux_6.0.json',
++  'test/fixtures/xml/confsync_tmpl.xml',
++];
++
++describe.each(files)('%s', (file) => {
++  const text = readFileSync(file, 'utf8');
++  const rule = locateObjects(text).find((o) => (o.value as any)?.overrides)!;
++  const overrides = (rule.value as any).overrides;
++
++  it('путь поля формы указывает на значение в тексте', () => {
++    const found = fieldRange(text, rule.nodeId, 'overrides.0.name')!;
++    expect(found.exact).toBe(true);
++    expect(text.slice(found.start, found.end)).toContain(overrides[0].name);
++    expect(fieldRange(text, rule.nodeId, 'overrides.0.stop')!.exact).toBe(false);
++  });
++
++  it('добавленный override с условием проходит валидацию', () => {
++    const version = text.match(/version\W+(\d\.\d)/)![1]!;
++    const added = { name: 'new', filter: { conditions: [{ macro: '{#X}', value: '1' }] } };
++    const value = normalizeOverrides([...overrides, added], version);
++    const path = [...rule.editPath, 'overrides'];
++    const result = applyEdits(text, [{ kind: 'set', path, value }], {
++      schemasDir: 'schemas',
++      version,
++    });
++    const errors = (source: string): string[] =>
++      validateDocumentCore(source, 'schemas').diagnostics.map((d) => d.message);
++    expect(result.skipped).toEqual([]);
++    expect(result.text).not.toBe(text);
++    expect(errors(result.text)).toEqual(errors(text));
++  });
++});
+diff --git a/test/webview/interaction.test.ts b/test/webview/interaction.test.ts
+index 0ad4b22..7b6f613 100644
+--- a/test/webview/interaction.test.ts
++++ b/test/webview/interaction.test.ts
+@@ -565,3 +565,73 @@ describe('зависимости триггера', () => {
+     );
+   });
+ });
++
++describe('overrides', () => {
++  const overrides: FormValue[] = [
++    {
++      name: 'a',
++      step: '1',
++      filter: { conditions: [{ macro: '{#A}', value: 'x' }] },
++      operations: [{ operator: 'LIKE', value: 'v', discover: 'NO_DISCOVER', tags: [{ tag: 't' }] }],
++    },
++    { name: 'b', step: '2', operations: [{ operationobject: 'HOST_PROTOTYPE' }] },
++  ];
++  const tableOf = (h: Harness, name: string, n = 0): HTMLTableElement =>
++    h.doc.querySelectorAll<HTMLTableElement>(`#overrides-tab table[data-field-name="${name}"]`)[n]!;
++  const last = (h: Harness): any => edits(h).at(-1)!.value;
++  const addButton = (table: HTMLTableElement): Element =>
++    table.querySelector(':scope > tbody > tr:last-child .element-table-add')!;
++
++  it('показывает фильтр, теги и чекбокс Stop processing', () => {
++    const h = open('discovery-rule', { overrides });
++    expect(tableOf(h, 'filter.conditions').querySelector<HTMLTextAreaElement>('[name="macro"]')!.value).toBe('{#A}');
++    expect(tableOf(h, 'tags').querySelector<HTMLInputElement>('[name="tag"]')!.value).toBe('t');
++    expect(h.doc.querySelector<HTMLInputElement>('input[name="stop"]')!.type).toBe('checkbox');
++    expect(h.doc.querySelector<HTMLSelectElement>('select[name="discover"]')!.value).toBe('NO_DISCOVER');
++    expect(h.doc.querySelector('#overrides-tab')!.textContent).not.toContain('[object Object]');
++  });
++
++  it('Stop processing пишет STOP и убирает ключ', () => {
++    const h = open('discovery-rule', { overrides });
++    const box = h.doc.querySelector<HTMLInputElement>('input[name="stop"]')!;
++    box.checked = true;
++    h.change(box);
++    expect(last(h)[0].stop).toBe('STOP');
++    box.checked = false;
++    h.change(box);
++    expect(last(h)[0]).not.toHaveProperty('stop');
++  });
++
++  it('новый override получает step, Add тега идёт в нужную операцию', () => {
++    const h = open('discovery-rule', { overrides });
++    h.click(addButton(tableOf(h, 'overrides')));
++    expect(last(h)[2]).toMatchObject({ name: '', step: '3' });
++    const second = open('discovery-rule', { overrides });
++    second.click(addButton(tableOf(second, 'filter.conditions', 1)));
++    expect(last(second)[1].filter.conditions).toEqual([{ macro: '', value: '' }]);
++    expect(last(second)[0].filter.conditions).toHaveLength(1);
++  });
++
++  it('смена объекта операции убирает неприменимые поля', () => {
++    const h = open('discovery-rule', { overrides });
++    const select = h.doc.querySelector<HTMLSelectElement>('select[name="operationobject"]')!;
++    select.value = 'GRAPH_PROTOTYPE';
++    h.change(select);
++    expect(last(h)[0].operations[0]).not.toHaveProperty('tags');
++    expect(last(h)[0].operations[0].discover).toBe('NO_DISCOVER');
++  });
++
++  it('FORMULA добавляет метки условиям', () => {
++    const h = open('discovery-rule', { overrides });
++    const select = h.doc.querySelector<HTMLSelectElement>('#overrides-tab select[name="filter.evaltype"]')!;
++    select.value = 'FORMULA';
++    h.change(select);
++    expect(last(h)[0].filter).toMatchObject({ evaltype: 'FORMULA', conditions: [{ formulaid: 'A' }] });
++  });
++
++  it('фокус на поле сообщает его путь', () => {
++    const h = open('discovery-rule', { overrides });
++    tableOf(h, 'tags').querySelector<HTMLInputElement>('[name="tag"]')!.focus();
++    expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe('overrides.0.operations.0.tags.0.tag');
++  });
++});

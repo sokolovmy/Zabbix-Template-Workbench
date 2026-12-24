@@ -126,6 +126,10 @@ export function activate(context: vscode.ExtensionContext): void {
       return false;
     }
     const key = document.uri.toString();
+    if (properties.isFieldCursor(document, offset)) {
+      offsets.set(key, offset);
+      return false;
+    }
     if (fromScript && offsets.get(key) === offset) return false;
     fromScript = false;
     offsets.set(key, offset);

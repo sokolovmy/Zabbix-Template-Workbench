@@ -122,7 +122,7 @@ standard → standard, big → full.
 | #   | id                 | Label               | path              | control | width    | required | since | visibility |
 | --- | ------------------ | ------------------- | ----------------- | ------- | -------- | -------- | ----- | ---------- |
 | 1   | filters_evaltype   | Type of calculation | filter.evaltype   | select  | standard |          | 5.0   | —          |
-| 2   | filters_formula    | (без подписи)       | filter.formula    | code    | standard |          | 5.0   | cond       |
+| 2   | filters_formula    | (без подписи)       | filter.formula    | code    | standard |          | 5.0   | —          |
 | 3   | filters_conditions | Filters             | filter.conditions | table   | full     |          | 5.0   | —          |
 
 Колонки conditions: Label (`formulaid`), Macro (`macro`, обязательна),

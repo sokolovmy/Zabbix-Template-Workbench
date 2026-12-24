@@ -20,6 +20,11 @@ import type {
   TableColumn,
   VisibleCondition,
 } from '../../../docs/contracts/view';
+import {
+  telemetryAggregatedColumns,
+  telemetryConditionColumns,
+  telemetrySelectedColumns,
+} from './telemetry';
 
 const TYPE_OPTIONS: FormOption[] = [
   { value: 'ZABBIX_PASSIVE', label: 'Zabbix agent' },
@@ -571,15 +576,7 @@ export const itemTabRows: FormRow[] = [
     width: 'standard',
     visibleIf: isType('TELEMETRY_QUERY'),
     since: '8.0',
-    columns: [
-      {
-        label: 'Name',
-        path: 'column',
-        control: 'select',
-        optionSource: { kind: 'telemetry-columns' },
-      },
-      { label: 'Key name', path: 'attribute_key', control: 'text' },
-    ],
+    columns: telemetrySelectedColumns,
   },
   {
     id: 'aggregated_columns',
@@ -590,17 +587,7 @@ export const itemTabRows: FormRow[] = [
     required: true,
     visibleIf: isType('TELEMETRY_QUERY'),
     since: '8.0',
-    columns: [
-      { label: 'Function', path: 'function', control: 'select', options: AGGREGATE_FUNCTIONS },
-      { label: 'Column', path: 'column', control: 'text' },
-      {
-        label: 'Percentile',
-        path: 'parameters',
-        control: 'number',
-        visibleIf: { field: 'function', eq: 'PERCENTILE' },
-      },
-      { label: 'Alias', path: 'alias', control: 'text', required: true },
-    ],
+    columns: telemetryAggregatedColumns,
   },
   {
     id: 'evaltype',
@@ -623,9 +610,8 @@ export const itemTabRows: FormRow[] = [
     path: 'query.filter.formula',
     control: 'code',
     width: 'standard',
-    visibleIf: {
-      all: [isType('TELEMETRY_QUERY'), { field: 'query.filter.evaltype', eq: 'FORMULA' }],
-    },
+    visibleIf: isType('TELEMETRY_QUERY'),
+    joinPrevious: true,
     since: '8.0',
   },
   {
@@ -636,22 +622,7 @@ export const itemTabRows: FormRow[] = [
     width: 'standard',
     visibleIf: isType('TELEMETRY_QUERY'),
     since: '8.0',
-    columns: [
-      {
-        label: 'Column',
-        path: 'column',
-        control: 'select',
-        optionSource: { kind: 'telemetry-columns' },
-      },
-      { label: 'Key name', path: 'attribute_key', control: 'text' },
-      { label: 'Operator', path: 'operator', control: 'select', options: CONDITION_OPERATORS },
-      {
-        label: 'Value',
-        path: 'value',
-        control: 'text',
-        visibleIf: { field: 'operator', notIn: ['EXISTS'] },
-      },
-    ],
+    columns: telemetryConditionColumns,
   },
   {
     id: 'units',

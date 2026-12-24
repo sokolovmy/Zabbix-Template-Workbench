@@ -86,6 +86,18 @@ export interface TableColumn {
   control?: ControlType;
   width?: FieldWidth;
   required?: boolean;
+  /** Checkbox: значение в файле при включённом состоянии (выключен – нет ключа). */
+  checkedValue?: string;
+  /** Значение, подразумеваемое при отсутствии ключа (для `visibleIf`). */
+  defaultValue?: string;
+  /** Select телеметрии: список зависит от category/metric points или колонки записи. */
+  telemetry?: 'columns' | 'aggregated' | 'conditions' | 'operator';
+  /** Поле формулы в одной строке с предыдущим (типом расчёта); активно при `FORMULA`. */
+  joinPrevious?: boolean;
+  /** Поле показывается в раскрытой карточке записи, а не колонкой списка. */
+  inDetails?: boolean;
+  /** Поле скрыто, пока в списке `path` меньше двух записей и значение не `FORMULA`. */
+  needsSeveral?: string;
   /** Условие видимости колонки (например, `value` условия – только не для EXISTS). */
   visibleIf?: VisibleCondition;
   options?: FormOption[];
@@ -102,6 +114,8 @@ export interface TableColumn {
  * поле есть в схеме (для строк, добавленных после 5.0).
  */
 export interface FormRow {
+  /** Поле формулы в одной строке с предыдущим (типом расчёта); активно при `FORMULA`. */
+  joinPrevious?: boolean;
   id: string;
   label: string;
   path: string | null;

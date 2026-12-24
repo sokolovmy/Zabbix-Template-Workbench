@@ -23,7 +23,9 @@ import { buildModel } from '../core/model/model';
 import { planReferenceUpdates } from '../core/rename';
 import {
   buildValues,
+  createMissingParents,
   diffToOps,
+  fieldRange,
   locateObject,
   locateObjects,
   nodeAtOffset,
@@ -43,6 +45,8 @@ import {
 import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
 import { dropDefaults, prepareLayout } from '../core/form/prepare';
 import { resolveOptions } from '../core/form/options';
+import { normalizeObjectFilters } from '../core/forms/overrides';
+import { normalizeTelemetry, telemetryOps } from '../core/forms/telemetry';
 import { parseDocument, formatForLanguage } from '../core/document';
 import { createScriptEditor, type ScriptEditor } from './scriptEditor';
 
@@ -153,6 +157,7 @@ export function createPropertiesProvider(
 ): PropertiesProvider & {
   apply: () => Promise<void>;
   revert: () => Promise<void>;
+  isFieldCursor: (doc: vscodeNs.TextDocument, offset: number) => boolean;
   scriptEditor: ScriptEditor;
 } {
   const schemasDir = path.join(extensionPath, 'schemas');
@@ -178,6 +183,33 @@ export function createPropertiesProvider(
   const drafts = new Map<string, Draft>();
   let webview: vscodeNs.WebviewView | null = null;
   let suppressSync = false;
+  /** Куда форма поставила курсор: это перемещение не меняет выбранный объект. */
+  let fieldCursor: { doc: vscodeNs.TextDocument; offset: number } | null = null;
+
+  function revealField(nodeId: string, fieldPath: string): void {
+    const doc = activeDoc;
+    if (!doc) return;
+    const found = fieldRange(doc.getText(), nodeId, fieldPath);
+    if (!found) return;
+    const start = doc.positionAt(found.start);
+    const end = doc.positionAt(found.end);
+    // Значение в одну строку выделяется целиком, блок – курсор в начало.
+    const whole = found.exact && start.line === end.line;
+    const selection = new vscode.Selection(start, whole ? end : start);
+    fieldCursor = { doc, offset: whole ? found.end : found.start };
+    void vscode.window.showTextDocument(doc, {
+      selection,
+      preserveFocus: true,
+      preview: false,
+      viewColumn: vscode.window.visibleTextEditors.find((e) => e.document === doc)?.viewColumn,
+    });
+  }
+
+  function isFieldCursor(doc: vscodeNs.TextDocument, offset: number): boolean {
+    if (fieldCursor?.doc === doc && fieldCursor.offset === offset) return true;
+    fieldCursor = null;
+    return false;
+  }
 
   function currentText(): string {
     return activeDoc ? activeDoc.getText() : '';
@@ -407,13 +439,17 @@ export function createPropertiesProvider(
 
     const kind = formKindForNodeKind(located.kind);
     const layout = kind ? layoutForKind(kind) : null;
-    const current = layout
+    const edited = layout
       ? dropDefaults(
           prepareLayout(layout, currentText(), selectedNode, currentVersion()),
           draft.original,
           draft.current,
         )
       : draft.current;
+    const current = normalizeTelemetry(
+      draft.original,
+      normalizeObjectFilters(draft.original, edited, currentVersion()),
+    );
     if (located.kind === 'template') {
       // Пустое или совпадавшее Visible name следует за именем шаблона.
       const before = draft.original['name'];
@@ -422,7 +458,10 @@ export function createPropertiesProvider(
         if (before !== undefined) current['name'] = current['template']!;
       }
     }
-    const ops = diffToOps(draft.original, current).map((op) => {
+    const ops = createMissingParents(
+      telemetryOps(diffToOps(draft.original, current), draft.original, current),
+      located.value,
+    ).map((op) => {
       // Пустой объект-ссылку (`valuemap: {}`) не оставляем.
       if (op.kind === 'remove' && (op.path[0] === 'valuemap' || op.path[0] === 'master_item')) {
         op = { kind: 'remove', path: [op.path[0]] };
@@ -565,6 +604,10 @@ export function createPropertiesProvider(
           break;
         }
         case 'reveal': {
+          if (msg.path !== null) {
+            revealField(msg.nodeId, msg.path);
+            break;
+          }
           void vscode.commands.executeCommand(
             'zabbix-template-workbench.revealInEditor',
             msg.nodeId,
@@ -624,6 +667,7 @@ ${css('zbx-form.css')}
 
   return {
     handleTreeSelection,
+    isFieldCursor,
     showSuggestions: () => void webview?.webview.postMessage({ type: 'suggest' }),
     handleCursor,
     handleOpen,

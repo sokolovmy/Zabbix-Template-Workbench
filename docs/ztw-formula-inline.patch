@@ -1,0 +1,244 @@
+diff --git a/docs/contracts/view.ts b/docs/contracts/view.ts
+index 71d6e1b..98edeb2 100644
+--- a/docs/contracts/view.ts
++++ b/docs/contracts/view.ts
+@@ -90,6 +90,8 @@ export interface TableColumn {
+   checkedValue?: string;
+   /** Значение, подразумеваемое при отсутствии ключа (для `visibleIf`). */
+   defaultValue?: string;
++  /** Поле формулы в одной строке с предыдущим (типом расчёта); активно при `FORMULA`. */
++  joinPrevious?: boolean;
+   /** Поле показывается в раскрытой карточке записи, а не колонкой списка. */
+   inDetails?: boolean;
+   /** Поле скрыто, пока в списке `path` меньше двух записей и значение не `FORMULA`. */
+@@ -110,6 +112,8 @@ export interface TableColumn {
+  * поле есть в схеме (для строк, добавленных после 5.0).
+  */
+ export interface FormRow {
++  /** Поле формулы в одной строке с предыдущим (типом расчёта); активно при `FORMULA`. */
++  joinPrevious?: boolean;
+   id: string;
+   label: string;
+   path: string | null;
+diff --git a/docs/forms/discovery-rule.md b/docs/forms/discovery-rule.md
+index 3a77c44..91fee71 100644
+--- a/docs/forms/discovery-rule.md
++++ b/docs/forms/discovery-rule.md
+@@ -122,7 +122,7 @@ standard → standard, big → full.
+ | #   | id                 | Label               | path              | control | width    | required | since | visibility |
+ | --- | ------------------ | ------------------- | ----------------- | ------- | -------- | -------- | ----- | ---------- |
+ | 1   | filters_evaltype   | Type of calculation | filter.evaltype   | select  | standard |          | 5.0   | —          |
+-| 2   | filters_formula    | (без подписи)       | filter.formula    | code    | standard |          | 5.0   | cond       |
++| 2   | filters_formula    | (без подписи)       | filter.formula    | code    | standard |          | 5.0   | —          |
+ | 3   | filters_conditions | Filters             | filter.conditions | table   | full     |          | 5.0   | —          |
+ 
+ Колонки conditions: Label (`formulaid`), Macro (`macro`, обязательна),
+diff --git a/src/core/forms/discovery-rule.layout.ts b/src/core/forms/discovery-rule.layout.ts
+index bae8a18..d8efa1b 100644
+--- a/src/core/forms/discovery-rule.layout.ts
++++ b/src/core/forms/discovery-rule.layout.ts
+@@ -294,8 +294,8 @@ const overrideColumns: TableColumn[] = [
+     label: 'Formula',
+     path: 'filter.formula',
+     control: 'text',
+-    visibleIf: { field: 'filter.evaltype', eq: 'FORMULA' },
+     inDetails: true,
++    joinPrevious: true,
+   },
+   {
+     label: 'Filter conditions',
+@@ -978,7 +978,7 @@ const filtersTabRows: FormRow[] = [
+     path: 'filter.formula',
+     control: 'code',
+     width: 'standard',
+-    visibleIf: { field: 'filter.evaltype', eq: 'FORMULA' },
++    joinPrevious: true,
+     since: '5.0',
+   },
+   {
+diff --git a/src/webview/form/render.ts b/src/webview/form/render.ts
+index fd682d7..0685178 100644
+--- a/src/webview/form/render.ts
++++ b/src/webview/form/render.ts
+@@ -414,6 +414,13 @@ function renderCell(column: TableColumn, record: Record<string, FormValue>): str
+   return `<td>${renderCellControl(column, record)}</td>`;
+ }
+ 
++/** Поле формулы рядом с типом расчёта `evaltypePath`: активно только при `FORMULA`. */
++function formulaInput(path: string, value: string, evaltypePath: string, evaltype: string): string {
++  return `<input type="text" name="${esc(path)}" value="${esc(value)}" placeholder="A or (B and C) ..." aria-label="Custom expression" data-formula-of="${esc(
++    evaltypePath,
++  )}"${evaltype === 'FORMULA' ? '' : ' disabled=""'} />`;
++}
++
+ /** Значения записи по путям колонок (с умолчаниями) – для `visibleIf`. */
+ function contextOf(
+   columns: TableColumn[],
+@@ -476,15 +483,24 @@ function renderRecords(
+       const settings = fields
+         .filter(
+           (column) =>
++            !column.joinPrevious &&
+             columnVisible(column, context) &&
+             (column.needsSeveral === undefined ||
+               recordsOf(lookup(record, column.needsSeveral)).length > 1 ||
+               context[column.path!] === 'FORMULA'),
+         )
+-        .map(
+-          (column) =>
+-            `<div class="nested-table-block"><div class="nested-table-label">${esc(column.label)}</div>${renderCellControl(column, record)}</div>`,
+-        )
++        .map((column) => {
++          const next = fields[fields.indexOf(column) + 1];
++          const joined = next?.joinPrevious
++            ? formulaInput(
++                next.path!,
++                scalarOf(lookup(record, next.path!)),
++                column.path!,
++                scalarOf(context[column.path!]),
++              )
++            : '';
++          return `<div class="nested-table-block zbx-inline-pair"><div class="nested-table-label">${esc(column.label)}</div>${renderCellControl(column, record)}${joined}</div>`;
++        })
+         .join('');
+       const nested = groups
+         .filter((group) => columnVisible(group, context))
+@@ -863,7 +879,12 @@ function renderDependencies(
+   )}" data-seed="{}"><tbody>${body}<tr><td colspan="2"><select class="zbx-dep-add" aria-label="Add dependency"><option value="" selected="selected">Add dependency…</option>${options}</select></td></tr></tbody></table></div>`;
+ }
+ 
+-function renderRow(row: FormRow, values: Record<string, FormValue>, opts: RenderOptions): string {
++function renderRow(
++  row: FormRow,
++  values: Record<string, FormValue>,
++  opts: RenderOptions,
++  joined?: FormRow,
++): string {
+   const labelAttrs = row.control === 'table' || row.path === null ? '' : ` for="${esc(row.id)}"`;
+   const labelClass = row.required === true ? ' class="form-label-asterisk"' : '';
+   const label = `<label${labelAttrs}${labelClass}${
+@@ -872,11 +893,19 @@ function renderRow(row: FormRow, values: Record<string, FormValue>, opts: Render
+   if (row.path === null) {
+     return label;
+   }
+-  return `${label}<div class="form-field" id="${esc(row.id)}-field">${renderControl(
++  const formula = joined
++    ? formulaInput(
++        joined.path!,
++        scalarOf(values[joined.path!]),
++        row.path,
++        scalarOf(values[row.path] ?? row.defaultValue),
++      )
++    : '';
++  return `${label}<div class="form-field${joined ? ' zbx-inline-pair' : ''}" id="${esc(row.id)}-field">${renderControl(
+     row,
+     values,
+     opts,
+-  )}${
++  )}${formula}${
+     row.optionSource?.kind === 'valuemaps'
+       ? '<button type="button" class="btn-link js-open-valuemaps" title="Open the Value mapping tab">Value mappings…</button>'
+       : ''
+@@ -943,10 +972,12 @@ export function renderFormHtml(
+       // Единственная таблица вкладки: подпись повторяет вкладку – место отдаём таблице.
+       const solo = visible.length === 1 && visible[0]!.control === 'table' ? ' zbx-solo' : '';
+       const grid = visible
+-        .map((row) =>
+-          row.id === 'dependencies'
++        .map((row, i) =>
++          row.joinPrevious
++            ? ''
++            : row.id === 'dependencies'
+             ? `<label>${esc(row.label)}</label><div class="form-field" id="${esc(row.id)}-field">${renderDependencies(row, values, layout.completions?.triggers)}</div>`
+-            : renderRow(row, values, opts),
++            : renderRow(row, values, opts, visible[i + 1]?.joinPrevious ? visible[i + 1] : undefined),
+         )
+         .join('');
+       return `<div id="${esc(
+diff --git a/src/webview/form/webview.ts b/src/webview/form/webview.ts
+index 3939970..5fc2499 100644
+--- a/src/webview/form/webview.ts
++++ b/src/webview/form/webview.ts
+@@ -717,6 +717,9 @@ function handleChange(e: Event): void {
+     return;
+   }
+   if (target.hasAttribute('data-modal') && e.type === 'input') return;
++  // Поле формулы включается сразу, не дожидаясь ответа расширения.
++  const formula = target.parentElement?.querySelector<HTMLInputElement>(`[data-formula-of="${name}"]`);
++  if (formula) formula.disabled = target.value !== 'FORMULA';
+   const table = tableOf(target);
+   if (table !== null) {
+     const param = /^parameters\[(\d+)\]$/.exec(name);
+@@ -1054,6 +1057,8 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
+       return;
+     }
+     if (el.closest('.zbx-intervals')) return;
++    const evaltype = el.dataset.formulaOf;
++    if (evaltype !== undefined) (el as HTMLInputElement).disabled = values[evaltype] !== 'FORMULA';
+     if (name === 'delay') {
+       const fallback = [...rowsById.values()].find((r) => r.path === name)?.defaultValue;
+       syncIntervals(el.closest<HTMLElement>('.zbx-form') ?? document.body, scalarOf(values[name] ?? fallback));
+diff --git a/src/webview/styles/zbx-form.css b/src/webview/styles/zbx-form.css
+index a88324d..e9331cd 100644
+--- a/src/webview/styles/zbx-form.css
++++ b/src/webview/styles/zbx-form.css
+@@ -1368,3 +1368,24 @@
+ .zbx-form .table-forms tbody tr.form_row > td { padding-top: 3px; padding-bottom: 3px; vertical-align: top; }
+ .zbx-form .table-forms tr.form_row > td > :is(.btn-link, .drag-icon) { height: 26px; min-height: 26px; vertical-align: top; }
+ .zbx-form .zbx-deps .zbx-dep-add { max-width: 100%; }
++
++/* Тип расчёта и формула – в одну строку, как в Zabbix. */
++.zbx-form .zbx-inline-pair {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++}
++
++.zbx-form .zbx-inline-pair > select {
++  width: auto;
++  flex: 0 0 auto;
++}
++
++.zbx-form .zbx-inline-pair > input {
++  flex: 1;
++  min-width: 0;
++}
++
++.zbx-form .zbx-inline-pair > input:disabled {
++  opacity: 0.5;
++}
+diff --git a/test/webview/interaction.test.ts b/test/webview/interaction.test.ts
+index 9a9b6fb..8f5e847 100644
+--- a/test/webview/interaction.test.ts
++++ b/test/webview/interaction.test.ts
+@@ -639,8 +639,14 @@ describe('overrides', () => {
+     const h = open('discovery-rule', { overrides: two });
+     const select = h.doc.querySelector<HTMLSelectElement>('#overrides-tab select[name="filter.evaltype"]')!;
+     expect(select.closest('tr')!.classList.contains('form_row-details')).toBe(true);
++    const formula = select.parentElement!.querySelector<HTMLInputElement>('input[name="filter.formula"]')!;
++    expect(formula.disabled).toBe(true);
++    select.value = 'FORMULA';
++    h.change(select);
++    expect(formula.disabled).toBe(false);
+     select.value = 'OR';
+     h.change(select);
++    expect(formula.disabled).toBe(true);
+     expect(last(h)[0].filter.evaltype).toBe('OR');
+     select.focus();
+     expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe('overrides.0.filter.evaltype');
+@@ -652,3 +658,15 @@ describe('overrides', () => {
+     expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe('overrides.0.operations.0.tags.0.tag');
+   });
+ });
++
++describe('фильтр правила обнаружения', () => {
++  it('формула в одной строке с типом расчёта и активна только для Custom expression', () => {
++    const h = open('discovery-rule', {});
++    const select = h.doc.querySelector<HTMLSelectElement>('select[name="filter.evaltype"]')!;
++    const formula = select.parentElement!.querySelector<HTMLInputElement>('input[name="filter.formula"]')!;
++    expect(formula.disabled).toBe(true);
++    h.state({ 'filter.evaltype': 'FORMULA', 'filter.formula': 'A' });
++    const after = h.doc.querySelector<HTMLInputElement>('#lldrule-filters-tab input[name="filter.formula"]')!;
++    expect([after.disabled, after.value]).toEqual([false, 'A']);
++  });
++});

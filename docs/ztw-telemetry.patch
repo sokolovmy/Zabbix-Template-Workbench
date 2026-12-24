@@ -1,0 +1,258 @@
+diff --git a/docs/forms/item-prototype.md b/docs/forms/item-prototype.md
+index b1500ca..e7c5bb6 100644
+--- a/docs/forms/item-prototype.md
++++ b/docs/forms/item-prototype.md
+@@ -66,7 +66,7 @@ small, medium → medium, standard → standard, big → full.
+ | 42  | columns            | Columns               | query.columns            | table    | standard |          | 8.0   | type=TELEMETRY_QUERY                                                                                                 |
+ | 43  | aggregated_columns | Aggregated columns    | query.aggregated_columns | table    | standard | yes      | 8.0   | type=TELEMETRY_QUERY                                                                                                 |
+ | 44  | evaltype           | Type of calculation   | query.filter.evaltype    | select   | standard |          | 8.0   | type=TELEMETRY_QUERY                                                                                                 |
+-| 45  | query_formula      | (без подписи)         | query.filter.formula     | code     | standard |          | 8.0   | TELEMETRY_QUERY + query.filter.evaltype=FORMULA                                                                      |
++| 45  | query_formula      | (без подписи)         | query.filter.formula     | code     | standard |          | 8.0   | TELEMETRY_QUERY                                                                                                      |
+ | 46  | conditions         | Conditions            | query.filter.conditions  | table    | standard |          | 8.0   | type=TELEMETRY_QUERY                                                                                                 |
+ | 47  | units              | Units                 | units                    | text     | standard |          | 5.0   | vt in UNSIGNED, FLOAT                                                                                                |
+ | 48  | delay              | Update interval       | delay                    | interval | small    | yes      | 5.0   | все типы, кроме TRAP, SNMP_TRAP, DEPENDENT                                                                           |
+diff --git a/docs/forms/item.md b/docs/forms/item.md
+index 0b2b227..b001b7f 100644
+--- a/docs/forms/item.md
++++ b/docs/forms/item.md
+@@ -58,7 +58,7 @@ small, medium → medium, standard → standard, big → full.
+ | 42  | columns            | Columns                        | query.columns            | table    | standard |          | 8.0   | type=TELEMETRY_QUERY                                                                                                 |
+ | 43  | aggregated_columns | Aggregated columns             | query.aggregated_columns | table    | standard | yes      | 8.0   | type=TELEMETRY_QUERY                                                                                                 |
+ | 44  | evaltype           | Type of calculation            | query.filter.evaltype    | select   | standard |          | 8.0   | type=TELEMETRY_QUERY                                                                                                 |
+-| 45  | query_formula      | (без подписи)                  | query.filter.formula     | code     | standard |          | 8.0   | TELEMETRY_QUERY + query.filter.evaltype=FORMULA                                                                      |
++| 45  | query_formula      | (без подписи)                  | query.filter.formula     | code     | standard |          | 8.0   | TELEMETRY_QUERY                                                                                                      |
+ | 46  | conditions         | Conditions                     | query.filter.conditions  | table    | standard |          | 8.0   | type=TELEMETRY_QUERY                                                                                                 |
+ | 47  | units              | Units                          | units                    | text     | standard |          | 5.0   | vt in UNSIGNED, FLOAT                                                                                                |
+ | 48  | delay              | Update interval                | delay                    | interval | small    | yes      | 5.0   | все типы, кроме TRAP, SNMP_TRAP, DEPENDENT                                                                           |
+diff --git a/src/core/forms/discovery-rule.layout.ts b/src/core/forms/discovery-rule.layout.ts
+index d8efa1b..e75a7ed 100644
+--- a/src/core/forms/discovery-rule.layout.ts
++++ b/src/core/forms/discovery-rule.layout.ts
+@@ -780,9 +780,8 @@ const itemTabRows: FormRow[] = [
+     path: 'query.filter.formula',
+     control: 'code',
+     width: 'standard',
+-    visibleIf: {
+-      all: [isType('TELEMETRY_QUERY'), { field: 'query.filter.evaltype', eq: 'FORMULA' }],
+-    },
++    visibleIf: isType('TELEMETRY_QUERY'),
++    joinPrevious: true,
+     since: '8.0',
+   },
+   {
+@@ -794,6 +793,7 @@ const itemTabRows: FormRow[] = [
+     visibleIf: isType('TELEMETRY_QUERY'),
+     since: '8.0',
+     columns: [
++      { label: 'Label', path: 'formulaid', control: 'text' },
+       {
+         label: 'Column',
+         path: 'column',
+diff --git a/src/core/forms/item.layout.ts b/src/core/forms/item.layout.ts
+index cca559e..5cdd2c2 100644
+--- a/src/core/forms/item.layout.ts
++++ b/src/core/forms/item.layout.ts
+@@ -623,9 +623,8 @@ export const itemTabRows: FormRow[] = [
+     path: 'query.filter.formula',
+     control: 'code',
+     width: 'standard',
+-    visibleIf: {
+-      all: [isType('TELEMETRY_QUERY'), { field: 'query.filter.evaltype', eq: 'FORMULA' }],
+-    },
++    visibleIf: isType('TELEMETRY_QUERY'),
++    joinPrevious: true,
+     since: '8.0',
+   },
+   {
+@@ -637,6 +636,7 @@ export const itemTabRows: FormRow[] = [
+     visibleIf: isType('TELEMETRY_QUERY'),
+     since: '8.0',
+     columns: [
++      { label: 'Label', path: 'formulaid', control: 'text' },
+       {
+         label: 'Column',
+         path: 'column',
+diff --git a/src/core/forms/overrides.ts b/src/core/forms/overrides.ts
+index 843ec05..585b08a 100644
+--- a/src/core/forms/overrides.ts
++++ b/src/core/forms/overrides.ts
+@@ -108,28 +108,32 @@ export function normalizeOverrides(value: FormValue, version: string | null): Fo
+ }
+ 
+ /**
+- * То же для фильтра самого правила обнаружения: его поля лежат в форме плоскими
+- * путями `filter.*`. Фильтр, который пользователь не менял, не трогается.
++ * То же для фильтров самого объекта: фильтр правила обнаружения (`filter.*`) и
++ * Telemetry query (`query.filter.*`) лежат в форме плоскими путями. Фильтр,
++ * который пользователь не менял, не трогается.
+  */
+-export function normalizeRuleFilter(
++export function normalizeObjectFilters(
+   original: Record<string, FormValue>,
+   current: Record<string, FormValue>,
+   version: string | null,
+ ): Record<string, FormValue> {
+   const keys = ['evaltype', 'formula', 'conditions'];
+-  if (keys.every((k) => current[`filter.${k}`] === original[`filter.${k}`])) return current;
+-  const filter: Obj = {};
+-  for (const key of keys) {
+-    const value = current[`filter.${key}`];
+-    if (value !== undefined) filter[key] = value;
+-  }
+-  const normalized = normalizeFilter(filter, version !== null && parseFloat(version) < 7);
++  const always = version !== null && parseFloat(version) < 7;
+   const out = { ...current };
+-  for (const key of keys) {
+-    const value = normalized[key];
+-    // Пустой список после удаления всех условий остаётся правкой, а не пропадает.
+-    if (value !== undefined) out[`filter.${key}`] = value;
+-    else if (key !== 'conditions') delete out[`filter.${key}`];
++  for (const prefix of ['filter.', 'query.filter.']) {
++    if (keys.every((k) => current[prefix + k] === original[prefix + k])) continue;
++    const filter: Obj = {};
++    for (const key of keys) {
++      const value = current[prefix + key];
++      if (value !== undefined) filter[key] = value;
++    }
++    const normalized = normalizeFilter(filter, always);
++    for (const key of keys) {
++      const value = normalized[key];
++      // Пустой список после удаления всех условий остаётся правкой, а не пропадает.
++      if (value !== undefined) out[prefix + key] = value;
++      else if (key !== 'conditions') delete out[prefix + key];
++    }
+   }
+   return out;
+ }
+diff --git a/src/extension/properties.ts b/src/extension/properties.ts
+index 30fc8a6..1e95c4f 100644
+--- a/src/extension/properties.ts
++++ b/src/extension/properties.ts
+@@ -45,7 +45,7 @@ import {
+ import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
+ import { dropDefaults, prepareLayout } from '../core/form/prepare';
+ import { resolveOptions } from '../core/form/options';
+-import { normalizeRuleFilter } from '../core/forms/overrides';
++import { normalizeObjectFilters } from '../core/forms/overrides';
+ import { parseDocument, formatForLanguage } from '../core/document';
+ import { createScriptEditor, type ScriptEditor } from './scriptEditor';
+ 
+@@ -445,7 +445,7 @@ export function createPropertiesProvider(
+           draft.current,
+         )
+       : draft.current;
+-    const current = normalizeRuleFilter(draft.original, edited, currentVersion());
++    const current = normalizeObjectFilters(draft.original, edited, currentVersion());
+     if (located.kind === 'template') {
+       // Пустое или совпадавшее Visible name следует за именем шаблона.
+       const before = draft.original['name'];
+diff --git a/test/unit/field-range.test.ts b/test/unit/field-range.test.ts
+index 4fbdd0e..9bf741a 100644
+--- a/test/unit/field-range.test.ts
++++ b/test/unit/field-range.test.ts
+@@ -7,7 +7,7 @@ import {
+   locateObjects,
+ } from '../../src/core/form/locate';
+ import { applyEdits } from '../../src/core/edit';
+-import { normalizeOverrides, normalizeRuleFilter } from '../../src/core/forms/overrides';
++import { normalizeOverrides, normalizeObjectFilters } from '../../src/core/forms/overrides';
+ import { validateDocumentCore } from '../../src/extension/diagnostics';
+ 
+ const files = [
+@@ -65,7 +65,7 @@ describe.each(['6.0', '8.0'])('фильтр правила обнаружени
+     const filter = (rule.value as any).filter ?? {};
+     const original: Record<string, any> = {};
+     for (const [key, value] of Object.entries(filter)) original[`filter.${key}`] = value;
+-    const current = normalizeRuleFilter(original, { ...original, ...next }, version);
++    const current = normalizeObjectFilters(original, { ...original, ...next }, version);
+     const ops = createMissingParents(diffToOps(original, current), rule.value).map((op) => ({
+       ...op,
+       path: [...rule.editPath, ...op.path],
+@@ -123,3 +123,24 @@ describe('первое условие фильтра в XML и JSON', () => {
+     expect((after.value as any).filter.conditions).toEqual([{ macro: '{#A}', formulaid: 'A' }]);
+   });
+ });
++
++describe('фильтр Telemetry query', () => {
++  it('получает метки при формуле и теряет их без неё', () => {
++    const conditions = [{ column: 'a' }, { column: 'b' }];
++    const formula = normalizeObjectFilters(
++      {},
++      { 'query.filter.evaltype': 'FORMULA', 'query.filter.conditions': conditions },
++      '8.0',
++    );
++    expect(formula['query.filter.conditions']).toEqual([
++      { column: 'a', formulaid: 'A' },
++      { column: 'b', formulaid: 'B' },
++    ]);
++    const plain = normalizeObjectFilters(
++      formula,
++      { ...formula, 'query.filter.evaltype': 'OR' },
++      '8.0',
++    );
++    expect(plain['query.filter.conditions']).toEqual(conditions);
++  });
++});
+diff --git a/test/unit/forms-discovery-rule.test.ts b/test/unit/forms-discovery-rule.test.ts
+index cee3e2b..56acbca 100644
+--- a/test/unit/forms-discovery-rule.test.ts
++++ b/test/unit/forms-discovery-rule.test.ts
+@@ -361,6 +361,7 @@ const TELEMETRY_ROWS = [
+   'columns',
+   'aggregated_columns',
+   'evaltype',
++  'query_formula',
+   'conditions',
+   'time_shift',
+   'lookback_limit',
+@@ -463,7 +464,7 @@ const SCENARIOS: Scenario[] = [
+       'query.signal_type': 'METRICS',
+       'query.filter.evaltype': 'FORMULA',
+     },
+-    extra: [...TELEMETRY_ROWS, 'metric_points', 'query_formula'],
++    extra: [...TELEMETRY_ROWS, 'metric_points'],
+   },
+ ];
+ 
+diff --git a/test/unit/forms-item-prototype.test.ts b/test/unit/forms-item-prototype.test.ts
+index a1d7cfc..c77d294 100644
+--- a/test/unit/forms-item-prototype.test.ts
++++ b/test/unit/forms-item-prototype.test.ts
+@@ -291,6 +291,7 @@ const TELEMETRY_ROWS = [
+   'columns',
+   'aggregated_columns',
+   'evaltype',
++  'query_formula',
+   'conditions',
+   'time_shift',
+   'lookback_limit',
+@@ -391,7 +392,7 @@ const SCENARIOS: Scenario[] = [
+       'query.signal_type': 'METRICS',
+       'query.filter.evaltype': 'FORMULA',
+     },
+-    extra: [...TELEMETRY_ROWS, 'metric_points', 'query_formula'],
++    extra: [...TELEMETRY_ROWS, 'metric_points'],
+   },
+ ];
+ 
+diff --git a/test/unit/forms-item.test.ts b/test/unit/forms-item.test.ts
+index f8481c7..61e4115 100644
+--- a/test/unit/forms-item.test.ts
++++ b/test/unit/forms-item.test.ts
+@@ -310,6 +310,7 @@ const TELEMETRY_ROWS = [
+   'columns',
+   'aggregated_columns',
+   'evaltype',
++  'query_formula',
+   'conditions',
+   'time_shift',
+   'lookback_limit',
+@@ -414,7 +415,7 @@ const SCENARIOS: Scenario[] = [
+       'query.signal_type': 'METRICS',
+       'query.filter.evaltype': 'FORMULA',
+     },
+-    extra: [...TELEMETRY_ROWS, 'metric_points', 'query_formula'],
++    extra: [...TELEMETRY_ROWS, 'metric_points'],
+   },
+ ];
+ 

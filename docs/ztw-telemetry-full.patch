@@ -1,0 +1,1009 @@
+diff --git a/docs/contracts/view.ts b/docs/contracts/view.ts
+index 98edeb2..0f114b7 100644
+--- a/docs/contracts/view.ts
++++ b/docs/contracts/view.ts
+@@ -90,6 +90,8 @@ export interface TableColumn {
+   checkedValue?: string;
+   /** Значение, подразумеваемое при отсутствии ключа (для `visibleIf`). */
+   defaultValue?: string;
++  /** Select телеметрии: список зависит от category/metric points или колонки записи. */
++  telemetry?: 'columns' | 'aggregated' | 'conditions' | 'operator';
+   /** Поле формулы в одной строке с предыдущим (типом расчёта); активно при `FORMULA`. */
+   joinPrevious?: boolean;
+   /** Поле показывается в раскрытой карточке записи, а не колонкой списка. */
+diff --git a/src/core/forms/discovery-rule.layout.ts b/src/core/forms/discovery-rule.layout.ts
+index e75a7ed..fbd1720 100644
+--- a/src/core/forms/discovery-rule.layout.ts
++++ b/src/core/forms/discovery-rule.layout.ts
+@@ -32,6 +32,11 @@ import type {
+   VisibleCondition,
+ } from '../../../docs/contracts/view';
+ import { ERROR_HANDLER_OPTIONS, PREPROCESSING_TYPE_OPTIONS } from './item.layout';
++import {
++  telemetryAggregatedColumns,
++  telemetryConditionColumns,
++  telemetrySelectedColumns,
++} from './telemetry';
+ 
+ const TYPE_OPTIONS: FormOption[] = [
+   { value: 'ZABBIX_PASSIVE', label: 'Zabbix agent' },
+@@ -721,15 +726,7 @@ const itemTabRows: FormRow[] = [
+     width: 'standard',
+     visibleIf: isType('TELEMETRY_QUERY'),
+     since: '8.0',
+-    columns: [
+-      {
+-        label: 'Name',
+-        path: 'column',
+-        control: 'select',
+-        optionSource: { kind: 'telemetry-columns' },
+-      },
+-      { label: 'Key name', path: 'attribute_key', control: 'text' },
+-    ],
++    columns: telemetrySelectedColumns,
+   },
+   {
+     id: 'aggregated_columns',
+@@ -740,29 +737,7 @@ const itemTabRows: FormRow[] = [
+     required: true,
+     visibleIf: isType('TELEMETRY_QUERY'),
+     since: '8.0',
+-    columns: [
+-      {
+-        label: 'Function',
+-        path: 'function',
+-        control: 'select',
+-        options: [
+-          { value: 'MIN', label: 'min' },
+-          { value: 'MAX', label: 'max' },
+-          { value: 'AVG', label: 'avg' },
+-          { value: 'COUNT', label: 'count' },
+-          { value: 'SUM', label: 'sum' },
+-          { value: 'PERCENTILE', label: 'percentile' },
+-        ],
+-      },
+-      { label: 'Column', path: 'column', control: 'text' },
+-      {
+-        label: 'Percentile',
+-        path: 'parameters',
+-        control: 'number',
+-        visibleIf: { field: 'function', eq: 'PERCENTILE' },
+-      },
+-      { label: 'Alias', path: 'alias', control: 'text', required: true },
+-    ],
++    columns: telemetryAggregatedColumns,
+   },
+   {
+     id: 'evaltype',
+@@ -792,36 +767,7 @@ const itemTabRows: FormRow[] = [
+     width: 'standard',
+     visibleIf: isType('TELEMETRY_QUERY'),
+     since: '8.0',
+-    columns: [
+-      { label: 'Label', path: 'formulaid', control: 'text' },
+-      {
+-        label: 'Column',
+-        path: 'column',
+-        control: 'select',
+-        optionSource: { kind: 'telemetry-columns' },
+-      },
+-      { label: 'Key name', path: 'attribute_key', control: 'text' },
+-      {
+-        label: 'Operator',
+-        path: 'operator',
+-        control: 'select',
+-        options: [
+-          { value: 'EQUAL', label: 'equals' },
+-          { value: 'NOT_EQUAL', label: 'does not equal' },
+-          { value: 'LIKE', label: 'contains' },
+-          { value: 'NOT_LIKE', label: 'does not contain' },
+-          { value: 'EXISTS', label: 'exists' },
+-          { value: 'GREATER_OR_EQUAL', label: 'is greater than or equals' },
+-          { value: 'LESS_OR_EQUAL', label: 'is less than or equals' },
+-        ],
+-      },
+-      {
+-        label: 'Value',
+-        path: 'value',
+-        control: 'text',
+-        visibleIf: { field: 'operator', notIn: ['EXISTS'] },
+-      },
+-    ],
++    columns: telemetryConditionColumns,
+   },
+   {
+     id: 'delay',
+diff --git a/src/core/forms/item.layout.ts b/src/core/forms/item.layout.ts
+index 5cdd2c2..e4e2912 100644
+--- a/src/core/forms/item.layout.ts
++++ b/src/core/forms/item.layout.ts
+@@ -20,6 +20,11 @@ import type {
+   TableColumn,
+   VisibleCondition,
+ } from '../../../docs/contracts/view';
++import {
++  telemetryAggregatedColumns,
++  telemetryConditionColumns,
++  telemetrySelectedColumns,
++} from './telemetry';
+ 
+ const TYPE_OPTIONS: FormOption[] = [
+   { value: 'ZABBIX_PASSIVE', label: 'Zabbix agent' },
+@@ -571,15 +576,7 @@ export const itemTabRows: FormRow[] = [
+     width: 'standard',
+     visibleIf: isType('TELEMETRY_QUERY'),
+     since: '8.0',
+-    columns: [
+-      {
+-        label: 'Name',
+-        path: 'column',
+-        control: 'select',
+-        optionSource: { kind: 'telemetry-columns' },
+-      },
+-      { label: 'Key name', path: 'attribute_key', control: 'text' },
+-    ],
++    columns: telemetrySelectedColumns,
+   },
+   {
+     id: 'aggregated_columns',
+@@ -590,17 +587,7 @@ export const itemTabRows: FormRow[] = [
+     required: true,
+     visibleIf: isType('TELEMETRY_QUERY'),
+     since: '8.0',
+-    columns: [
+-      { label: 'Function', path: 'function', control: 'select', options: AGGREGATE_FUNCTIONS },
+-      { label: 'Column', path: 'column', control: 'text' },
+-      {
+-        label: 'Percentile',
+-        path: 'parameters',
+-        control: 'number',
+-        visibleIf: { field: 'function', eq: 'PERCENTILE' },
+-      },
+-      { label: 'Alias', path: 'alias', control: 'text', required: true },
+-    ],
++    columns: telemetryAggregatedColumns,
+   },
+   {
+     id: 'evaltype',
+@@ -635,23 +622,7 @@ export const itemTabRows: FormRow[] = [
+     width: 'standard',
+     visibleIf: isType('TELEMETRY_QUERY'),
+     since: '8.0',
+-    columns: [
+-      { label: 'Label', path: 'formulaid', control: 'text' },
+-      {
+-        label: 'Column',
+-        path: 'column',
+-        control: 'select',
+-        optionSource: { kind: 'telemetry-columns' },
+-      },
+-      { label: 'Key name', path: 'attribute_key', control: 'text' },
+-      { label: 'Operator', path: 'operator', control: 'select', options: CONDITION_OPERATORS },
+-      {
+-        label: 'Value',
+-        path: 'value',
+-        control: 'text',
+-        visibleIf: { field: 'operator', notIn: ['EXISTS'] },
+-      },
+-    ],
++    columns: telemetryConditionColumns,
+   },
+   {
+     id: 'units',
+diff --git a/src/core/forms/telemetry.ts b/src/core/forms/telemetry.ts
+new file mode 100644
+index 0000000..d89ff99
+--- /dev/null
++++ b/src/core/forms/telemetry.ts
+@@ -0,0 +1,236 @@
++/**
++ * Telemetry query (8.0): наборы колонок, операторы и приведение значений формы к
++ * правилам Zabbix (`CTelemetryHelper`, `CItemTypeTelemetryQuery`).
++ */
++import type {
++  FormOption,
++  FormValue,
++  TableColumn,
++  VisibleCondition,
++} from '../../../docs/contracts/view';
++import type { EditOp } from '../../../docs/contracts/edit';
++
++const words = (s: string): string[] => s.split(' ');
++
++/** Колонки-словари: требуют `attribute_key`. */
++const COMPLEX = words(
++  'SpanAttributes Events.Attributes LogAttributes ResourceAttributes ScopeAttributes Attributes Exemplars.FilteredAttributes',
++);
++const NUMERIC = words(
++  'Timestamp Duration TraceFlags SeverityNumber ScopeDroppedAttrCount StartTimeUnix TimeUnix Value Flags Exemplars.Value AggregationTemporality IsMonotonic Count Sum Min Max Scale ZeroCount PositiveOffset NegativeOffset',
++);
++
++const TRACES = words(
++  'Timestamp TraceId SpanId ParentSpanId TraceState SpanName SpanKind ServiceName ResourceAttributes SpanAttributes ScopeName ScopeVersion Duration StatusCode StatusMessage',
++);
++const LOGS = words(
++  'Timestamp TraceId SpanId TraceFlags SeverityText SeverityNumber ServiceName Body ResourceSchemaUrl ScopeSchemaUrl ScopeName ScopeVersion ResourceAttributes ScopeAttributes LogAttributes EventName',
++);
++const METRIC_COMMON = words(
++  'ResourceAttributes ResourceSchemaUrl ScopeName ScopeVersion ScopeAttributes ScopeDroppedAttrCount ScopeSchemaUrl ServiceName MetricName MetricDescription MetricUnit Attributes StartTimeUnix TimeUnix Flags',
++);
++/** Собственные колонки metric points: в выборке и условиях / в агрегатах. */
++const METRIC_OWN: Record<string, [string, string]> = {
++  SUM: ['Value AggregationTemporality IsMonotonic', 'Value'],
++  GAUGE: ['Value', 'Value'],
++  HISTOGRAM: ['Count Sum Min Max AggregationTemporality', 'Count Sum Min Max'],
++  EXPONENTIAL_HISTOGRAM: [
++    'Count Sum Scale ZeroCount PositiveOffset NegativeOffset Min Max AggregationTemporality',
++    'Count Sum Scale ZeroCount PositiveOffset NegativeOffset Min Max',
++  ],
++};
++
++export type TelemetrySection = 'columns' | 'aggregated' | 'conditions';
++
++export function telemetryColumns(
++  section: TelemetrySection,
++  signal: string,
++  metric: string,
++): string[] {
++  let names: string[];
++  if (signal === 'METRICS') {
++    const [own, aggregated] = METRIC_OWN[metric] ?? METRIC_OWN['SUM']!;
++    if (section === 'aggregated') {
++      names = ['ScopeDroppedAttrCount', 'StartTimeUnix', 'TimeUnix', ...words(aggregated)];
++    } else {
++      names = [...METRIC_COMMON, ...words(own)];
++      if (section === 'conditions') names.push('Exemplars.FilteredAttributes', 'Exemplars.Value');
++    }
++  } else if (section === 'aggregated') {
++    names = ['Timestamp', signal === 'LOGS' ? 'SeverityNumber' : 'Duration'];
++  } else {
++    names = [...(signal === 'LOGS' ? LOGS : TRACES)];
++    if (section === 'conditions' && signal !== 'LOGS')
++      names.push('Events.Attributes', 'Events.Name');
++  }
++  return names.sort();
++}
++
++const OPERATORS: FormOption[] = [
++  { value: 'EQUAL', label: 'equals' },
++  { value: 'NOT_EQUAL', label: 'does not equal' },
++  { value: 'LIKE', label: 'contains' },
++  { value: 'NOT_LIKE', label: 'does not contain' },
++  { value: 'EXISTS', label: 'exists' },
++  { value: 'GREATER_OR_EQUAL', label: 'is greater than or equals' },
++  { value: 'LESS_OR_EQUAL', label: 'is less than or equals' },
++];
++
++/** Операторы, допустимые для типа колонки. */
++export function telemetryOperators(column: string): FormOption[] {
++  const allowed = COMPLEX.includes(column)
++    ? ['EQUAL', 'NOT_EQUAL', 'EXISTS']
++    : NUMERIC.includes(column)
++      ? ['EQUAL', 'NOT_EQUAL', 'GREATER_OR_EQUAL', 'LESS_OR_EQUAL']
++      : ['EQUAL', 'NOT_EQUAL', 'LIKE', 'NOT_LIKE'];
++  return OPERATORS.filter((o) => allowed.includes(o.value));
++}
++
++/** Все имена раздела – статический список раскладки; по выбору его сужает рендер. */
++const allOptions = (section: TelemetrySection): FormOption[] =>
++  [
++    ...new Set(
++      ['TRACES', 'LOGS', ...Object.keys(METRIC_OWN)].flatMap((kind) =>
++        kind in METRIC_OWN
++          ? telemetryColumns(section, 'METRICS', kind)
++          : telemetryColumns(section, kind, 'SUM'),
++      ),
++    ),
++  ]
++    .sort()
++    .map((name) => ({ value: name, label: name }));
++
++const complexColumn: VisibleCondition = { field: 'column', in: COMPLEX };
++const keyName: TableColumn = {
++  label: 'Key name',
++  path: 'attribute_key',
++  control: 'text',
++  visibleIf: complexColumn,
++};
++
++export const telemetrySelectedColumns: TableColumn[] = [
++  {
++    label: 'Name',
++    path: 'column',
++    control: 'select',
++    telemetry: 'columns',
++    options: allOptions('columns'),
++    required: true,
++  },
++  keyName,
++];
++
++export const telemetryAggregatedColumns: TableColumn[] = [
++  {
++    label: 'Function',
++    path: 'function',
++    control: 'select',
++    defaultValue: 'COUNT',
++    options: ['min', 'max', 'avg', 'count', 'sum', 'percentile'].map((f) => ({
++      value: f.toUpperCase(),
++      label: f,
++    })),
++  },
++  {
++    label: 'Column',
++    path: 'column',
++    control: 'select',
++    telemetry: 'aggregated',
++    options: allOptions('aggregated'),
++    visibleIf: { field: 'function', ne: 'COUNT' },
++  },
++  {
++    label: 'Percentile',
++    path: 'parameters',
++    control: 'number',
++    visibleIf: { field: 'function', eq: 'PERCENTILE' },
++  },
++  { label: 'Alias', path: 'alias', control: 'text', required: true },
++];
++
++export const telemetryConditionColumns: TableColumn[] = [
++  { label: 'Label', path: 'formulaid', control: 'text' },
++  {
++    label: 'Column',
++    path: 'column',
++    control: 'select',
++    telemetry: 'conditions',
++    options: allOptions('conditions'),
++    required: true,
++  },
++  keyName,
++  {
++    label: 'Operator',
++    path: 'operator',
++    control: 'select',
++    telemetry: 'operator',
++    options: OPERATORS,
++    defaultValue: 'EQUAL',
++  },
++  {
++    label: 'Value',
++    path: 'value',
++    control: 'text',
++    visibleIf: { field: 'operator', ne: 'EXISTS' },
++  },
++];
++
++type Values = Record<string, FormValue>;
++type Obj = Record<string, FormValue>;
++
++const rows = (v: FormValue | undefined): Obj[] | null =>
++  Array.isArray(v) ? (v.filter((r) => r !== null && typeof r === 'object') as Obj[]) : null;
++
++/** Убирает неприменимые поля записей. Объект без правок запроса не трогается. */
++export function normalizeTelemetry(original: Values, current: Values): Values {
++  const keys = new Set([...Object.keys(original), ...Object.keys(current)]);
++  const touched = [...keys].some(
++    (k) => (k === 'type' || k.startsWith('query.')) && original[k] !== current[k],
++  );
++  if (!touched) return current;
++  const out = { ...current };
++  if (out['type'] !== 'TELEMETRY_QUERY') {
++    if (original['type'] !== 'TELEMETRY_QUERY') return current;
++    for (const key of Object.keys(out)) {
++      if (
++        key.startsWith('query.') ||
++        ['time_shift', 'lookback_limit', 'granularity'].includes(key)
++      ) {
++        delete out[key];
++      }
++    }
++    return out;
++  }
++  if (out['query.signal_type'] !== 'METRICS') delete out['query.metric_point_type'];
++  const map = (key: string, fix: (row: Obj) => void): void => {
++    const list = rows(out[key]);
++    if (list === null) return;
++    out[key] = list.map((row) => {
++      const next = { ...row };
++      fix(next);
++      return next;
++    });
++  };
++  const dropKey = (row: Obj): void => {
++    if (!COMPLEX.includes(String(row['column'] ?? ''))) delete row['attribute_key'];
++  };
++  map('query.columns', dropKey);
++  map('query.aggregated_columns', (row) => {
++    const fn = row['function'] ?? 'COUNT';
++    if (fn === 'COUNT') delete row['column'];
++    if (fn !== 'PERCENTILE') delete row['parameters'];
++  });
++  map('query.filter.conditions', (row) => {
++    dropKey(row);
++    const operator = row['operator'] ?? 'EQUAL';
++    if (operator === 'EXISTS') delete row['value'];
++    else if (row['value'] === undefined) row['value'] = '';
++  });
++  return out;
++}
++
++/** Тип перестал быть telemetry – блок `query` удаляется целиком, а не по полям. */
++export function telemetryOps(ops: EditOp[], original: Values, current: Values): EditOp[] {
++  if (original['type'] !== 'TELEMETRY_QUERY' || current['type'] === 'TELEMETRY_QUERY') return ops;
++  return [...ops.filter((op) => op.path[0] !== 'query'), { kind: 'remove', path: ['query'] }];
++}
+diff --git a/src/extension/properties.ts b/src/extension/properties.ts
+index 1e95c4f..d91f48c 100644
+--- a/src/extension/properties.ts
++++ b/src/extension/properties.ts
+@@ -46,6 +46,7 @@ import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
+ import { dropDefaults, prepareLayout } from '../core/form/prepare';
+ import { resolveOptions } from '../core/form/options';
+ import { normalizeObjectFilters } from '../core/forms/overrides';
++import { normalizeTelemetry, telemetryOps } from '../core/forms/telemetry';
+ import { parseDocument, formatForLanguage } from '../core/document';
+ import { createScriptEditor, type ScriptEditor } from './scriptEditor';
+ 
+@@ -445,7 +446,10 @@ export function createPropertiesProvider(
+           draft.current,
+         )
+       : draft.current;
+-    const current = normalizeObjectFilters(draft.original, edited, currentVersion());
++    const current = normalizeTelemetry(
++      draft.original,
++      normalizeObjectFilters(draft.original, edited, currentVersion()),
++    );
+     if (located.kind === 'template') {
+       // Пустое или совпадавшее Visible name следует за именем шаблона.
+       const before = draft.original['name'];
+@@ -454,7 +458,10 @@ export function createPropertiesProvider(
+         if (before !== undefined) current['name'] = current['template']!;
+       }
+     }
+-    const ops = createMissingParents(diffToOps(draft.original, current), located.value).map((op) => {
++    const ops = createMissingParents(
++      telemetryOps(diffToOps(draft.original, current), draft.original, current),
++      located.value,
++    ).map((op) => {
+       // Пустой объект-ссылку (`valuemap: {}`) не оставляем.
+       if (op.kind === 'remove' && (op.path[0] === 'valuemap' || op.path[0] === 'master_item')) {
+         op = { kind: 'remove', path: [op.path[0]] };
+diff --git a/src/webview/form/render.ts b/src/webview/form/render.ts
+index 0685178..fdceba2 100644
+--- a/src/webview/form/render.ts
++++ b/src/webview/form/render.ts
+@@ -28,6 +28,7 @@
+  * «Открыть крупно»); CodeMirror монтируется в webview (`editors.ts`),
+  * язык поля – `codeLang.ts`.
+  */
++import { telemetryColumns, telemetryOperators } from '../../core/forms/telemetry';
+ import { parseDelay, type CustomInterval } from './intervals';
+ import type {
+   FormLayout,
+@@ -366,6 +367,7 @@ const GROWING = new Set(['macro', 'value', 'description', 'name', 'expression',
+ function renderCellControl(
+   column: TableColumn,
+   record: Record<string, FormValue>,
++  context: Record<string, FormValue>,
+   id?: string,
+   version?: string,
+ ): string {
+@@ -387,7 +389,8 @@ function renderCellControl(
+       } />`;
+     }
+     case 'select': {
+-      const options = optionsHtml(column.options ?? [], value, version);
++      const current = value === '' ? (column.defaultValue ?? '') : value;
++      const options = optionsHtml(column.telemetry ? telemetryOptions(column, context) : (column.options ?? []), current, version);
+       return `<select name="${esc(column.path ?? '')}"${idAttr}${required}>${options}</select>`;
+     }
+     case 'number':
+@@ -410,8 +413,24 @@ function renderCellControl(
+   }
+ }
+ 
+-function renderCell(column: TableColumn, record: Record<string, FormValue>): string {
+-  return `<td>${renderCellControl(column, record)}</td>`;
++/** Опции select телеметрии по значениям формы и записи. */
++function telemetryOptions(column: TableColumn, context: Record<string, FormValue>): FormOption[] {
++  if (column.telemetry === 'operator') return telemetryOperators(scalarOf(context['column']));
++  const names = telemetryColumns(
++    column.telemetry!,
++    scalarOf(context['query.signal_type'] ?? 'TRACES'),
++    scalarOf(context['query.metric_point_type'] ?? 'SUM'),
++  );
++  const options = names.map((n) => ({ value: n, label: n }));
++  return context[column.path!] ? options : [{ value: '', label: '—' }, ...options];
++}
++
++function renderCell(
++  column: TableColumn,
++  record: Record<string, FormValue>,
++  context: Record<string, FormValue>,
++): string {
++  return `<td>${renderCellControl(column, record, context)}</td>`;
+ }
+ 
+ /** Поле формулы рядом с типом расчёта `evaltypePath`: активно только при `FORMULA`. */
+@@ -469,7 +488,7 @@ function renderRecords(
+       const cells = flat
+         .map((column) =>
+           columnVisible(column, context)
+-            ? arrow(column, '<td class="zbx-arrow">⇒</td>') + renderCell(column, record)
++            ? arrow(column, '<td class="zbx-arrow">⇒</td>') + renderCell(column, record, context)
+             : '<td></td>',
+         )
+         .join('');
+@@ -499,7 +518,7 @@ function renderRecords(
+                 scalarOf(context[column.path!]),
+               )
+             : '';
+-          return `<div class="nested-table-block zbx-inline-pair"><div class="nested-table-label">${esc(column.label)}</div>${renderCellControl(column, record)}${joined}</div>`;
++          return `<div class="nested-table-block zbx-inline-pair"><div class="nested-table-label">${esc(column.label)}</div>${renderCellControl(column, record, context)}${joined}</div>`;
+         })
+         .join('');
+       const nested = groups
+@@ -529,7 +548,7 @@ function renderRecords(
+ 
+ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
+   const stored = recordsOf(row.path === null ? undefined : values[row.path]);
+-  return renderRecords(row.path ?? row.id, row.columns ?? [], stored, row.id, {}, true);
++  return renderRecords(row.path ?? row.id, row.columns ?? [], stored, row.id, values, true);
+ }
+ 
+ /**
+@@ -644,7 +663,7 @@ function renderStepList(
+       const onFail = failValue !== '' && failValue !== '0' && failValue !== 'ORIGINAL_ERROR';
+       const supportsOnFail = stepSupportsOnFail(type);
+       const cell = (column: TableColumn | undefined, id?: string): string =>
+-        column === undefined ? '' : renderCellControl(column, record, id, version);
++        column === undefined ? '' : renderCellControl(column, record, record, id, version);
+       const failBlock =
+         supportsOnFail && failColumn !== undefined
+           ? `<div class="on-fail-options">` +
+diff --git a/src/webview/form/webview.ts b/src/webview/form/webview.ts
+index 5fc2499..d8bf6a5 100644
+--- a/src/webview/form/webview.ts
++++ b/src/webview/form/webview.ts
+@@ -173,6 +173,9 @@ const allTables = (container: HTMLElement): HTMLElement[] =>
+ 
+ let restoringFocus = false;
+ 
++/** Значения, от которых зависят списки колонок телеметрии. */
++const QUERY_KINDS = ['query.signal_type', 'query.metric_point_type'];
++
+ /** Путь в объекте для поля с фокусом (`overrides.0.filter.conditions.1.macro`). */
+ function fieldPathOf(el: HTMLElement): string | null {
+   const code = el.closest<HTMLElement>('.zbx-code-field');
+@@ -353,6 +356,8 @@ function editTableCell(
+   const loc = locOf(table);
+   const keepEmpty = el.getAttribute('aria-required') === 'true';
+   if (el instanceof HTMLSelectElement) forceFullRender = true; // меняет видимые колонки
++  // Percentile в файле – список из одного параметра.
++  if (loc.top === 'query.aggregated_columns' && leaf === 'parameters' && value !== '') value = [String(value)];
+   commitTable(loc.top, setCell(currentValues, loc, index, leaf, value, keepEmpty));
+ }
+ 
+@@ -717,6 +722,7 @@ function handleChange(e: Event): void {
+     return;
+   }
+   if (target.hasAttribute('data-modal') && e.type === 'input') return;
++  if (QUERY_KINDS.includes(name)) forceFullRender = true; // меняет списки колонок
+   // Поле формулы включается сразу, не дожидаясь ответа расширения.
+   const formula = target.parentElement?.querySelector<HTMLInputElement>(`[data-formula-of="${name}"]`);
+   if (formula) formula.disabled = target.value !== 'FORMULA';
+@@ -841,10 +847,10 @@ function tableShape(value: FormValue | undefined): string {
+       .sort()
+       .map((key) => [key, tableShape((value as Record<string, FormValue>)[key])] as const)
+       // Появление простого значения в пустом поле разметку не меняет.
+-      .filter(([key, shape]) => shape !== '.' || ['type', 'error_handler', 'operationobject', 'evaltype'].includes(key))
++      .filter(([key, shape]) => shape !== '.' || ['type', 'error_handler', 'operationobject', 'evaltype', ...QUERY_KINDS].includes(key))
+       // От этих значений зависит набор колонок override.
+       .map(([key, shape]) =>
+-        key === 'operationobject' || key === 'evaltype'
++        key === 'operationobject' || key === 'evaltype' || QUERY_KINDS.includes(key)
+           ? `${key}=${String((value as Record<string, FormValue>)[key])}`
+           : `${key}:${shape}`,
+       )
+diff --git a/test/unit/telemetry.test.ts b/test/unit/telemetry.test.ts
+new file mode 100644
+index 0000000..a9b395f
+--- /dev/null
++++ b/test/unit/telemetry.test.ts
+@@ -0,0 +1,96 @@
++import { describe, expect, it } from 'vitest';
++import { createMissingParents, diffToOps, locateObjects } from '../../src/core/form/locate';
++import { applyEdits } from '../../src/core/edit';
++import { normalizeObjectFilters } from '../../src/core/forms/overrides';
++import {
++  normalizeTelemetry,
++  telemetryColumns,
++  telemetryOps,
++  telemetryOperators,
++} from '../../src/core/forms/telemetry';
++import { validateDocumentCore } from '../../src/extension/diagnostics';
++
++type Values = Record<string, any>;
++
++const text = `zabbix_export:
++  version: '8.0'
++  templates:
++    - uuid: 7df96b18c230490a9a0a9e2307226338
++      template: T
++      name: T
++      groups:
++        - name: Templates
++      items:
++        - uuid: 1ab45c2e230490a9a0a9e230722633aa
++          name: I
++          key: i
++`;
++
++/** Тот же путь, что «Применить» в форме. */
++function apply(source: string, original: Values, next: Values): string {
++  const item = locateObjects(source).find((o) => o.kind === 'item')!;
++  const current = normalizeTelemetry(original, normalizeObjectFilters(original, next, '8.0'));
++  const ops = createMissingParents(
++    telemetryOps(diffToOps(original, current), original, current),
++    item.value,
++  ).map((op) => ({ ...op, path: [...item.editPath, ...op.path] }));
++  const result = applyEdits(source, ops, { schemasDir: 'schemas', version: '8.0' });
++  expect(result.skipped).toEqual([]);
++  return result.text;
++}
++const errors = (source: string): string[] =>
++  validateDocumentCore(source, 'schemas').diagnostics.map((d) => d.message);
++
++const cases = [
++  ['TRACES', undefined],
++  ['LOGS', undefined],
++  ['METRICS', 'SUM'],
++  ['METRICS', 'GAUGE'],
++  ['METRICS', 'HISTOGRAM'],
++  ['METRICS', 'EXPONENTIAL_HISTOGRAM'],
++] as const;
++
++describe.each(cases)('telemetry %s %s', (signal, metric) => {
++  it('каждая колонка, функция и оператор дают валидный файл', () => {
++    const names = (s: 'columns' | 'aggregated' | 'conditions'): string[] =>
++      telemetryColumns(s, signal, metric ?? 'SUM');
++    const values: Values = {
++      'type': 'TELEMETRY_QUERY',
++      'query.signal_type': signal,
++      ...(metric ? { 'query.metric_point_type': metric } : {}),
++      'query.columns': names('columns').map((column) => ({ column, attribute_key: 'k' })),
++      'query.aggregated_columns': [
++        { alias: 'n', column: 'x' },
++        { function: 'PERCENTILE', column: names('aggregated')[0], parameters: ['95'], alias: 'p' },
++        ...names('aggregated').map((column) => ({ function: 'MAX', column, alias: column })),
++      ],
++      'query.filter.evaltype': 'FORMULA',
++      'query.filter.formula': 'A',
++      'query.filter.conditions': names('conditions').flatMap((column) =>
++        telemetryOperators(column).map((o) => ({
++          column,
++          attribute_key: 'k',
++          operator: o.value,
++          value: '1',
++        })),
++      ),
++    };
++    const result = apply(text, {}, values);
++    expect(result).toContain('signal_type');
++    expect(errors(result)).toEqual([]);
++  });
++});
++
++describe('смена типа айтема', () => {
++  it('убирает блок query целиком', () => {
++    const original: Values = {
++      'type': 'TELEMETRY_QUERY',
++      'query.aggregated_columns': [{ alias: 'n' }],
++      'time_shift': '1m',
++    };
++    const added = apply(text, {}, original);
++    const back = apply(added, original, { ...original, type: 'TRAP' });
++    expect(back).not.toMatch(/query|time_shift/);
++    expect(errors(back)).toEqual([]);
++  });
++});
+diff --git a/test/webview/interaction.test.ts b/test/webview/interaction.test.ts
+index 8f5e847..d432434 100644
+--- a/test/webview/interaction.test.ts
++++ b/test/webview/interaction.test.ts
+@@ -149,7 +149,9 @@ describe('таблицы: Add / Remove / правка ячейки', () => {
+ 
+   it('правка ячейки шлёт всю таблицу по пути поля, а не «tag»', () => {
+     const h = open('template', { tags: [{ tag: 'a', value: '1' }, { tag: 'b' }] });
+-    const input = h.doc.querySelectorAll<HTMLInputElement>('#tags-tab tr.form_row input[name="tag"]')[1];
++    const input = h.doc.querySelectorAll<HTMLInputElement>(
++      '#tags-tab tr.form_row input[name="tag"]',
++    )[1];
+     input.value = 'bb';
+     h.change(input);
+     expect(edits(h).at(-1)).toMatchObject({
+@@ -160,11 +162,21 @@ describe('таблицы: Add / Remove / правка ячейки', () => {
+   });
+ 
+   it('эхо state не затирает значения ячеек (мягкое обновление)', () => {
+-    const h = open('template', { tags: [{ tag: 'a', value: '1' }, { tag: 'b', value: '2' }] });
+-    h.state({ tags: [{ tag: 'a', value: '1' }, { tag: 'b', value: '2' }] });
+-    const values = [...h.doc.querySelectorAll<HTMLTextAreaElement>('#tags-tab textarea[name="value"]')].map(
+-      (i) => i.value,
+-    );
++    const h = open('template', {
++      tags: [
++        { tag: 'a', value: '1' },
++        { tag: 'b', value: '2' },
++      ],
++    });
++    h.state({
++      tags: [
++        { tag: 'a', value: '1' },
++        { tag: 'b', value: '2' },
++      ],
++    });
++    const values = [
++      ...h.doc.querySelectorAll<HTMLTextAreaElement>('#tags-tab textarea[name="value"]'),
++    ].map((i) => i.value);
+     expect(values).toEqual(['1', '2']);
+   });
+ });
+@@ -203,7 +215,9 @@ describe('препроцессинг', () => {
+     expect(h.doc.querySelectorAll('.preprocessing-list-item')).toHaveLength(3);
+   });
+ 
+-  const items = (h: Harness) => [...h.doc.querySelectorAll<HTMLElement>('.preprocessing-list-item')];
++  const items = (h: Harness) => [
++    ...h.doc.querySelectorAll<HTMLElement>('.preprocessing-list-item'),
++  ];
+   const fire = (h: Harness, el: Element, type: string, clientY = 0): void => {
+     el.dispatchEvent(new h.win.MouseEvent(type, { bubbles: true, cancelable: true, clientY }));
+   };
+@@ -309,7 +323,9 @@ describe('параметры шагов препроцессинга', () => {
+   });
+ 
+   it('CSV: чекбокс header row пишет 1/0', () => {
+-    const h = open('item', { preprocessing: [{ type: 'CSV_TO_JSON', parameters: [',', '', '0'] }] });
++    const h = open('item', {
++      preprocessing: [{ type: 'CSV_TO_JSON', parameters: [',', '', '0'] }],
++    });
+     const box = stepEl(h).querySelector<HTMLInputElement>('input[name="parameters[2]"]')!;
+     box.checked = true;
+     h.change(box);
+@@ -331,14 +347,21 @@ describe('параметры шагов препроцессинга', () => {
+     const steps = [{ type: 'REGEX', parameters: ['a', 'b'] }];
+     const h = open('item', { preprocessing: steps as never });
+     h.state({ preprocessing: steps as never });
+-    const vals = [...stepEl(h).querySelectorAll<HTMLInputElement>('input[name^="parameters["]')].map((i) => i.value);
++    const vals = [
++      ...stepEl(h).querySelectorAll<HTMLInputElement>('input[name^="parameters["]'),
++    ].map((i) => i.value);
+     expect(vals).toEqual(['a', 'b']);
+   });
+ 
+   it('Custom on fail: выбор DISCARD_VALUE убирает error_handler_params', () => {
+     const h = open('item', {
+       preprocessing: [
+-        { type: 'MULTIPLIER', parameters: ['1'], error_handler: 'CUSTOM_VALUE', error_handler_params: '0' },
++        {
++          type: 'MULTIPLIER',
++          parameters: ['1'],
++          error_handler: 'CUSTOM_VALUE',
++          error_handler_params: '0',
++        },
+       ],
+     });
+     const select = stepEl(h).querySelector<HTMLSelectElement>('select[name="error_handler"]')!;
+@@ -352,8 +375,11 @@ describe('параметры шагов препроцессинга', () => {
+ 
+ describe('вкладка Item: состав полей зависит от type', () => {
+   const rowIds = (h: Harness): string[] =>
+-    [...h.doc.querySelectorAll<HTMLElement>('#item-tab .form-grid > *')].map((el) => el.id || el.className);
+-  const has = (h: Harness, name: string): boolean => h.doc.querySelector(`[name="${name}"]`) !== null;
++    [...h.doc.querySelectorAll<HTMLElement>('#item-tab .form-grid > *')].map(
++      (el) => el.id || el.className,
++    );
++  const has = (h: Harness, name: string): boolean =>
++    h.doc.querySelector(`[name="${name}"]`) !== null;
+ 
+   it('смена type + ответ расширения перестраивает поля (SNMP agent → snmp_oid)', () => {
+     const h = open('item', { type: 'ZABBIX_PASSIVE', key: 'k' });
+@@ -402,7 +428,13 @@ describe('вкладка Item: состав полей зависит от type'
+ describe('редактор JavaScript-шага в отдельной вкладке VS Code', () => {
+   const step = { type: 'JAVASCRIPT', parameters: ['return 1;'] };
+   const requests = (h: Harness) => h.posted.filter((m) => m.type === 'edit-script') as any[];
+-  const result = (h: Harness, requestId: number, value: string, nodeId = 'n1', final = true): void => {
++  const result = (
++    h: Harness,
++    requestId: number,
++    value: string,
++    nodeId = 'n1',
++    final = true,
++  ): void => {
+     h.win.dispatchEvent(
+       new h.win.MessageEvent('message', {
+         data: { type: 'script-result', requestId, nodeId, value, final },
+@@ -503,7 +535,9 @@ describe('редактор JavaScript-шага в отдельной вклад
+     result(h, requestId, 'draft 2', 'n1', false);
+     expect((edits(h).at(-1)!.value as any)[0].parameters).toEqual(['draft 2']);
+     h.state({ preprocessing: edits(h).at(-1)!.value as never });
+-    expect(h.doc.querySelector<HTMLTextAreaElement>('textarea[name="parameters[0]"]')!.value).toBe('draft 2');
++    expect(h.doc.querySelector<HTMLTextAreaElement>('textarea[name="parameters[0]"]')!.value).toBe(
++      'draft 2',
++    );
+     expect(syncs(h)).toHaveLength(0);
+     // после промежуточных правок запрос жив: итоговый Apply/Discard всё ещё применяется
+     result(h, requestId, 'final', 'n1', true);
+@@ -541,8 +575,6 @@ describe('редактор JavaScript-шага в отдельной вклад
+     expect(field.value).toBe('return 5;\nreturn 6;');
+     expect(field.rows).toBe(3);
+   });
+-
+-
+ });
+ 
+ describe('зависимости триггера', () => {
+@@ -550,7 +582,11 @@ describe('зависимости триггера', () => {
+     const h = open('trigger', {});
+     const layout = {
+       ...layoutForKind('trigger')!,
+-      completions: { macros: [], keys: [], triggers: [{ name: 'CPU high', expression: 'b>1', recovery_expression: '' }] },
++      completions: {
++        macros: [],
++        keys: [],
++        triggers: [{ name: 'CPU high', expression: 'b>1', recovery_expression: '' }],
++      },
+     };
+     h.win.dispatchEvent(
+       new h.win.MessageEvent('message', {
+@@ -561,7 +597,10 @@ describe('зависимости триггера', () => {
+     select.value = '0';
+     h.change(select);
+     expect(edits(h)).toContainEqual(
+-      expect.objectContaining({ path: 'dependencies', value: [{ name: 'CPU high', expression: 'b>1' }] }),
++      expect.objectContaining({
++        path: 'dependencies',
++        value: [{ name: 'CPU high', expression: 'b>1' }],
++      }),
+     );
+   });
+ });
+@@ -584,10 +623,14 @@ describe('overrides', () => {
+ 
+   it('показывает фильтр, теги и чекбокс Stop processing', () => {
+     const h = open('discovery-rule', { overrides });
+-    expect(tableOf(h, 'filter.conditions').querySelector<HTMLTextAreaElement>('[name="macro"]')!.value).toBe('{#A}');
++    expect(
++      tableOf(h, 'filter.conditions').querySelector<HTMLTextAreaElement>('[name="macro"]')!.value,
++    ).toBe('{#A}');
+     expect(tableOf(h, 'tags').querySelector<HTMLInputElement>('[name="tag"]')!.value).toBe('t');
+     expect(h.doc.querySelector<HTMLInputElement>('input[name="stop"]')!.type).toBe('checkbox');
+-    expect(h.doc.querySelector<HTMLSelectElement>('select[name="discover"]')!.value).toBe('NO_DISCOVER');
++    expect(h.doc.querySelector<HTMLSelectElement>('select[name="discover"]')!.value).toBe(
++      'NO_DISCOVER',
++    );
+     expect(h.doc.querySelector('#overrides-tab')!.textContent).not.toContain('[object Object]');
+   });
+ 
+@@ -625,10 +668,15 @@ describe('overrides', () => {
+     const h = open('discovery-rule', {
+       overrides: [{ name: 'f', filter: { conditions: [{ macro: '{#A}' }, { macro: '{#B}' }] } }],
+     });
+-    const select = h.doc.querySelector<HTMLSelectElement>('#overrides-tab select[name="filter.evaltype"]')!;
++    const select = h.doc.querySelector<HTMLSelectElement>(
++      '#overrides-tab select[name="filter.evaltype"]',
++    )!;
+     select.value = 'FORMULA';
+     h.change(select);
+-    expect(last(h)[0].filter).toMatchObject({ evaltype: 'FORMULA', conditions: [{ formulaid: 'A' }, { formulaid: 'B' }] });
++    expect(last(h)[0].filter).toMatchObject({
++      evaltype: 'FORMULA',
++      conditions: [{ formulaid: 'A' }, { formulaid: 'B' }],
++    });
+   });
+ 
+   it('Type of calculation – внутри override и только при нескольких условиях', () => {
+@@ -637,9 +685,13 @@ describe('overrides', () => {
+     const two = structuredClone(overrides) as any[];
+     two[0].filter.conditions.push({ macro: '{#B}', value: 'y' });
+     const h = open('discovery-rule', { overrides: two });
+-    const select = h.doc.querySelector<HTMLSelectElement>('#overrides-tab select[name="filter.evaltype"]')!;
++    const select = h.doc.querySelector<HTMLSelectElement>(
++      '#overrides-tab select[name="filter.evaltype"]',
++    )!;
+     expect(select.closest('tr')!.classList.contains('form_row-details')).toBe(true);
+-    const formula = select.parentElement!.querySelector<HTMLInputElement>('input[name="filter.formula"]')!;
++    const formula = select.parentElement!.querySelector<HTMLInputElement>(
++      'input[name="filter.formula"]',
++    )!;
+     expect(formula.disabled).toBe(true);
+     select.value = 'FORMULA';
+     h.change(select);
+@@ -649,13 +701,17 @@ describe('overrides', () => {
+     expect(formula.disabled).toBe(true);
+     expect(last(h)[0].filter.evaltype).toBe('OR');
+     select.focus();
+-    expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe('overrides.0.filter.evaltype');
++    expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe(
++      'overrides.0.filter.evaltype',
++    );
+   });
+ 
+   it('фокус на поле сообщает его путь', () => {
+     const h = open('discovery-rule', { overrides });
+     tableOf(h, 'tags').querySelector<HTMLInputElement>('[name="tag"]')!.focus();
+-    expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe('overrides.0.operations.0.tags.0.tag');
++    expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe(
++      'overrides.0.operations.0.tags.0.tag',
++    );
+   });
+ });
+ 
+@@ -663,10 +719,64 @@ describe('фильтр правила обнаружения', () => {
+   it('формула в одной строке с типом расчёта и активна только для Custom expression', () => {
+     const h = open('discovery-rule', {});
+     const select = h.doc.querySelector<HTMLSelectElement>('select[name="filter.evaltype"]')!;
+-    const formula = select.parentElement!.querySelector<HTMLInputElement>('input[name="filter.formula"]')!;
++    const formula = select.parentElement!.querySelector<HTMLInputElement>(
++      'input[name="filter.formula"]',
++    )!;
+     expect(formula.disabled).toBe(true);
+     h.state({ 'filter.evaltype': 'FORMULA', 'filter.formula': 'A' });
+-    const after = h.doc.querySelector<HTMLInputElement>('#lldrule-filters-tab input[name="filter.formula"]')!;
++    const after = h.doc.querySelector<HTMLInputElement>(
++      '#lldrule-filters-tab input[name="filter.formula"]',
++    )!;
+     expect([after.disabled, after.value]).toEqual([false, 'A']);
+   });
+ });
++
++describe('telemetry query', () => {
++  const values = {
++    'type': 'TELEMETRY_QUERY',
++    'query.signal_type': 'LOGS',
++    'query.columns': [{ column: 'Body' }],
++    'query.aggregated_columns': [{ alias: 'n' }],
++    'query.filter.conditions': [
++      { column: 'LogAttributes', attribute_key: 'k', operator: 'EXISTS' },
++    ],
++  };
++  const table = (h: Harness, name: string): HTMLElement =>
++    h.doc.querySelector<HTMLElement>(`table[data-field-name="${name}"]`)!;
++  const options = (el: Element): string[] =>
++    Array.from(el.querySelectorAll('option')).map((o) => o.value);
++
++  it('колонки, операторы и поля записи зависят от выбора', () => {
++    const h = open('item', values);
++    expect(options(table(h, 'query.columns').querySelector('select')!)).toContain('Body');
++    expect(table(h, 'query.columns').querySelector('[name="attribute_key"]')).toBeNull();
++    const aggregated = table(h, 'query.aggregated_columns');
++    expect(aggregated.querySelector<HTMLSelectElement>('[name="function"]')!.value).toBe('COUNT');
++    expect(aggregated.querySelector('[name="column"]')).toBeNull();
++    const conditions = table(h, 'query.filter.conditions');
++    expect(options(conditions.querySelector('[name="operator"]')!)).toEqual([
++      'EQUAL',
++      'NOT_EQUAL',
++      'EXISTS',
++    ]);
++    expect(conditions.querySelector('[name="value"]')).toBeNull();
++  });
++
++  it('percentile пишется списком, смена категории перестраивает списки', () => {
++    const h = open('item', {
++      ...values,
++      'query.aggregated_columns': [{ function: 'PERCENTILE', column: 'Timestamp', alias: 'p' }],
++    });
++    const input = table(h, 'query.aggregated_columns').querySelector<HTMLInputElement>(
++      '[name="parameters"]',
++    )!;
++    input.value = '95';
++    h.change(input);
++    expect((edits(h).at(-1)!.value as any)[0].parameters).toEqual(['95']);
++    const category = h.doc.querySelector<HTMLSelectElement>('select[name="query.signal_type"]')!;
++    category.value = 'TRACES';
++    h.change(category);
++    h.state({ ...values, 'query.signal_type': 'TRACES' });
++    expect(options(table(h, 'query.columns').querySelector('select')!)).toContain('SpanName');
++  });
++});

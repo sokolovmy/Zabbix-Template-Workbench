@@ -65,6 +65,8 @@
 
     npm install
     npm run build            # esbuild → dist/
+    npm run build:prod       # то же с минификацией, без карт кода
+    npm run clean            # удалить dist/
     npm run typecheck
     npm run test:unit
     npm run test:integration
