@@ -1,3 +1,0 @@
-Выполни подзадачу F1. Читай только docs/AGENTS.md и docs/tasks/F1.md
-(+ файлы из их раздела «Читать»). В конце запиши docs/handoff/F1.md
-и обнови docs/DECISIONS.md при расхождениях. Пройти npm run format:check.
