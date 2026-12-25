@@ -1,6 +1,6 @@
 /** Подсказки в файле шаблона (YAML, XML, JSON): `key`, `master_item.key`, `units`. */
 import { templateHosts } from '../core/complete/hosts';
-import { suggest } from '../core/complete/suggest';
+import { suggest, userMacros } from '../core/complete/suggest';
 import { macrosAt } from '../core/complete/scope';
 import { ITEM_KEYS, UNITS } from '../core/complete/values';
 import { locateObjects, valueAtPath } from '../core/form/locate';
@@ -24,20 +24,28 @@ const EXPRESSION: Record<string, RegExp> = {
 const MASTER = /(?:master_item:|<master_item>|"master_item"\s*:\s*\{)\s*$/;
 const TYPE = /(?:^\s*type:\s*|<type>|"type"\s*:\s*")(\w+)/m;
 
-export function templateValues(text: string, offset: number, language: string): TemplateValues | null {
+export function templateValues(
+  text: string,
+  offset: number,
+  language: string,
+  explicit = false,
+): TemplateValues | null {
   const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
   const line = text.slice(lineStart, offset);
-  const macro = /\{#[A-Z0-9_.]*$/.exec(line)?.[0];
+  const macro = /\{[#$][A-Z0-9_.]*$/.exec(line)?.[0];
   if (macro !== undefined) {
     // Без недописанного макроса документ разбирается (иначе `{` ломает YAML).
     const clean = text.slice(0, offset - macro.length) + text.slice(offset);
-    return { typed: macro, values: macrosAt(clean, offset - macro.length) };
+    const values = macro.startsWith('{$') ? userMacros(text) : macrosAt(clean, offset - macro.length);
+    return { typed: macro, values: values.filter((v) => v.startsWith(macro)) };
   }
   const expr = EXPRESSION[language]?.exec(line)?.[1];
   if (expr !== undefined) {
     // Недописанная строка может ломать разбор – убираем начатое значение.
     const clean = text.slice(0, offset - expr.length) + text.slice(offset);
-    const found = suggest(expr, 'expression', { macros: [], keys: [], hosts: templateHosts(clean) });
+    const macros = [...macrosAt(clean, offset - expr.length), ...userMacros(text)];
+    const data = { macros, keys: [], hosts: templateHosts(clean) };
+    const found = suggest(expr, 'expression', data, explicit);
     return found ? { typed: found.typed, values: found.options } : null;
   }
   const match = FIELD[language]?.exec(line);

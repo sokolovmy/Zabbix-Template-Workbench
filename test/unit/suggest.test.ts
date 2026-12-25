@@ -9,7 +9,7 @@ describe('автодополнение', () => {
     ['var a = "{#F', 'javascript', '{#FSNAME}'],
     ['var a = {', 'javascript', '{#FSNAME}'],
     ['Zabbix.l', 'javascript', 'Zabbix.log('],
-    ['1 + la', 'formula', 'last('],
+    ['1 + la', 'formula', 'last'],
     ['last(//vfs', 'formula', '//vfs.fs.size'],
   ])('%s', (before, language, expected) => {
     expect(suggest(before, language, data)?.options).toContain(expected);

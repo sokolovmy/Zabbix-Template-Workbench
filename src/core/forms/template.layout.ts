@@ -101,7 +101,7 @@ const tagsTabRows: FormRow[] = [
     path: 'tags',
     control: 'table',
     width: 'full',
-    since: '5.4',
+    since: '5.0',
     columns: [
       { label: 'Name', path: 'tag', control: 'text', required: true },
       { label: 'Value', path: 'value', control: 'text' },
@@ -141,7 +141,7 @@ const valuemapTabRows: FormRow[] = [
         path: 'mappings',
         control: 'table',
         columns: [
-          { label: 'Type', path: 'type', control: 'select', options: MAPPING_TYPE_OPTIONS },
+          { label: 'Type', path: 'type', control: 'select', options: MAPPING_TYPE_OPTIONS, since: '6.0' },
           { label: 'Value', path: 'value', control: 'text' },
           { label: 'Mapped To', path: 'newvalue', control: 'text' },
         ],

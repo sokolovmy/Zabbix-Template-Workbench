@@ -34,7 +34,7 @@ medium → medium, standard → standard, big → full.
 
 | #   | id   | label | path | control | width | required | since | visibility |
 | --- | ---- | ----- | ---- | ------- | ----- | -------- | ----- | ---------- |
-| 1   | tags | Tags  | tags | table   | full  |          | 5.4   | —          |
+| 1   | tags | Tags  | tags | table   | full  |          | 5.0   | —          |
 
 Колонки: Name (`tag`, обязательна), Value (`value`).
 

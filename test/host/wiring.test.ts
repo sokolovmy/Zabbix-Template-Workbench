@@ -172,7 +172,7 @@ describe('X2c: дерево, форма и применение в xml и json',
       expect(Object.keys(state!.values ?? {}).length).toBeGreaterThan(0);
     });
 
-    it(`${lang}: «Применить» вызывает applyEdit с правкой`, async () => {
+    it(`${lang}: правка в форме сразу пишется в документ`, async () => {
       const text = read(file);
       const doc = new fake.FakeDocument(lang, text);
       fake.documents.push(doc);
@@ -187,10 +187,10 @@ describe('X2c: дерево, форма и применение в xml и json',
       const view = fake.webviews[0];
       expect(view?.messageHandler, 'обработчик сообщений').toBeDefined();
       view!.messageHandler!({ type: 'edit', nodeId: item!.id, path: 'name', value: 'T2' });
-      view!.messageHandler!({ type: 'apply' });
       await new Promise((r) => setTimeout(r, 50));
       expect(fake.appliedEdits.length, 'applyEdit не вызван').toBeGreaterThan(0);
       expect(fake.appliedEdits[0].ops.length).toBeGreaterThan(0);
+      expect(doc.getText()).toContain('T2');
     });
   }
 });

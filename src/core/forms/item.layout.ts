@@ -43,9 +43,9 @@ const TYPE_OPTIONS: FormOption[] = [
   { value: 'JMX', label: 'JMX agent' },
   { value: 'CALCULATED', label: 'Calculated' },
   { value: 'DEPENDENT', label: 'Dependent item' },
-  { value: 'SCRIPT', label: 'Script' },
-  { value: 'BROWSER', label: 'Browser' },
-  { value: 'TELEMETRY_QUERY', label: 'Telemetry query' },
+  { value: 'SCRIPT', label: 'Script', since: '5.2' },
+  { value: 'BROWSER', label: 'Browser', since: '7.0' },
+  { value: 'TELEMETRY_QUERY', label: 'Telemetry query', since: '8.0' },
 ];
 
 const VALUE_TYPE_OPTIONS: FormOption[] = [
@@ -54,8 +54,8 @@ const VALUE_TYPE_OPTIONS: FormOption[] = [
   { value: 'CHAR', label: 'Character' },
   { value: 'LOG', label: 'Log' },
   { value: 'TEXT', label: 'Text' },
-  { value: 'BINARY', label: 'Binary' },
-  { value: 'JSON', label: 'JSON' },
+  { value: 'BINARY', label: 'Binary', since: '7.0' },
+  { value: 'JSON', label: 'JSON', since: '8.0' },
 ];
 
 const HTTP_AUTHTYPE_OPTIONS: FormOption[] = [
@@ -258,7 +258,7 @@ export const itemTabRows: FormRow[] = [
     since: '5.0',
     options: [
       { value: 'RAW', label: 'Raw data' },
-      { value: 'JSON', label: 'JSON data' },
+      { value: 'JSON', label: 'JSON data', since: '8.0' },
       { value: 'XML', label: 'XML data' },
     ],
   },
@@ -803,7 +803,7 @@ export const PREPROCESSING_TYPE_OPTIONS: FormOption[] = [
   { value: 'XMLPATH', label: 'XML XPath', group: 'Structured data' },
   { value: 'JSONPATH', label: 'JSONPath', group: 'Structured data' },
   { value: 'CSV_TO_JSON', label: 'CSV to JSON', group: 'Structured data' },
-  { value: 'XML_TO_JSON', label: 'XML to JSON', group: 'Structured data', since: '6.0' },
+  { value: 'XML_TO_JSON', label: 'XML to JSON', group: 'Structured data', since: '5.4' },
   { value: 'SNMP_WALK_VALUE', label: 'SNMP walk value', group: 'SNMP', since: '6.4' },
   { value: 'SNMP_WALK_TO_JSON', label: 'SNMP walk to JSON', group: 'SNMP', since: '6.4' },
   { value: 'SNMP_GET_VALUE', label: 'SNMP get value', group: 'SNMP', since: '7.0' },

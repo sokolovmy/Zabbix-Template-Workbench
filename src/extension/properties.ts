@@ -7,7 +7,7 @@
  * Черновик (контракт `src/core/form/draft.ts`) помнит ID узла, версию и
  * исходные значения; при переключении узлов черновики сохраняются. Если те же
  * поля изменились в тексте – диалог «Взять из документа» / «Оставить моё».
- * При «Применить» с изменённым ключом/именем/шаблоном ссылки из индекса (S2)
+ * При правке с изменённым ключом/именем/шаблоном ссылки из индекса (S2)
  * обновляются в том же `WorkspaceEdit` (карточка F3).
  */
 import { scopedMacros } from '../core/complete/scope';
@@ -37,12 +37,12 @@ import {
   clearDraft,
   createDraft,
   isDirty,
-  resolveConflicts,
   setFieldValue,
-  syncDraft,
   type Draft,
 } from '../core/form/draft';
 import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
+import { isLegacy, legacyOps, legacyValue, legacyLayout } from '../core/form/legacy';
+import { dependencyOps } from '../core/form/dependencies';
 import { dropDefaults, prepareLayout } from '../core/form/prepare';
 import { resolveOptions } from '../core/form/options';
 import { normalizeObjectFilters } from '../core/forms/overrides';
@@ -50,7 +50,6 @@ import { normalizeTelemetry, telemetryOps } from '../core/forms/telemetry';
 import { parseDocument, formatForLanguage } from '../core/document';
 import { createScriptEditor, type ScriptEditor } from './scriptEditor';
 
-const CONTEXT_DRAFT = 'zabbixTemplateWorkbench.draft';
 
 const EMPTY_PLAN: RenamePlan = { updates: [], skipped: [] };
 
@@ -155,8 +154,6 @@ export function createPropertiesProvider(
   vscode: typeof import('vscode'),
   extensionPath: string,
 ): PropertiesProvider & {
-  apply: () => Promise<void>;
-  revert: () => Promise<void>;
   isFieldCursor: (doc: vscodeNs.TextDocument, offset: number) => boolean;
   scriptEditor: ScriptEditor;
 } {
@@ -241,9 +238,9 @@ export function createPropertiesProvider(
     if (!located) return null;
     const kind = formKindForNodeKind(located.kind);
     if (!kind) return null;
-    const layout = layoutForKind(kind);
+    const layout = legacyLayout(layoutForKind(kind)!, currentVersion());
     if (!layout) return null;
-    return { layout, values: buildValues(layout, located.value) };
+    return { layout, values: buildValues(layout, legacyValue(currentText(), located, currentVersion())) };
   }
 
   function ensureDraft(nodeId: string): Draft {
@@ -273,7 +270,7 @@ export function createPropertiesProvider(
       kind = found;
       kindByNode.set(selectedNode, kind);
     }
-    const layout = layoutForKind(kind);
+    const layout = legacyLayout(layoutForKind(kind)!, currentVersion());
     if (!layout) {
       void webview.webview.postMessage({
         type: 'state',
@@ -285,7 +282,7 @@ export function createPropertiesProvider(
       });
       return;
     }
-    const values = draft ? draft.current : buildValues(layout, located!.value);
+    const values = draft ? draft.current : buildValues(layout, legacyValue(currentText(), located!, currentVersion()));
     const prepared = prepareLayout(layout, currentText(), selectedNode, currentVersion());
     void webview.webview.postMessage({
       type: 'state',
@@ -304,11 +301,7 @@ export function createPropertiesProvider(
     void webview.webview.postMessage({ type: 'diagnostics', entries: [] });
   }
 
-  function updateContext(): void {
-    const dirty =
-      selectedNode !== null && drafts.has(selectedNode) && isDirty(drafts.get(selectedNode)!);
-    void vscode.commands.executeCommand('setContext', CONTEXT_DRAFT, dirty);
-  }
+
 
   /** Синхронизировать черновик выбранного узла с новым текстом. */
   function syncSelected(): void {
@@ -321,63 +314,34 @@ export function createPropertiesProvider(
       }
       return;
     }
-    const draft = drafts.get(selectedNode);
-    if (!draft) {
-      pushState(); // правок в форме нет – просто показываем новые значения
-      return;
-    }
-    const docValues = documentValues(selectedNode);
-    if (!docValues) return;
-    const result = syncDraft(draft, docValues);
-    drafts.set(selectedNode, result.draft);
-    if (result.conflicts.length > 0) {
-      void resolveConflict(result.conflicts);
-    }
+    // Документ изменён не формой (текст, undo): прав документ.
+    drafts.clear();
     pushState();
-    updateContext();
-  }
-
-  let asking = false; // пока вопрос открыт, новые правки документа его не дублируют
-
-  async function resolveConflict(conflicts: string[]): Promise<void> {
-    const nodeId = selectedNode;
-    if (nodeId === null || asking) return;
-    asking = true;
-    const choice = await vscode.window.showInformationMessage(
-      `Fields changed in the document: ${conflicts.join(', ')}. Use the document version or keep mine?`,
-      { modal: false },
-      'Use document',
-      'Keep mine',
-    );
-    asking = false;
-    const draft = drafts.get(nodeId);
-    if (choice === undefined || !draft) return;
-    // Пока вопрос был открыт, документ мог измениться: берём свежие значения.
-    const docValues = documentValues(nodeId);
-    if (!docValues) return;
-    drafts.set(
-      nodeId,
-      resolveConflicts(draft, conflicts, docValues, choice === 'Use document' ? 'document' : 'mine'),
-    );
-    pushState();
-    updateContext();
   }
 
   function documentValues(nodeId: string): Record<string, FormValue> | null {
     const located = locateObject(currentText(), nodeId);
     if (!located) return null;
     const kind = formKindForNodeKind(located.kind);
-    const layout = kind ? layoutForKind(kind) : null;
-    return layout ? buildValues(layout, located.value) : {};
+    const layout = kind ? legacyLayout(layoutForKind(kind)!, currentVersion()) : null;
+    return layout ? buildValues(layout, legacyValue(currentText(), located, currentVersion())) : {};
   }
 
   function selectNode(nodeId: string | null): void {
+    // 5.0/5.2: узел глобального value map открывается вкладкой шаблона.
+    if (nodeId?.startsWith('valuemap') && isLegacy(currentVersion())) {
+      const template = locateObjects(currentText()).find((o) => o.kind === 'template');
+      if (template && locateObject(currentText(), nodeId)?.kind === 'valuemap') {
+        selectNode(template.nodeId);
+        void webview?.webview.postMessage({ type: 'activate-tab', tab: 'valuemap-tab' });
+        return;
+      }
+    }
     selectedNode = nodeId;
     // Черновик создаётся при первом изменении; состояние формы – из
     // черновика, если он есть, иначе из документа.
     pushState();
     pushDiagnostics();
-    updateContext();
   }
 
   function handleTreeSelection(nodeId: string | null): void {
@@ -414,7 +378,6 @@ export function createPropertiesProvider(
     if (parseDocument(doc.getText(), doc.languageId).version === null) {
       drafts.clear();
       pushState();
-      updateContext();
       return;
     }
     if (suppressSync) return;
@@ -427,21 +390,38 @@ export function createPropertiesProvider(
     drafts.clear();
     selectedNode = null;
     pushState();
-    updateContext();
   }
 
-  async function apply(): Promise<void> {
-    if (selectedNode === null || !activeDoc) return;
-    const draft = drafts.get(selectedNode);
+  /** Узлы без uuid адресуются по имени: после переименования ID меняется. */
+  const renamed = new Map<string, string>();
+  let queue: Promise<void> = Promise.resolve();
+
+  function enqueue(nodeId: string, field: string, value: FormValue): void {
+    queue = queue
+      .then(async () => {
+        let id = nodeId;
+        while (!locateObject(currentText(), id) && renamed.has(id)) id = renamed.get(id)!;
+        if (!locateObject(currentText(), id)) return;
+        drafts.set(id, setFieldValue(drafts.get(id) ?? ensureDraft(id), field, value));
+        await apply(id);
+      })
+      .catch((error: unknown) => {
+        void vscode.window.showErrorMessage(`Change not written: ${String(error)}`);
+      });
+  }
+
+  async function apply(nodeId: string): Promise<void> {
+    if (!activeDoc) return;
+    const draft = drafts.get(nodeId);
     if (!draft || !isDirty(draft)) return;
-    const located = locateObject(currentText(), selectedNode);
+    const located = locateObject(currentText(), nodeId);
     if (!located) return;
 
     const kind = formKindForNodeKind(located.kind);
-    const layout = kind ? layoutForKind(kind) : null;
+    const layout = kind ? legacyLayout(layoutForKind(kind)!, currentVersion()) : null;
     const edited = layout
       ? dropDefaults(
-          prepareLayout(layout, currentText(), selectedNode, currentVersion()),
+          prepareLayout(layout, currentText(), nodeId, currentVersion()),
           draft.original,
           draft.current,
         )
@@ -472,11 +452,11 @@ export function createPropertiesProvider(
         : { kind: 'remove' as const, path: full };
     });
 
-    const result = applyEdits(currentText(), ops, { schemasDir, version: currentVersion() });
+    const all = legacyOps(currentText(), located, ops, current, draft.original, currentVersion());
+    all.push(...dependencyOps(currentText(), located, current, draft.original));
+    const result = applyEdits(currentText(), all, { schemasDir, version: currentVersion() });
     if (result.replacements.length === 0) {
-      drafts.delete(selectedNode);
       pushState();
-      updateContext();
       return;
     }
 
@@ -512,7 +492,7 @@ export function createPropertiesProvider(
         (text, c) => text.slice(0, c.range.start) + c.newText + text.slice(c.range.end),
         source,
       );
-      const relocated = relocateTrigger(patched, selectedNode);
+      const relocated = relocateTrigger(patched, nodeId);
       if (relocated !== patched) {
         final = new vscode.WorkspaceEdit();
         final.replace(doc.uri, new vscode.Range(doc.positionAt(0), doc.positionAt(source.length)), relocated);
@@ -522,7 +502,12 @@ export function createPropertiesProvider(
     suppressSync = true;
     const ok = await vscode.workspace.applyEdit(final);
     suppressSync = false;
-    if (!ok) return;
+    if (!ok) {
+      drafts.delete(nodeId);
+      pushState();
+      void vscode.window.showWarningMessage('Change not written: the document was modified');
+      return;
+    }
 
     if (result.skipped.length > 0) {
       const details = result.skipped.map((s) => `${s.path.join('.')} (${s.reason})`).join('; ');
@@ -535,20 +520,29 @@ export function createPropertiesProvider(
       void vscode.window.showWarningMessage(`References not updated: ${plan.skipped.length}`);
     }
 
-    drafts.delete(selectedNode);
+    let id = nodeId;
+    if (!locateObject(currentText(), id)) {
+      const same = JSON.stringify(located.editPath);
+      const moved = locateObjects(currentText()).find((o) => JSON.stringify(o.editPath) === same);
+      if (moved) {
+        id = moved.nodeId;
+        renamed.set(nodeId, id);
+        if (selectedNode === nodeId) selectedNode = id;
+      }
+    }
+    const written = documentValues(id);
+    drafts.delete(nodeId);
+    if (written && result.skipped.length === 0) {
+      let rest = createDraft(id, currentVersion(), written);
+      for (const [field, value] of Object.entries(draft.current)) {
+        if (JSON.stringify(value) !== JSON.stringify(written[field])) {
+          rest = setFieldValue(rest, field, value);
+        }
+      }
+      if (isDirty(rest)) drafts.set(id, rest);
+    }
     pushState();
     pushDiagnostics();
-    updateContext();
-  }
-
-  async function revert(): Promise<void> {
-    if (selectedNode === null) return;
-    const draft = drafts.get(selectedNode);
-    if (!draft) return;
-    drafts.delete(selectedNode);
-    pushState();
-    pushDiagnostics();
-    updateContext();
   }
 
   function resolveWebviewView(view: vscodeNs.WebviewView): void {
@@ -567,11 +561,7 @@ export function createPropertiesProvider(
           pushDiagnostics();
           break;
         case 'edit':
-          if (selectedNode === null) return;
-          const draft = drafts.get(msg.nodeId) ?? ensureDraft(msg.nodeId);
-          drafts.set(msg.nodeId, setFieldValue(draft, msg.path, msg.value));
-          pushState();
-          updateContext();
+          enqueue(msg.nodeId, msg.path, msg.value);
           break;
         case 'edit-script':
           scriptRequests.set(msg.requestId, msg.nodeId);
@@ -614,12 +604,6 @@ export function createPropertiesProvider(
           );
           break;
         }
-        case 'apply':
-          void apply();
-          break;
-        case 'revert':
-          void revert();
-          break;
       }
     });
 
@@ -673,8 +657,6 @@ ${css('zbx-form.css')}
     handleOpen,
     handleChange,
     handleClose,
-    apply,
-    revert,
     scriptEditor,
     dispose: () => {
       scriptEditor.dispose();

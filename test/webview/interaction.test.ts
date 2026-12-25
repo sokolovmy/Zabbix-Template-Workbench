@@ -628,7 +628,7 @@ describe('overrides', () => {
     ).toBe('{#A}');
     expect(tableOf(h, 'tags').querySelector<HTMLInputElement>('[name="tag"]')!.value).toBe('t');
     expect(h.doc.querySelector<HTMLInputElement>('input[name="stop"]')!.type).toBe('checkbox');
-    expect(h.doc.querySelector<HTMLSelectElement>('select[name="discover"]')!.value).toBe(
+    expect(h.doc.querySelector<HTMLInputElement>('[data-leaf="discover"]:checked')!.value).toBe(
       'NO_DISCOVER',
     );
     expect(h.doc.querySelector('#overrides-tab')!.textContent).not.toContain('[object Object]');
@@ -651,7 +651,10 @@ describe('overrides', () => {
     expect(last(h)[2]).toMatchObject({ name: '', step: '3' });
     const second = open('discovery-rule', { overrides });
     second.click(addButton(tableOf(second, 'filter.conditions', 1)));
-    expect(last(second)[1].filter.conditions).toEqual([{ macro: '', value: '' }]);
+    expect(last(second)[1].filter.conditions).toEqual([
+      { macro: '', value: '' },
+      { macro: '', value: '' },
+    ]);
     expect(last(second)[0].filter.conditions).toHaveLength(1);
   });
 
@@ -689,16 +692,9 @@ describe('overrides', () => {
       '#overrides-tab select[name="filter.evaltype"]',
     )!;
     expect(select.closest('tr')!.classList.contains('form_row-details')).toBe(true);
-    const formula = select.parentElement!.querySelector<HTMLInputElement>(
-      'input[name="filter.formula"]',
-    )!;
-    expect(formula.disabled).toBe(true);
-    select.value = 'FORMULA';
-    h.change(select);
-    expect(formula.disabled).toBe(false);
+    expect(select.parentElement!.querySelector('output')!.textContent).toBe('A and B');
     select.value = 'OR';
     h.change(select);
-    expect(formula.disabled).toBe(true);
     expect(last(h)[0].filter.evaltype).toBe('OR');
     select.focus();
     expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe(
@@ -717,12 +713,11 @@ describe('overrides', () => {
 
 describe('фильтр правила обнаружения', () => {
   it('формула в одной строке с типом расчёта и активна только для Custom expression', () => {
-    const h = open('discovery-rule', {});
-    const select = h.doc.querySelector<HTMLSelectElement>('select[name="filter.evaltype"]')!;
-    const formula = select.parentElement!.querySelector<HTMLInputElement>(
-      'input[name="filter.formula"]',
-    )!;
-    expect(formula.disabled).toBe(true);
+    const h = open('discovery-rule', {
+      'filter.conditions': [{ macro: '{#A}' }, { macro: '{#B}' }, { macro: '{#A}' }],
+    });
+    expect(h.doc.querySelector('#lldrule-filters-tab output')!.textContent).toBe('(A or C) and B');
+    expect(h.doc.querySelector('input[name="filter.formula"]')).toBeNull();
     h.state({ 'filter.evaltype': 'FORMULA', 'filter.formula': 'A' });
     const after = h.doc.querySelector<HTMLInputElement>(
       '#lldrule-filters-tab input[name="filter.formula"]',
@@ -778,5 +773,75 @@ describe('telemetry query', () => {
     h.change(category);
     h.state({ ...values, 'query.signal_type': 'TRACES' });
     expect(options(table(h, 'query.columns').querySelector('select')!)).toContain('SpanName');
+  });
+});
+
+describe('пустой фильтр override', () => {
+  it('правка пустой строки создаёт условие', () => {
+    const h = open('discovery-rule', { overrides: [{ name: 'f', step: '1' }] });
+    const macro = h.doc.querySelector<HTMLTextAreaElement>(
+      '#overrides-tab table[data-field-name="filter.conditions"] [name="macro"]',
+    )!;
+    macro.value = '{#X}';
+    h.change(macro);
+    const sent = h.posted.filter((m) => m.type === 'edit').at(-1) as any;
+    expect(sent.value[0].filter.conditions).toEqual([{ macro: '{#X}' }]);
+  });
+});
+
+describe('операция override как в Zabbix', () => {
+  const overrides: FormValue[] = [
+    {
+      name: 'f',
+      step: '1',
+      operations: [
+        { operationobject: 'ITEM_PROTOTYPE', delay: '1m' },
+        { operationobject: 'ITEM_PROTOTYPE', status: 'ENABLED' },
+      ],
+    },
+  ];
+  const sent = (h: Harness): any =>
+    (h.posted.filter((m) => m.type === 'edit').at(-1) as any).value[0].operations;
+  const get = (h: Harness, selector: string, n = 0): HTMLInputElement =>
+    h.doc.querySelectorAll<HTMLInputElement>(`#overrides-tab ${selector}`)[n]!;
+
+  it('чекбокс включает поле, кнопки меняют свою операцию', () => {
+    const h = open('discovery-rule', { overrides });
+    const box = get(h, '[data-override="status"]');
+    box.checked = true;
+    h.change(box);
+    expect(sent(h)[0].status).toBe('ENABLED');
+    const no = get(h, '[data-leaf="status"][value="DISABLED"]');
+    no.checked = true;
+    h.change(no);
+    expect(sent(h)[1].status).toBe('DISABLED');
+  });
+
+  it('снятый чекбокс убирает поле; интервал пишется в операцию', () => {
+    const h = open('discovery-rule', { overrides });
+    const main = get(h, '[data-int-main]');
+    main.value = '5m';
+    h.change(main);
+    expect(sent(h)[0].delay).toBe('5m');
+    const box = get(h, '[data-override="status"]', 1);
+    box.checked = false;
+    h.change(box);
+    expect(sent(h)[1]).not.toHaveProperty('status');
+  });
+});
+
+describe('отправка набранного текста', () => {
+  it('уходит при выходе из поля, а не на каждое нажатие', () => {
+    const h = open('item', { name: 'a', key: 'k' });
+    const key = h.doc.querySelector<HTMLTextAreaElement | HTMLInputElement>('[name="key"]')!;
+    const edits = () => h.posted.filter((m) => m.type === 'edit');
+    key.focus();
+    for (const value of ['n', 'ne', 'new']) {
+      key.value = value;
+      key.dispatchEvent(new (h.doc.defaultView!.Event)('input', { bubbles: true }));
+    }
+    expect(edits()).toHaveLength(0);
+    key.blur();
+    expect(edits()).toEqual([expect.objectContaining({ path: 'key', value: 'new' })]);
   });
 });

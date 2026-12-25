@@ -31,18 +31,6 @@
         "category": "ZTW"
       },
       {
-        "command": "zabbix-template-workbench.apply",
-        "title": "Apply",
-        "icon": "$(check)",
-        "category": "ZTW"
-      },
-      {
-        "command": "zabbix-template-workbench.revert",
-        "title": "Revert",
-        "icon": "$(discard)",
-        "category": "ZTW"
-      },
-      {
         "command": "zabbix-template-workbench.delete",
         "title": "Delete object",
         "icon": "$(trash)",
@@ -105,18 +93,7 @@
       ]
     },
     "menus": {
-      "view/title": [
-        {
-          "command": "zabbix-template-workbench.apply",
-          "when": "view == zabbixTemplateProperties && zabbixTemplateWorkbench.draft",
-          "group": "navigation"
-        },
-        {
-          "command": "zabbix-template-workbench.revert",
-          "when": "view == zabbixTemplateProperties && zabbixTemplateWorkbench.draft",
-          "group": "navigation"
-        }
-      ],
+      "view/title": [],
       "view/item/context": [
         {
           "command": "zabbix-template-workbench.goToText",

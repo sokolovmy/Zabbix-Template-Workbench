@@ -79,6 +79,8 @@ export interface OptionSource {
 
 /** Колонка вложенной таблицы (теги, препроцессинг, фильтры, overrides, query). */
 export interface TableColumn {
+  /** Колонка есть в схеме с этой версии Zabbix. */
+  since?: string;
   /** Подпись колонки как в Zabbix. */
   label: string;
   /** Путь поля элемента таблицы относительно корня элемента; null – служебная. */

@@ -148,7 +148,7 @@ export function buildCodeExtensions(
       override: [
         (context) => {
           const before = context.state.sliceDoc(0, context.pos).slice(-200);
-          const found = suggest(before, lang, completionData);
+          const found = suggest(before, lang, completionData, context.explicit);
           return found
             ? {
                 from: context.pos - found.typed.length,

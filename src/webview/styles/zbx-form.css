@@ -1332,12 +1332,12 @@
 
 /* Severity – как в Zabbix: цветом залита только выбранная кнопка. */
 .zbx-form { --zbx-sev-notClassified: #97AAB3; --zbx-sev-information: #7499FF; --zbx-sev-warning: #FFC859; --zbx-sev-average: #FFA059; --zbx-sev-high: #E97659; --zbx-sev-disaster: #E45959; --zbx-sev-text: #1f2c33; }
-.zbx-form #priority input[type='radio'][value='NOT_CLASSIFIED']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-notClassified, var(--zbx-sev-notClassified)); border-color: var(--vscode-zabbixTemplate-severity-notClassified, var(--zbx-sev-notClassified)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
-.zbx-form #priority input[type='radio'][value='INFO']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-information, var(--zbx-sev-information)); border-color: var(--vscode-zabbixTemplate-severity-information, var(--zbx-sev-information)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
-.zbx-form #priority input[type='radio'][value='WARNING']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-warning, var(--zbx-sev-warning)); border-color: var(--vscode-zabbixTemplate-severity-warning, var(--zbx-sev-warning)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
-.zbx-form #priority input[type='radio'][value='AVERAGE']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-average, var(--zbx-sev-average)); border-color: var(--vscode-zabbixTemplate-severity-average, var(--zbx-sev-average)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
-.zbx-form #priority input[type='radio'][value='HIGH']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-high, var(--zbx-sev-high)); border-color: var(--vscode-zabbixTemplate-severity-high, var(--zbx-sev-high)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
-.zbx-form #priority input[type='radio'][value='DISASTER']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-disaster, var(--zbx-sev-disaster)); border-color: var(--vscode-zabbixTemplate-severity-disaster, var(--zbx-sev-disaster)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form :is(#priority, .zbx-severity) input[type='radio'][value='NOT_CLASSIFIED']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-notClassified, var(--zbx-sev-notClassified)); border-color: var(--vscode-zabbixTemplate-severity-notClassified, var(--zbx-sev-notClassified)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form :is(#priority, .zbx-severity) input[type='radio'][value='INFO']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-information, var(--zbx-sev-information)); border-color: var(--vscode-zabbixTemplate-severity-information, var(--zbx-sev-information)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form :is(#priority, .zbx-severity) input[type='radio'][value='WARNING']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-warning, var(--zbx-sev-warning)); border-color: var(--vscode-zabbixTemplate-severity-warning, var(--zbx-sev-warning)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form :is(#priority, .zbx-severity) input[type='radio'][value='AVERAGE']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-average, var(--zbx-sev-average)); border-color: var(--vscode-zabbixTemplate-severity-average, var(--zbx-sev-average)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form :is(#priority, .zbx-severity) input[type='radio'][value='HIGH']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-high, var(--zbx-sev-high)); border-color: var(--vscode-zabbixTemplate-severity-high, var(--zbx-sev-high)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
+.zbx-form :is(#priority, .zbx-severity) input[type='radio'][value='DISASTER']:checked + label { background-color: var(--vscode-zabbixTemplate-severity-disaster, var(--zbx-sev-disaster)); border-color: var(--vscode-zabbixTemplate-severity-disaster, var(--zbx-sev-disaster)); color: var(--vscode-zabbixTemplate-severity-text, var(--zbx-sev-text)); font-weight: bold; }
 
 /* Кнопки редактирования – фон цвета рамки. */
 .zbx-form .btn-icon.icon-pencil { background-color: var(--vscode-input-border, var(--vscode-panel-border)); color: var(--vscode-foreground); }
@@ -1389,3 +1389,41 @@
 .zbx-form .zbx-inline-pair > input:disabled {
   opacity: 0.5;
 }
+
+/* Условия фильтра: макрос уже регулярного выражения. */
+.zbx-form table[data-field-name="filter.conditions"] { width: 100%; }
+.zbx-form table[data-field-name="filter.conditions"] th:nth-last-child(4) { width: 28%; }
+.zbx-form table[data-field-name="filter.conditions"] th:nth-last-child(2) { width: 50%; }
+.zbx-form .zbx-formulaid { width: 1%; white-space: nowrap; }
+.zbx-form .zbx-operations { width: 100%; }
+/* Между операциями – только отступ. */
+.zbx-form .zbx-operations > tbody > .form_row-details > td:first-child { width: 100%; }
+.zbx-form .zbx-operations > tbody > .zbx-op-separator > td { height: 0; padding: 8px 0 0; border: 0; }
+.zbx-form .zbx-op-form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 0;
+}
+
+/* Вложенность видна, как в YAML: каждый уровень с отступом и направляющей. */
+.zbx-form .nested-table-block > :not(.nested-table-label),
+.zbx-form .zbx-op-form,
+.zbx-form .zbx-override-body > .table-forms-separator {
+  margin-left: 6px;
+  padding-left: 14px;
+  border-left: 2px solid var(--vscode-widget-border);
+}
+.zbx-form .nested-table-block > .nested-table-label { font-weight: 600; }
+.zbx-form .zbx-op-form { align-items: start; }
+.zbx-form .zbx-override { display: flex; align-items: flex-start; gap: 10px; }
+.zbx-form .zbx-original { opacity: 0.6; }
+.zbx-form .zbx-override-body { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+
+/* Поля операции: таблицы до конца формы, History/Trends в одну строку, ширины как в основной форме. */
+.zbx-form .zbx-override-body { flex: 1; flex-wrap: nowrap; align-items: center; }
+.zbx-form .zbx-override-body > .table-forms-separator { flex: 1; }
+.zbx-form .zbx-override-body .radio-list-control { flex: 0 0 auto; }
+.zbx-form .zbx-override-body input[type="text"]:is([name="history"], [name="trends"], [data-int-main]) { width: 150px !important; flex: 0 0 auto; }
+.zbx-form .zbx-override-body .zbx-intervals input[data-int] { width: auto !important; }

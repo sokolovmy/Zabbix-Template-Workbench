@@ -88,7 +88,8 @@ export function createTreeProvider(
             `zabbixTemplate.severity.${SEVERITY_COLOR[Number(node.priority)] ?? SEVERITY_COLOR[SEVERITY.indexOf(node.priority)]}`,
           ),
     );
-    item.tooltip = node.diagnostics.length > 0 ? node.diagnostics.join(', ') : node.kind;
+    // Ширина дерева расширению недоступна: в подсказке всегда полное имя.
+    item.tooltip = [node.label, ...node.diagnostics].join('\n');
     // узлы-секции (range null) – отдельный contextValue: «Удалить объект»
     // (F4) показывается только на реальных объектах (у секции «LLD» тот же
     // kind, что и у правила LLD)

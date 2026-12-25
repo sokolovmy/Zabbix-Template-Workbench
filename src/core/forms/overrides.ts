@@ -31,7 +31,7 @@ function dropEmptyLists(record: Obj, keys: string[]): void {
 }
 
 /** Метки формулы: A…Z, AA… – первая свободная. */
-function nextLabel(used: Set<string>): string {
+export function nextLabel(used: Set<string>): string {
   for (let n = 1; ; n++) {
     let label = '';
     for (let i = n; i > 0; i = Math.floor((i - 1) / 26)) {
@@ -39,6 +39,23 @@ function nextLabel(used: Set<string>): string {
     }
     if (!used.has(label)) return label;
   }
+}
+
+/** Выражение, по которому Zabbix объединяет условия без Custom expression. */
+export function formulaPreview(evaltype: string, conditions: Obj[]): string {
+  const used = new Set(conditions.map((c) => String(c['formulaid'] ?? '')));
+  const groups = new Map<string, string[]>();
+  conditions.forEach((c, i) => {
+    let label = String(c['formulaid'] ?? '');
+    if (!label) used.add((label = nextLabel(used)));
+    // And/Or: условия с одним макросом (колонкой) – через or, группы – через and.
+    const key = evaltype === 'AND_OR' ? String(c['macro'] ?? c['column'] ?? '') : String(i);
+    groups.set(key, [...(groups.get(key) ?? []), label]);
+  });
+  const parts = [...groups.values()].map((g) =>
+    g.length > 1 && groups.size > 1 ? `(${g.join(' or ')})` : g.join(' or '),
+  );
+  return parts.join(evaltype === 'OR' ? ' or ' : ' and ');
 }
 
 /** `always` – версии до 7.0: `formulaid` обязателен при любом типе расчёта. */

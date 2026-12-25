@@ -55,9 +55,9 @@ const TYPE_OPTIONS: FormOption[] = [
   { value: 'JMX', label: 'JMX agent' },
   { value: 'CALCULATED', label: 'Calculated' },
   { value: 'DEPENDENT', label: 'Dependent item' },
-  { value: 'SCRIPT', label: 'Script' },
-  { value: 'BROWSER', label: 'Browser' },
-  { value: 'TELEMETRY_QUERY', label: 'Telemetry query' },
+  { value: 'SCRIPT', label: 'Script', since: '5.2' },
+  { value: 'BROWSER', label: 'Browser', since: '7.0' },
+  { value: 'TELEMETRY_QUERY', label: 'Telemetry query', since: '8.0' },
 ];
 
 const HTTP_AUTHTYPE_OPTIONS: FormOption[] = [
@@ -167,7 +167,7 @@ const filterConditionColumns: TableColumn[] = [
  * History, Trends, Severity, Link templates, Tags, Host inventory); условия
  * видимости – `if` схемы по `operationobject`.
  */
-const NOT_OVERRIDDEN: FormOption = { value: '', label: '—' };
+const NOT_OVERRIDDEN: FormOption = { value: '', label: 'Original' };
 
 const operationColumns: TableColumn[] = [
   {
@@ -180,7 +180,7 @@ const operationColumns: TableColumn[] = [
       { value: 'TRIGGER_PROTOTYPE', label: 'Trigger prototype' },
       { value: 'GRAPH_PROTOTYPE', label: 'Graph prototype' },
       { value: 'HOST_PROTOTYPE', label: 'Host prototype' },
-      { value: 'LLD_RULE_PROTOTYPE', label: 'Discovery prototype' },
+      { value: 'LLD_RULE_PROTOTYPE', label: 'Discovery prototype', since: '7.4' },
     ],
   },
   {
@@ -306,11 +306,7 @@ const overrideColumns: TableColumn[] = [
     label: 'Filter conditions',
     path: 'filter.conditions',
     control: 'table',
-    columns: filterConditionColumns.map((column) =>
-      column.path === 'formulaid'
-        ? { ...column, visibleIf: { field: 'filter.evaltype', eq: 'FORMULA' } }
-        : column,
-    ),
+    columns: filterConditionColumns,
   },
   { label: 'Operations', path: 'operations', control: 'table', columns: operationColumns },
 ];
@@ -418,7 +414,7 @@ const itemTabRows: FormRow[] = [
     since: '5.0',
     options: [
       { value: 'RAW', label: 'Raw data' },
-      { value: 'JSON', label: 'JSON data' },
+      { value: 'JSON', label: 'JSON data', since: '8.0' },
       { value: 'XML', label: 'XML data' },
     ],
   },
@@ -878,6 +874,33 @@ const itemTabRows: FormRow[] = [
   },
 ];
 
+/**
+ * У правила обнаружения шагов меньше, чем у элемента данных
+ * (`CDiscoveryRule::SUPPORTED_PREPROCESSING_TYPES`; тест сверяет со схемами).
+ */
+const LLD_PREPROCESSING_TYPES = new Set([
+  'STR_REPLACE',
+  'XMLPATH',
+  'JSONPATH',
+  'CSV_TO_JSON',
+  'XML_TO_JSON',
+  'SNMP_WALK_VALUE',
+  'SNMP_WALK_TO_JSON',
+  'SNMP_GET_VALUE',
+  'JAVASCRIPT',
+  'REGEX',
+  'MATCHES_REGEX',
+  'NOT_MATCHES_REGEX',
+  'CHECK_JSON_ERROR',
+  'CHECK_XML_ERROR',
+  'DISCARD_UNCHANGED_HEARTBEAT',
+  'PROMETHEUS_TO_JSON',
+]);
+
+const LLD_PREPROCESSING_OPTIONS = PREPROCESSING_TYPE_OPTIONS.filter((o) =>
+  LLD_PREPROCESSING_TYPES.has(o.value),
+).map((o) => (o.value === 'MATCHES_REGEX' ? { ...o, since: '7.0' } : o));
+
 const preprocessingTabRows: FormRow[] = [
   {
     id: 'preprocessing',
@@ -887,7 +910,7 @@ const preprocessingTabRows: FormRow[] = [
     width: 'full',
     since: '5.0',
     columns: [
-      { label: 'Type', path: 'type', control: 'select', options: PREPROCESSING_TYPE_OPTIONS },
+      { label: 'Type', path: 'type', control: 'select', options: LLD_PREPROCESSING_OPTIONS },
       { label: 'Parameters', path: 'parameters' },
       { label: 'Custom on fail', path: 'error_handler', control: 'select', options: ERROR_HANDLER_OPTIONS },
       { label: 'Custom on fail parameters', path: 'error_handler_params', control: 'text' },

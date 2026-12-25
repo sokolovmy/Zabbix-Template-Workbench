@@ -43,6 +43,7 @@ describe('кэши правки поля', () => {
     const st = states(view).at(-1) as unknown as { nodeId: string };
     for (const text of ['a', 'ab', 'abc']) {
       await view.messageHandler!({ type: 'edit', nodeId: st.nodeId, path: 'description', value: text });
+      await wait(50);
     }
     expect(states(view).slice(-3).map((s) => s.values.description)).toEqual(['a', 'ab', 'abc']);
   });
@@ -53,11 +54,13 @@ describe('кэши правки поля', () => {
     expect(before).not.toBeNull();
     const st = states(view).at(-1) as unknown as { nodeId: string };
     await view.messageHandler!({ type: 'edit', nodeId: st.nodeId, path: 'description', value: 'x' });
+    await wait(50);
     expect(states(view).at(-1)!.version).toBe(before); // из кэша, но та же
     doc.text = doc.text.replace(/version: '?[\d.]+'?/, "version: '6.0'");
     for (const h of fake.handlers.get('change') ?? []) await h({ document: doc });
     await wait(50);
     await view.messageHandler!({ type: 'edit', nodeId: st.nodeId, path: 'description', value: 'y' });
+    await wait(50);
     expect(states(view).at(-1)!.version).toBe('6.0');
   });
 
@@ -71,6 +74,7 @@ describe('кэши правки поля', () => {
     await wait(50);
     const st = states(view).at(-1) as unknown as { nodeId: string };
     await view.messageHandler!({ type: 'edit', nodeId: st.nodeId, path: 'description', value: 'z' });
+    await wait(50);
     expect(states(view).at(-1)!.kind).toBe('trigger');
   });
 });

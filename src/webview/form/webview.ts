@@ -141,13 +141,43 @@ function scalarFrom(el: HTMLElement): FormValue {
   return '';
 }
 
+/**
+ * Файл обновляется сразу, но набранное в текстовом поле уходит только после
+ * выхода из него (или Enter / Ctrl+S): недописанный ключ не должен попасть в
+ * файл и переписать ссылки на себя. Таймер этого не гарантирует.
+ */
+const held = new Map<string, { type: 'edit'; nodeId: string; path: string; value: FormValue }>();
+let rendering = false;
+
+function flushHeld(): void {
+  if (rendering) return;
+  const messages = [...held.values()];
+  held.clear();
+  messages.forEach(post);
+}
+
+function isTyping(): boolean {
+  const el = document.activeElement;
+  return (
+    el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement && (el.type === 'text' || el.type === 'search')) ||
+    el?.closest('.cm-editor') != null
+  );
+}
+
 /** Отправить правку поля (путь из `name` контрола). */
 function sendEdit(path: string, value: FormValue): void {
   if (currentNode === null || path === '') return;
   currentValues = { ...currentValues, [path]: value };
   const key = `${currentNode}|${path}`;
   inFlight.set(key, [...(inFlight.get(key) ?? []), JSON.stringify(value)]);
-  post({ type: 'edit', nodeId: currentNode, path, value });
+  const message = { type: 'edit' as const, nodeId: currentNode, path, value };
+  if (isTyping()) held.set(key, message);
+  else {
+    held.delete(key);
+    flushHeld();
+    post(message);
+  }
   if (typeof value === 'string') queueScriptSync(currentNode, `field/${path}`, value);
 }
 
@@ -659,7 +689,9 @@ function commitIntervals(container: HTMLElement): void {
   const value = composeDelay(main.value.trim(), custom);
   if (value === hidden.value) return;
   hidden.value = value;
-  sendEdit('delay', value);
+  const table = tableOf(hidden);
+  if (table === null) sendEdit('delay', value);
+  else editTableCell(hidden, table, 'delay', value);
 }
 
 /** Изменение `delay` извне (правка текста): поля перестраиваются из строки. */
@@ -679,14 +711,15 @@ function syncIntervals(container: HTMLElement, value: string): void {
 function initIntervals(container: HTMLElement): void {
   container.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
-    const body = container.querySelector('.zbx-intervals tbody');
+    const box = target.closest<HTMLElement>('[data-interval-box]') ?? container;
+    const body = box.querySelector('.zbx-intervals tbody');
     if (!body) return;
     if (target.closest('.js-int-add')) {
       body.insertAdjacentHTML('beforeend', renderIntervalRow(BLANK_INTERVAL));
     } else if (target.closest('.js-int-remove')) {
       target.closest('tr')?.remove();
       if (body.children.length === 0) body.innerHTML = renderIntervalRow(BLANK_INTERVAL);
-      commitIntervals(container);
+      commitIntervals(box);
     }
   });
 }
@@ -698,7 +731,8 @@ let openSuggest: () => void = () => {};
 function handleChange(e: Event): void {
   const target = e.target as HTMLElement;
   if (target.matches('[data-int-main], .zbx-intervals input')) {
-    if (e.type === 'change' && root) commitIntervals(root);
+    const box = target.closest<HTMLElement>('[data-interval-box]') ?? root;
+    if (e.type === 'change' && box) commitIntervals(box);
     return;
   }
   if (
@@ -728,6 +762,20 @@ function handleChange(e: Event): void {
   if (formula) formula.disabled = target.value !== 'FORMULA';
   const table = tableOf(target);
   if (table !== null) {
+    const { override, leaf } = target.dataset;
+    if (override !== undefined && target instanceof HTMLInputElement) {
+      const seed = target.dataset.default ?? '';
+      const list = seed.startsWith('[');
+      forceFullRender = true;
+      const on = list ? (JSON.parse(seed) as FormValue) : seed;
+      editTableCell(target, table, override, target.checked ? on : list ? [] : '');
+      return;
+    }
+    if (leaf !== undefined) {
+      forceFullRender = true;
+      editTableCell(target, table, leaf, target.value);
+      return;
+    }
     const param = /^parameters\[(\d+)\]$/.exec(name);
     if (target instanceof HTMLInputElement && /^preprocessing\[\d+\]\[on_fail\]$/.test(name)) {
       editOnFail(target, table);
@@ -893,7 +941,12 @@ function skipStale(nodeId: string | null, values: Record<string, FormValue>): Re
 }
 
 function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
+  if (msg.nodeId !== currentNode) flushHeld();
   msg = { ...msg, values: skipStale(msg.nodeId, msg.values) };
+  // Набранное, но ещё не отправленное, поверх значений из файла.
+  for (const edit of held.values()) {
+    if (edit.nodeId === msg.nodeId) msg.values[edit.path] = edit.value;
+  }
   const prevNode = currentNode;
   const prevLayout = currentLayout;
   const prevVersion = currentVersion;
@@ -913,6 +966,7 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
     !full &&
     root !== null &&
     sameTableShape(prevValues, msg.values) &&
+    derivedText(prevValues) === derivedText(msg.values) &&
     prevNode === msg.nodeId &&
     prevLayout !== null &&
     prevVersion === msg.version &&
@@ -948,7 +1002,10 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
       : null;
   destroyCodeEditors(codeEditors);
   closeEnlargeOverlays();
+  // Удаление поля с фокусом при перерисовке – не «выход из поля».
+  rendering = true;
   root.innerHTML = renderFormHtml(msg.layout, msg.values, renderOpts);
+  rendering = false;
   enhanceTables(root);
   initPickers(root);
   codeEditors = mountCodeEditors(root, codeEditorOptions());
@@ -974,6 +1031,14 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
     last?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea')?.focus();
     focusTable = null;
   }
+}
+
+/** Значения, из которых собраны выражения фильтров и сводки операций. */
+function derivedText(values: Record<string, FormValue>): string {
+  const found = JSON.stringify(values).match(
+    /"(?:[\w.]*evaltype|macro|column|operationobject|operator|status|discover|severity|delay|history|trends|inventory_mode)":"(?:[^"\\]|\\.)*"/g,
+  );
+  return found?.join() ?? '';
 }
 
 /** Раскрыть строки таблиц, раскрытые до перерисовки. */
@@ -1037,6 +1102,7 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
     const table = tableOf(el);
     if (table !== null) {
       // Ячейки таблиц: `name` относительный – значение берём по адресу записи.
+      if (el.dataset.leaf !== undefined || el.dataset.override !== undefined) return;
       const param = /^parameters\[(\d+)\]$/.exec(name);
       if (param !== null) {
         const index = rowIndexOf(el, table);
@@ -1227,6 +1293,12 @@ if (root) {
     if (e.key === 'Enter' && (e.target as HTMLElement).classList.contains('zbx-grow')) e.preventDefault();
   });
   root.addEventListener('change', handleChange);
+  root.addEventListener('focusout', flushHeld);
+  window.addEventListener('blur', flushHeld);
+  root.addEventListener('keydown', (e) => {
+    const save = (e.ctrlKey || e.metaKey) && e.code === 'KeyS';
+    if (save || (e.key === 'Enter' && e.target instanceof HTMLInputElement)) flushHeld();
+  });
   root.addEventListener('input', (e) => {
     const target = e.target as HTMLElement;
     if (

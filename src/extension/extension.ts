@@ -103,11 +103,9 @@ export function activate(context: vscode.ExtensionContext): void {
       tree.revealToText(node.id);
     }),
     vscode.commands.registerCommand('zabbix-template-workbench.tree.refresh', () => tree.refresh()),
-    vscode.commands.registerCommand('zabbix-template-workbench.apply', () => properties.apply()),
     vscode.commands.registerCommand('zabbix-template-workbench.suggest', () =>
       properties.showSuggestions(),
     ),
-    vscode.commands.registerCommand('zabbix-template-workbench.revert', () => properties.revert()),
     vscode.commands.registerCommand(SCRIPT_APPLY_COMMAND, (target?: unknown) =>
       properties.scriptEditor.apply(target),
     ),

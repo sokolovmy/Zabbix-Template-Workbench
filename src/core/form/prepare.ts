@@ -1,7 +1,8 @@
 /** Раскладка под конкретный объект: значения по умолчанию Zabbix и опции списков. */
 import { templateHosts } from '../complete/hosts';
 import { scopedMacros } from '../complete/scope';
-import type { FormLayout, FormOption, FormRow, FormValue } from '../../../docs/contracts/view';
+import { userMacros } from '../complete/suggest';
+import type { FormLayout, FormOption, FormRow, FormValue, TableColumn } from '../../../docs/contracts/view';
 import { locateObjects, valueAtPath } from './locate';
 import { resolveOptions } from './options';
 
@@ -64,6 +65,21 @@ export function prepareLayout(
   nodeId: string,
   version: string | null,
 ): FormLayout {
+  // Варианты и колонки, которых нет в версии файла, убираются из раскладки.
+  const major = (v: string): number[] => v.split('.').map(Number);
+  const supported = (o: { since?: string }): boolean => {
+    if (o.since === undefined || version === null) return true;
+    const [a = 0, b = 0] = major(version);
+    const [c = 0, d = 0] = major(o.since);
+    return a > c || (a === c && b >= d);
+  };
+  const column = (c: TableColumn): TableColumn => {
+    const next = { ...c };
+    if (c.optionSource !== undefined) next.options = resolveOptions(text, c.optionSource);
+    if (next.options !== undefined) next.options = next.options.filter(supported);
+    if (c.columns !== undefined) next.columns = c.columns.filter(supported).map(column);
+    return next;
+  };
   const prepare = (row: FormRow): FormRow => {
     const next: FormRow = { ...row };
     const def = defaultFor(row, layout.kind, version);
@@ -76,11 +92,8 @@ export function prepareLayout(
           : null;
       next.options = own ?? resolveOptions(text, source);
     }
-    if (row.columns !== undefined) {
-      next.columns = row.columns.map((c) =>
-        c.optionSource === undefined ? c : { ...c, options: resolveOptions(text, c.optionSource) },
-      );
-    }
+    if (next.options !== undefined) next.options = next.options.filter(supported);
+    if (row.columns !== undefined) next.columns = row.columns.filter(supported).map(column);
     return next;
   };
   const keys = locateObjects(text)
@@ -89,7 +102,7 @@ export function prepareLayout(
     .filter((k): k is string => typeof k === 'string');
   return {
     ...layout,
-    completions: { macros: scopedMacros(text, nodeId), keys, hosts: templateHosts(text),
+    completions: { macros: [...scopedMacros(text, nodeId), ...userMacros(text)], keys, hosts: templateHosts(text),
       triggers: locateObjects(text)
         .filter((o) => {
           if (!o.kind.startsWith('trigger') || o.nodeId === nodeId) return false;

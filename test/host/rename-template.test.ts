@@ -17,7 +17,6 @@ describe('переименование шаблона через форму', ()
       for (const h of fake.handlers.get('treeSelection') ?? []) h({ selection: [{ id: tpl.nodeId }] });
       const view = fake.webviews[0]!;
       view.messageHandler!({ type: 'edit', nodeId: tpl.nodeId, path: 'template', value: 'Renamed' });
-      view.messageHandler!({ type: 'apply' });
       await new Promise((r) => setTimeout(r, 50));
       expect(JSON.stringify(fake.appliedEdits).match(/Renamed/g)?.length).toBeGreaterThanOrEqual(format === 'yaml' ? 3 : 2);
     });

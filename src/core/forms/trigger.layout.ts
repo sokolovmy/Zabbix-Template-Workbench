@@ -231,7 +231,7 @@ const tagsTabRows: FormRow[] = [
     path: 'tags',
     control: 'table',
     width: 'full',
-    since: '5.4',
+    since: '5.0',
     columns: pairColumns,
   },
 ];

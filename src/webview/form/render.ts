@@ -39,6 +39,7 @@ import type {
   TableColumn,
 } from '../../../docs/contracts/view';
 import { evaluateVisible } from '../../core/forms/visibility';
+import { formulaPreview, nextLabel } from '../../core/forms/overrides';
 import { codeLanguageFor, stepCodeLanguage, type CodeLanguage } from './codeLang';
 import {
   STEP_SPECS,
@@ -230,6 +231,13 @@ const rowVisible = (
   values: Record<string, FormValue>,
   opts: RenderOptions,
 ): boolean => {
+  if (
+    row.path?.endsWith('filter.evaltype') === true &&
+    values[row.path] !== 'FORMULA' &&
+    recordsOf(values[row.path.replace(/evaltype$/, 'conditions')]).length < 2
+  ) {
+    return false;
+  }
   if (
     row.since !== undefined &&
     opts.version !== undefined &&
@@ -425,6 +433,18 @@ function telemetryOptions(column: TableColumn, context: Record<string, FormValue
   return context[column.path!] ? options : [{ value: '', label: '—' }, ...options];
 }
 
+/** Метка условия формулы: назначается автоматически, в форме не редактируется. */
+function labelCell(records: Record<string, FormValue>[], index: number): string {
+  const used = new Set(records.map((r) => scalarOf(r['formulaid'])));
+  let shown = '';
+  for (let i = 0; i <= index; i++) {
+    shown = scalarOf(records[i]?.['formulaid']);
+    if (!shown) used.add((shown = nextLabel(used)));
+  }
+  const stored = scalarOf(records[index]?.['formulaid']);
+  return `<td class="zbx-formulaid">${esc(shown)}<input type="hidden" name="formulaid" value="${esc(stored)}" /></td>`;
+}
+
 function renderCell(
   column: TableColumn,
   record: Record<string, FormValue>,
@@ -434,10 +454,19 @@ function renderCell(
 }
 
 /** Поле формулы рядом с типом расчёта `evaltypePath`: активно только при `FORMULA`. */
-function formulaInput(path: string, value: string, evaltypePath: string, evaltype: string): string {
+function formulaInput(
+  path: string,
+  value: string,
+  evaltypePath: string,
+  evaltype: string,
+  conditions: Record<string, FormValue>[],
+): string {
+  if (evaltype !== 'FORMULA') {
+    return `<output class="zbx-formula-preview">${esc(formulaPreview(evaltype || 'AND_OR', conditions))}</output>`;
+  }
   return `<input type="text" name="${esc(path)}" value="${esc(value)}" placeholder="A or (B and C) ..." aria-label="Custom expression" data-formula-of="${esc(
     evaltypePath,
-  )}"${evaltype === 'FORMULA' ? '' : ' disabled=""'} />`;
+)}" />`;
 }
 
 /** Значения записи по путям колонок (с умолчаниями) – для `visibleIf`. */
@@ -477,10 +506,14 @@ function renderRecords(
   const groups = columns.filter(hasNestedColumns);
   const expandable = top && groups.length > 0;
   // Пустая таблица показывает строку для ввода; в файл она попадает после правки.
-  const blank = top && records.length === 0 && groups.length === 0;
+  const blank =
+    records.length === 0 && ((top && groups.length === 0) || name === 'filter.conditions');
   const arrows = flat.filter((column) => column.path === 'newvalue').length;
   const colspan = flat.length + arrows + (expandable ? 3 : 2);
   const arrow = (column: TableColumn, html: string): string => (column.path === 'newvalue' ? html : '');
+
+  if (name === 'operations' && columns.some((c) => c.path === 'operationobject' && c.options))
+    return renderOperations(columns, records, idBase, parent);
 
   const body = (blank ? [{}] : records)
     .map((record: Record<string, FormValue>, index) => {
@@ -488,7 +521,9 @@ function renderRecords(
       const cells = flat
         .map((column) =>
           columnVisible(column, context)
-            ? arrow(column, '<td class="zbx-arrow">⇒</td>') + renderCell(column, record, context)
+            ? column.path === 'formulaid'
+              ? labelCell(records, index)
+              : arrow(column, '<td class="zbx-arrow">⇒</td>') + renderCell(column, record, context)
             : '<td></td>',
         )
         .join('');
@@ -516,6 +551,7 @@ function renderRecords(
                 scalarOf(lookup(record, next.path!)),
                 column.path!,
                 scalarOf(context[column.path!]),
+                recordsOf(lookup(record, column.needsSeveral ?? '')),
               )
             : '';
           return `<div class="nested-table-block zbx-inline-pair"><div class="nested-table-label">${esc(column.label)}</div>${renderCellControl(column, record, context)}${joined}</div>`;
@@ -544,6 +580,97 @@ function renderRecords(
   )}" data-seed="${seedOf(columns)}"><colgroup><col class="zbx-col-drag" />${cols}${expandable ? '<col />' : ''}<col /></colgroup><thead><tr><th></th>${head}${
     expandable ? '<th></th>' : ''
   }<th></th></tr></thead><tbody>${body}<tr><td colspan="${colspan}"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
+}
+
+/** Значение, которое получает поле при включении переопределения. */
+const OVERRIDE_DEFAULTS: Record<string, string> = {
+  status: 'ENABLED',
+  discover: 'DISCOVER',
+  severity: 'NOT_CLASSIFIED',
+  delay: '1m',
+  history: '31d',
+  trends: '365d',
+  inventory_mode: 'DISABLED',
+};
+
+/**
+ * Поле операции как `CVisibilityBox` в popup.lldoperation.php: чекбокс, без
+ * него «Original», с ним – кнопки или поля Zabbix.
+ */
+function renderOverride(
+  column: TableColumn,
+  record: Record<string, FormValue>,
+  context: Record<string, FormValue>,
+  id: string,
+): string {
+  const path = column.path!;
+  const list = column.columns !== undefined;
+  const value = scalarOf(record[path]);
+  const on = list ? recordsOf(record[path]).length > 0 : record[path] !== undefined;
+  const first = list ? column.columns![0]!.path! : '';
+  const seed = list ? JSON.stringify([{ [first]: '' }]) : OVERRIDE_DEFAULTS[path]!;
+  const box = `<input type="checkbox" class="checkbox-radio" id="${esc(id)}-on" name="override:${path}" data-override="${path}" data-default="${esc(seed)}" aria-label="Override ${esc(column.label)}"${on ? ' checked="checked"' : ''} /><label for="${esc(id)}-on"><span></span></label>`;
+  if (!on) return `${box}<span class="zbx-original">Original</span>`;
+  const buttons = (options: FormOption[]): string =>
+    `<ul class="radio-list-control${path === 'severity' ? ' zbx-severity' : ''}" data-field-type="radio-list">${options
+      .map(
+        (o, i) =>
+          `<li><input type="radio" id="${esc(id)}-${i}" name="op:${esc(id)}" data-leaf="${path}" value="${esc(o.value)}"${
+            o.value === value ? ' checked="checked"' : ''
+          } /><label for="${esc(id)}-${i}">${esc(o.label)}</label></li>`,
+      )
+      .join('')}</ul>`;
+  let body: string;
+  if (list) {
+    body = renderRecords(path, column.columns!, recordsOf(record[path]), id, context, false);
+  } else if (column.options !== undefined) {
+    body = buttons(column.options.filter((o) => o.value !== ''));
+  } else if (path === 'history' || path === 'trends') {
+    const off = value === '0';
+    body = buttons([
+      { value: '0', label: 'Do not store' },
+      { value: off ? OVERRIDE_DEFAULTS[path]! : value, label: 'Store up to' },
+    ]);
+    if (!off) body += `<input type="text" name="${path}" value="${esc(value)}" aria-label="${esc(column.label)}" />`;
+  } else {
+    const { main, custom } = parseDelay(value);
+    body = `<div data-interval-box=""><input type="hidden" name="delay" value="${esc(value)}" /><input type="text" data-int-main="" aria-label="Delay" value="${esc(main)}" /><div>Custom intervals</div><table class="zbx-intervals"><thead><tr><th>Type</th><th>Interval</th><th>Period</th><th>Action</th></tr></thead><tbody>${(custom.length > 0 ? custom : [BLANK_INTERVAL]).map(renderIntervalRow).join('')}</tbody></table><button type="button" class="btn-link js-int-add">Add</button></div>`;
+  }
+  return `${box}<div class="zbx-override-body">${body}</div>`;
+}
+
+/**
+ * Операции override как в Zabbix: всегда развёрнутая
+ * форма (Object, Condition, переопределяемые поля).
+ */
+function renderOperations(
+  columns: TableColumn[],
+  records: Record<string, FormValue>[],
+  idBase: string,
+  parent: Record<string, FormValue>,
+): string {
+  const body = records
+    .map((record, index) => {
+      const context = contextOf(columns, record, parent);
+      const id = `${idBase}-${index}`;
+      const cell = (column: TableColumn): string => renderCellControl(column, record, context);
+      const rows = columns
+        .filter((column) => column.path !== 'value' && columnVisible(column, context))
+        .map((column) => {
+          const path = column.path!;
+          const label = `<div class="nested-table-label">${esc(column.label)}</div>`;
+          if (path === 'operationobject') return `${label}<div>${cell(column)}</div>`;
+          if (path === 'operator') {
+            const value = columns.find((c) => c.path === 'value')!;
+            return `${label}<div class="zbx-inline-pair">${cell(column)}${cell(value)}</div>`;
+          }
+          return `${label}<div class="zbx-override">${renderOverride(column, record, context, `${id}-${path}`)}</div>`;
+        })
+        .join('');
+      return `<tr class="form_row zbx-op-separator"><td colspan="2"></td></tr><tr class="form_row-details"><td><div class="zbx-op-form">${rows}</div></td><td class="nowrap top"><button type="button" class="btn-link element-table-remove">Remove</button></td></tr>`;
+    })
+    .join('');
+  return `<div class="table-forms-separator"><table class="table-forms zbx-operations" data-field-type="set" data-field-name="operations" data-seed="${seedOf(columns)}"><tbody>${body}<tr><td colspan="2"><button type="button" class="btn-link element-table-add">Add</button></td></tr></tbody></table></div>`;
 }
 
 function renderTable(row: FormRow, values: Record<string, FormValue>): string {
@@ -918,6 +1045,7 @@ function renderRow(
         scalarOf(values[joined.path!]),
         row.path,
         scalarOf(values[row.path] ?? row.defaultValue),
+        recordsOf(values[row.path.replace(/evaltype$/, 'conditions')]),
       )
     : '';
   return `${label}<div class="form-field${joined ? ' zbx-inline-pair' : ''}" id="${esc(row.id)}-field">${renderControl(
@@ -964,14 +1092,18 @@ export function renderFormHtml(
   values: Record<string, FormValue>,
   opts: RenderOptions = {},
 ): string {
+  const inVersion = (row: FormRow): boolean =>
+    opts.version === undefined ||
+    (row.since === undefined || versionAtLeast(row.since, opts.version));
+  const tabs = layout.tabs.filter((tab) => tab.sections.some((sec) => sec.rows.some(inVersion)));
   // Вкладки переключаются в webview (`initTabs`); выбранная вкладка
   // переживает полную перерисовку через `opts.activeTab`.
   const activeIndex = Math.max(
     0,
-    layout.tabs.findIndex((tab) => tab.id === opts.activeTab),
+    tabs.findIndex((tab) => tab.id === opts.activeTab),
   );
   const effective = effectiveValues(layout, values);
-  const nav = layout.tabs
+  const nav = tabs
     .map((tab, index) => {
       const active = index === activeIndex;
       return `<li role="tab" class="ui-tabs-tab${active ? ' ui-tabs-active' : ''}" aria-controls="${esc(
@@ -983,7 +1115,7 @@ export function renderFormHtml(
       )}" aria-selected="${active}">${esc(tab.label)}</a></li>`;
     })
     .join('');
-  const panels = layout.tabs
+  const panels = tabs
     .map((tab, index) => {
       const visible = tab.sections
         .flatMap((section) => section.rows)

@@ -323,11 +323,11 @@ export const workspace = {
   getConfiguration: () => ({ get: (_k: string, d?: unknown) => d }),
   applyEdit: async (edit: WorkspaceEdit) => {
     appliedEdits.push(edit);
-    // Правки виртуальных скриптов применяются к тексту документа (как в VS Code).
+    // Правки применяются к тексту документа (как в VS Code).
     for (const op of edit.ops as Array<[string, Uri, Range, string]>) {
       const [kind, uri, range, text] = op;
       const doc = documents.find((d) => d.uri.toString() === uri?.toString());
-      if (kind !== 'replace' || !doc || doc.uri.scheme !== 'zbx-script') continue;
+      if (kind !== 'replace' || !doc) continue;
       doc.text = doc.text.slice(0, doc.offsetAt(range.start)) + text + doc.text.slice(doc.offsetAt(range.end));
       for (const h of handlers.get('change') ?? []) await h({ document: doc });
     }
