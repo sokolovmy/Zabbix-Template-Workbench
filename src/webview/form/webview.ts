@@ -57,7 +57,7 @@ import {
   syncCodeEditors,
   syncOverlayEditors,
   type CodeEditorOptions,
-  setCompletionData, startFocusedCompletion } from './editors';
+  setCompletionData, startFocusedCompletion, syncCellEditors } from './editors';
 import type { EditorView } from '@codemirror/view';
 
 type OptionSourceKind = OptionSource['kind'];
@@ -612,7 +612,9 @@ function initFieldEditor(container: HTMLElement): void {
             ? 'sql'
             : path === 'params' && (type === 'SSH' || type === 'TELNET')
               ? 'sh'
-              : 'txt';
+              : path.endsWith('expression') || (path === 'params' && type === 'CALCULATED')
+                ? 'zbxexpr'
+                : 'txt';
     const base = scalarOf(currentValues['key']) || scalarOf(currentValues['name']) || 'object';
     post({
       type: 'edit-script',
@@ -980,6 +982,7 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
     renderedValues = msg.values;
     applyValuesInPlace(root, msg.values);
     syncCodeEditors(codeEditors, msg.values);
+    syncCellEditors(root);
     syncOverlayEditors(msg.values);
     return;
   }
@@ -1098,7 +1101,8 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
   root.querySelectorAll<HTMLElement>('[name]').forEach((el) => {
     const name = el.getAttribute('name') ?? '';
     if (name === '') return;
-    if (el.closest('.zbx-code-field') !== null) return; // значение – у редактора
+    // значение – у редактора; у ячейки шага – в textarea (`syncCellEditors`)
+    if (el.closest('.zbx-code-field:not(.zbx-code-field-cell)') !== null) return;
     const table = tableOf(el);
     if (table !== null) {
       // Ячейки таблиц: `name` относительный – значение берём по адресу записи.

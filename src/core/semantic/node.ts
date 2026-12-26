@@ -2,6 +2,7 @@
  * S2: аксессоры `ValueNode` (контракт V1) – чтение нормализованных данных
  * файла без мутаций. Позиции – UTF-16-диапазоны узлов (`node.range`).
  */
+import { xmlItemName } from '../form/locate';
 import type { RefRange } from '../../../docs/contracts/refs';
 import type { ValueListNode, ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
 
@@ -28,8 +29,15 @@ export function fieldNode(map: ValueMapNode, key: string): ValueNode | undefined
 
 /** Элементы списка-поля; пусто – нет поля или не список. */
 export function fieldList(map: ValueMapNode, key: string): ValueNode[] {
-  const list = asList(map.entries.get(key));
-  return list !== null ? list.items : [];
+  const node = map.entries.get(key);
+  const list = asList(node);
+  if (list !== null) return list.items;
+  // XML: список – объект с повторяющимися тегами `item`, `item1`, `item2`…
+  if (node?.kind !== 'map') return [];
+  const tag = xmlItemName(key);
+  return node.keys.every((k) => k.replace(/\d+$/, '') === tag)
+    ? node.keys.map((k) => node.entries.get(k)!)
+    : [];
 }
 
 /**

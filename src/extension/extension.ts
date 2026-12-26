@@ -53,7 +53,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidCloseTextDocument((doc) => !isScript(doc) && deleter.handleClose(doc)),
     vscode.commands.registerCommand('zabbix-template-workbench.delete', async (arg?: unknown) => {
       if (typeof arg === 'string') {
-        await deleter.deleteNode(arg);
+        await deleter.deleteNode(arg, tree.document() ?? undefined);
         return;
       }
       if (
@@ -61,7 +61,7 @@ export function activate(context: vscode.ExtensionContext): void {
         typeof arg === 'object' &&
         typeof (arg as { id?: unknown }).id === 'string'
       ) {
-        await deleter.deleteNode((arg as { id: string }).id);
+        await deleter.deleteNode((arg as { id: string }).id, tree.document() ?? undefined);
         return;
       }
       await deleter.deleteAtCursor();

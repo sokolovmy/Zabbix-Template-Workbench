@@ -224,7 +224,7 @@ function addExpressionTokens(
   if (!versionAtLeast(version, 5, 4)) {
     const res = parseLegacyExpression(
       value,
-      calculated ? { calculated: true, allowFuncOnly: true } : { lldmacros: true },
+      calculated ? { calculated: true, allowFuncOnly: true } : { lldmacros: true, allowFuncOnly: true },
     );
     mapLegacyTokens(res.tokens, offsets, value.length, out);
     return;
@@ -290,14 +290,19 @@ function processMapping(
     }
   }
 
-  // параметры препроцессинга JAVASCRIPT – список строк
+  // JavaScript препроцессинга: список `parameters` (в XML – объект с тегами
+  // `parameter`), а в 5.0 – строка `params`.
   if (typeName === 'JAVASCRIPT') {
     const parameters = entries.get('parameters');
-    if (parameters !== undefined && parameters.kind === 'sequence') {
-      for (const item of parameters.items) {
-        const scalar = stringScalar(item);
-        if (scalar !== null) addFieldTokens(text, scalar, 'js', version, format, out);
-      }
+    const items =
+      parameters?.kind === 'sequence'
+        ? parameters.items
+        : parameters?.kind === 'mapping'
+          ? parameters.entries.map((e) => e.value)
+          : [];
+    for (const item of params === null ? items : [params, ...items]) {
+      const scalar = stringScalar(item);
+      if (scalar !== null) addFieldTokens(text, scalar, 'js', version, format, out);
     }
   }
 

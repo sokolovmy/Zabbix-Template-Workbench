@@ -24,7 +24,10 @@ export type FormKind =
   | 'template'
   | 'discovery-rule'
   | 'discovery-prototype'
-  | 'host-prototype';
+  | 'host-prototype'
+  /** 5.0/5.2: один глобальный value map и вся ветка Value maps. */
+  | 'valuemap'
+  | 'valuemaps';
 
 /** Элемент управления строки (карточка F1). */
 export type ControlType =

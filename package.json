@@ -204,6 +204,25 @@
           "highContrastLight": "#1f2c33"
         }
       }
+    ],
+    "languages": [
+      {
+        "id": "zabbix-expression",
+        "aliases": [
+          "Zabbix expression"
+        ],
+        "extensions": [
+          ".zbxexpr"
+        ],
+        "configuration": "./syntaxes/language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "zabbix-expression",
+        "scopeName": "source.zabbix-expression",
+        "path": "./syntaxes/zabbix-expression.tmLanguage.json"
+      }
     ]
   },
   "scripts": {

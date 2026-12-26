@@ -336,7 +336,13 @@ function replaceContent(
       error: null,
     };
   }
-  return { replacements: [{ range: vr, newText: inner }], error: null };
+  let { start, end } = vr;
+  if (pretty && !isScalarValue(value) && !isEmptyContainer(value)) {
+    // Пробелы вокруг старого содержимого входят в замену.
+    while (/\s/.test(text[start - 1] ?? '')) start--;
+    while (/\s/.test(text[end] ?? '')) end++;
+  }
+  return { replacements: [{ range: { start, end }, newText: inner }], error: null };
 }
 
 function serializeInner(
@@ -351,7 +357,7 @@ function serializeInner(
 ): string {
   if (isScalarValue(value)) return dumpXmlText(value);
   if (isEmptyContainer(value)) return '';
-  return containerInner(
+  const inner = containerInner(
     String(entry.key.value),
     value,
     rule,
@@ -361,6 +367,8 @@ function serializeInner(
     pretty,
     mapping ? groupBaseOf(mapping) : null,
   );
+  // Блочная запись: дети с новой строки, закрывающий тег на отступе родителя.
+  return pretty ? `${eol}${inner}${pad(indent)}` : inner;
 }
 
 /** Новый ключ: группа повторных тегов (key = base+цифры, base есть у родителя)

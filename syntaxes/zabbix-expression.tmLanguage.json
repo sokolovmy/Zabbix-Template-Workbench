@@ -1,0 +1,14 @@
+{
+  "name": "Zabbix expression",
+  "scopeName": "source.zabbix-expression",
+  "patterns": [
+    { "name": "string.quoted.double.zabbix", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.zabbix", "match": "\\\\." }] },
+    { "name": "variable.other.constant.macro.zabbix", "match": "\\{[#$][A-Z0-9_.]+(?::(?:\"(?:\\\\.|[^\"\\\\])*\"|[^}]*))?\\}" },
+    { "name": "variable.language.macro.zabbix", "match": "\\{[A-Z][A-Z0-9_.]*\\}" },
+    { "name": "keyword.operator.logical.zabbix", "match": "\\b(and|or|not)\\b" },
+    { "name": "entity.name.function.zabbix", "match": "\\b[a-z_]+[0-9]*(?=\\()" },
+    { "name": "entity.name.type.item.zabbix", "match": "(?<=\\(|\\{)/[^/]*/[^,()\\[]+" },
+    { "name": "constant.numeric.zabbix", "match": "(?<![\\w.])#?\\d+(\\.\\d+)?[smhdwKMGT]?(?![\\w.])" },
+    { "name": "keyword.operator.zabbix", "match": "<>|<=|>=|[=<>+\\-*/]" }
+  ]
+}

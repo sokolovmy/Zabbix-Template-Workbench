@@ -139,11 +139,11 @@ describe('поля параметров по типу', () => {
     expect(json).toContain('step-group-add');
   });
 
-  it('JAVASCRIPT – поле-превью с Edit (окно редактора), не обычное поле', () => {
+  it('JAVASCRIPT – поле с подсветкой и Edit (окно редактора)', () => {
     const out = html([{ type: 'JAVASCRIPT', parameters: ['return 1;'] }]);
     expect(out).toContain('multilineinput-control');
     expect(out).toContain('js-script-edit');
-    expect(out).not.toContain('zbx-code-field');
+    expect(out).toContain('zbx-code-field-cell');
     expect(out).toMatch(/<textarea name="parameters\[0\]"/); // правится inline
     expect(out).not.toContain('readonly');
   });

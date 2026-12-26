@@ -172,7 +172,7 @@ export function extractExpressionRefs(
 
   const legacyOptions = calculated
     ? { usermacros: true, lldmacros: opts.lldmacros, calculated: true, allowFuncOnly: true }
-    : { lldmacros: opts.lldmacros };
+    : { lldmacros: opts.lldmacros, allowFuncOnly: true };
 
   if (legacyOnly) {
     const legacy = parseLegacyExpression(value, legacyOptions);

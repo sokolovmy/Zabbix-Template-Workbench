@@ -717,9 +717,9 @@ function renderStepField(
     case 'code':
       // Как multilineinput в Zabbix: поле на 3 строки, правится прямо в нём;
       // кнопка Edit открывает скрипт в отдельной вкладке редактора VS Code.
-      return `<div class="multilineinput-control"><textarea name="${name}" rows="3" placeholder="script" aria-label="${label}" class="zbx-step-field">${esc(
+      return `<div class="multilineinput-control"><div class="zbx-code-field zbx-code-field-cell" data-path="parameters" data-lang="javascript"><textarea name="${name}" rows="3" placeholder="script" aria-label="${label}" class="zbx-step-field">${esc(
         value,
-      )}</textarea><button type="button" class="btn-icon icon-pencil js-script-edit">Edit</button></div>`;
+      )}</textarea><div class="zbx-code-editor"></div></div><button type="button" class="btn-icon icon-pencil js-script-edit">Edit</button></div>`;
     default:
       return `<input type="text" name="${name}" value="${esc(value)}" placeholder="${esc(
         field.placeholder ?? '',

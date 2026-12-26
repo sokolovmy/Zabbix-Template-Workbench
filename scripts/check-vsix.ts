@@ -31,6 +31,8 @@ const REQUIRED = [
   'src/webview/styles/themes.css',
   'src/webview/styles/zbx-form.css',
   'media/zabbix.svg',
+  'syntaxes/language-configuration.json',
+  'syntaxes/zabbix-expression.tmLanguage.json',
   'metadata/fields.json',
   'LICENSE',
   'README.md',

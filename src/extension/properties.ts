@@ -26,7 +26,6 @@ import {
   createMissingParents,
   diffToOps,
   fieldRange,
-  locateObject,
   locateObjects,
   nodeAtOffset,
   pathSegments,
@@ -41,7 +40,8 @@ import {
   type Draft,
 } from '../core/form/draft';
 import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
-import { isLegacy, legacyOps, legacyValue, legacyLayout } from '../core/form/legacy';
+import { isLegacy, legacyOps, legacyLayout, locateNode } from '../core/form/legacy';
+import { userMacros } from '../core/complete/suggest';
 import { dependencyOps } from '../core/form/dependencies';
 import { dropDefaults, prepareLayout } from '../core/form/prepare';
 import { resolveOptions } from '../core/form/options';
@@ -234,13 +234,13 @@ export function createPropertiesProvider(
     layout: import('../../docs/contracts/view').FormLayout;
     values: Record<string, FormValue>;
   } | null {
-    const located = locateObject(currentText(), nodeId);
+    const located = locateNode(currentText(), nodeId, currentVersion());
     if (!located) return null;
     const kind = formKindForNodeKind(located.kind);
     if (!kind) return null;
     const layout = legacyLayout(layoutForKind(kind)!, currentVersion());
     if (!layout) return null;
-    return { layout, values: buildValues(layout, legacyValue(currentText(), located, currentVersion())) };
+    return { layout, values: buildValues(layout, located.value) };
   }
 
   function ensureDraft(nodeId: string): Draft {
@@ -261,9 +261,9 @@ export function createPropertiesProvider(
     if (!webview || selectedNode === null) return;
     const draft = drafts.get(selectedNode);
     let kind = kindByNode.get(selectedNode);
-    let located: ReturnType<typeof locateObject> = null;
+    let located: ReturnType<typeof locateNode> = null;
     if (draft === undefined || kind === undefined) {
-      located = locateObject(currentText(), selectedNode);
+      located = locateNode(currentText(), selectedNode, currentVersion());
       if (!located) return;
       const found = formKindForNodeKind(located.kind);
       if (!found) return;
@@ -282,7 +282,7 @@ export function createPropertiesProvider(
       });
       return;
     }
-    const values = draft ? draft.current : buildValues(layout, legacyValue(currentText(), located!, currentVersion()));
+    const values = draft ? draft.current : buildValues(layout, located!.value);
     const prepared = prepareLayout(layout, currentText(), selectedNode, currentVersion());
     void webview.webview.postMessage({
       type: 'state',
@@ -306,7 +306,7 @@ export function createPropertiesProvider(
   /** Синхронизировать черновик выбранного узла с новым текстом. */
   function syncSelected(): void {
     if (selectedNode === null) return;
-    if (!locateObject(currentText(), selectedNode)) {
+    if (!locateNode(currentText(), selectedNode, currentVersion())) {
       // Объект переименовали в файле: берём тот, на котором стоит курсор.
       const editor = vscode.window.activeTextEditor;
       if (editor && editor.document === activeDoc && editor.selection) {
@@ -320,23 +320,14 @@ export function createPropertiesProvider(
   }
 
   function documentValues(nodeId: string): Record<string, FormValue> | null {
-    const located = locateObject(currentText(), nodeId);
+    const located = locateNode(currentText(), nodeId, currentVersion());
     if (!located) return null;
     const kind = formKindForNodeKind(located.kind);
     const layout = kind ? legacyLayout(layoutForKind(kind)!, currentVersion()) : null;
-    return layout ? buildValues(layout, legacyValue(currentText(), located, currentVersion())) : {};
+    return layout ? buildValues(layout, located.value) : {};
   }
 
   function selectNode(nodeId: string | null): void {
-    // 5.0/5.2: узел глобального value map открывается вкладкой шаблона.
-    if (nodeId?.startsWith('valuemap') && isLegacy(currentVersion())) {
-      const template = locateObjects(currentText()).find((o) => o.kind === 'template');
-      if (template && locateObject(currentText(), nodeId)?.kind === 'valuemap') {
-        selectNode(template.nodeId);
-        void webview?.webview.postMessage({ type: 'activate-tab', tab: 'valuemap-tab' });
-        return;
-      }
-    }
     selectedNode = nodeId;
     // Черновик создаётся при первом изменении; состояние формы – из
     // черновика, если он есть, иначе из документа.
@@ -352,6 +343,8 @@ export function createPropertiesProvider(
     if (activeDoc !== doc) return;
     if (parseDocument(doc.getText(), doc.languageId).version === null) return;
     const nodeId = nodeAtOffset(doc.getText(), offset);
+    // Переход к заголовку `value_maps` не должен закрывать форму ветки.
+    if (nodeId === null && selectedNode === 'valuemaps-root') return;
     if (nodeId !== selectedNode) {
       selectNode(nodeId);
     }
@@ -400,8 +393,8 @@ export function createPropertiesProvider(
     queue = queue
       .then(async () => {
         let id = nodeId;
-        while (!locateObject(currentText(), id) && renamed.has(id)) id = renamed.get(id)!;
-        if (!locateObject(currentText(), id)) return;
+        while (!locateNode(currentText(), id, currentVersion()) && renamed.has(id)) id = renamed.get(id)!;
+        if (!locateNode(currentText(), id, currentVersion())) return;
         drafts.set(id, setFieldValue(drafts.get(id) ?? ensureDraft(id), field, value));
         await apply(id);
       })
@@ -414,7 +407,7 @@ export function createPropertiesProvider(
     if (!activeDoc) return;
     const draft = drafts.get(nodeId);
     if (!draft || !isDirty(draft)) return;
-    const located = locateObject(currentText(), nodeId);
+    const located = locateNode(currentText(), nodeId, currentVersion());
     if (!located) return;
 
     const kind = formKindForNodeKind(located.kind);
@@ -521,7 +514,7 @@ export function createPropertiesProvider(
     }
 
     let id = nodeId;
-    if (!locateObject(currentText(), id)) {
+    if (!locateNode(currentText(), id, currentVersion())) {
       const same = JSON.stringify(located.editPath);
       const moved = locateObjects(currentText()).find((o) => JSON.stringify(o.editPath) === same);
       if (moved) {
@@ -571,13 +564,17 @@ export function createPropertiesProvider(
             name: msg.name,
             ext: msg.ext,
             value: msg.value,
-            macros: scopedMacros(currentText(), msg.nodeId),
+            macros: [...scopedMacros(currentText(), msg.nodeId), ...userMacros(currentText())],
           });
           break;
         case 'script-sync':
           void scriptEditor.sync(`${msg.nodeId}|${msg.key}`, msg.value);
           break;
         case 'open-valuemaps': {
+          if (isLegacy(currentVersion())) {
+            selectNode('valuemaps-root');
+            break;
+          }
           const objects = locateObjects(currentText());
           const self = objects.find((o) => o.nodeId === selectedNode);
           const template = objects.find(

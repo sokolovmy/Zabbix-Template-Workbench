@@ -1,11 +1,11 @@
 /**
  * Zabbix 5.0/5.2: value maps глобальные (`zabbix_export.value_maps`), а вместо
- * тегов элементов – applications. Форма шаблона показывает общие value maps
- * как свои; здесь правки переносятся на место и тянут за собой ссылки.
+ * тегов элементов – applications. Value maps редактируются в своей ветке;
+ * здесь правки переносятся на место и тянут за собой ссылки.
  */
 import type { EditOp } from '../../../docs/contracts/edit';
 import type { FormLayout, FormRow, FormValue } from '../../../docs/contracts/view';
-import { locateObjects, valueAtPath, type LocatedObject } from './locate';
+import { locateObject, locateObjects, valueAtPath, type LocatedObject } from './locate';
 
 export const isLegacy = (version: string | null): boolean =>
   version === '5.0' || version === '5.2';
@@ -23,6 +23,8 @@ const nameList = (id: string, label: string): FormRow => ({
 export function legacyLayout(layout: FormLayout, version: string | null): FormLayout {
   const { kind } = layout;
   if (!isLegacy(version) || !['template', 'item', 'item-prototype'].includes(kind)) return layout;
+  // Value maps здесь глобальные и редактируются в своей ветке, не в шаблоне.
+  const tabs = layout.tabs.filter((t) => t.id !== 'valuemap-tab');
   const rows = [nameList('applications', 'Applications')];
   if (kind === 'item-prototype') {
     rows.push(nameList('application_prototypes', 'Application prototypes'));
@@ -32,17 +34,59 @@ export function legacyLayout(layout: FormLayout, version: string | null): FormLa
     label: 'Applications',
     sections: [{ id: 'applications', label: null, rows }],
   };
-  const [first, ...rest] = layout.tabs;
+  const [first, ...rest] = tabs;
   return { ...layout, tabs: [first!, tab, ...rest] };
 }
 
-/** Значения объекта для формы. */
-export function legacyValue(text: string, located: LocatedObject, version: string | null): FormValue {
-  if (!isLegacy(version) || located.kind !== 'template') return located.value as FormValue;
+/** Типы шагов 5.0, у которых несколько параметров (по строке на каждый). */
+const MULTI_PARAM = new Set([
+  'REGEX',
+  'IN_RANGE',
+  'STR_REPLACE',
+  'CSV_TO_JSON',
+  'PROMETHEUS_PATTERN',
+  'CHECK_REGEX_ERROR',
+]);
+
+type Step = Record<string, unknown>;
+
+/** 5.0 хранит `params` строкой, формы работают со списком `parameters`. */
+function stepToForm(step: Step): Step {
+  const { params, ...rest } = step;
+  if (typeof params !== 'string' || params === '') return rest;
+  const multi = MULTI_PARAM.has(String(step['type']));
+  return { ...rest, parameters: multi ? params.split('\n') : [params] };
+}
+
+function stepToFile(step: Step): Step {
+  const { parameters, type, ...rest } = step;
+  const list = Array.isArray(parameters) ? parameters : [parameters ?? ''];
+  // `params` обязателен для импорта 5.0, даже пустой.
+  return { type, params: list.join('\n'), ...rest };
+}
+
+function toForm(located: LocatedObject | null, version: string | null): LocatedObject | null {
+  const steps = (located?.value as Step | undefined)?.['preprocessing'];
+  if (version !== '5.0' || !located || !Array.isArray(steps)) return located;
+  const preprocessing = steps.map((s) => stepToForm(s as Step));
+  const value = { ...(located.value as object), preprocessing } as unknown as FormValue;
+  return { ...located, value } as LocatedObject;
+}
+
+/** `locateObject`, знающий о ветке Value maps: у неё нет своего объекта. */
+export function locateNode(
+  text: string,
+  nodeId: string,
+  version: string | null,
+): LocatedObject | null {
+  if (nodeId !== 'valuemaps-root' || !isLegacy(version)) {
+    return toForm(locateObject(text, nodeId), version);
+  }
   const maps = locateObjects(text)
     .filter((o) => o.kind === 'valuemap')
     .map((o) => o.value);
-  return { ...(located.value as object), valuemaps: maps } as unknown as FormValue;
+  const value = { valuemaps: maps } as unknown as FormValue;
+  return { nodeId, kind: 'valuemaps-root', editPath: ['zabbix_export'], value } as LocatedObject;
 }
 
 const names = (list: unknown): string[] =>
@@ -61,6 +105,22 @@ function changes(before: string[], after: string[]): Map<string, string | null> 
   return out;
 }
 
+/** Любая правка шагов 5.0 пишет список целиком в формате файла. */
+function preprocessingOps(
+  located: LocatedObject,
+  ops: EditOp[],
+  edited: Record<string, unknown>,
+): EditOp[] {
+  const at = located.editPath.length;
+  const others = ops.filter((op) => op.path[at] !== 'preprocessing');
+  if (others.length === ops.length) return ops;
+  const path = [...located.editPath, 'preprocessing'];
+  const steps = (edited['preprocessing'] ?? []) as Step[];
+  if (steps.length === 0) return [...others, { kind: 'remove', path }];
+  const value = steps.map(stepToFile) as unknown as FormValue;
+  return [...others, { kind: 'set', path, value } as EditOp];
+}
+
 export function legacyOps(
   text: string,
   located: LocatedObject,
@@ -71,6 +131,7 @@ export function legacyOps(
 ): EditOp[] {
   // applications убраны в 5.4, value maps стали шаблонными там же.
   if (!isLegacy(version)) return ops;
+  if (version === '5.0') ops = preprocessingOps(located, ops, edited);
   const template = located.editPath.slice(0, 3);
   const inTemplate = (o: LocatedObject): boolean => template.every((s, i) => o.editPath[i] === s);
   const items = locateObjects(text).filter((o) => o.kind.startsWith('item'));
@@ -84,18 +145,21 @@ export function legacyOps(
     const value = [...declared, ...new Set(missing)].map((name) => ({ name }));
     return [...ops, { kind: 'set', path: [...owner.editPath, 'applications'], value }];
   }
-  if (located.kind !== 'template') return ops;
+  const isMap = located.kind === 'valuemap' || located.kind === 'valuemaps-root';
+  if (!isMap && located.kind !== 'template') return ops;
 
   const result = ops.map((op) => {
     const at = located.editPath.length;
-    if (op.path[at] !== 'valuemaps') return op;
+    if (located.kind !== 'valuemaps-root' || op.path[at] !== 'valuemaps') return op;
     return { ...op, path: ['zabbix_export', 'value_maps', ...op.path.slice(at + 1)] };
   });
   const apps = changes(names(original['applications']), names(edited['applications']));
-  const maps = changes(names(original['valuemaps']), names(edited['valuemaps']));
+  const list = (v: Record<string, unknown>): string[] =>
+    names(located.kind === 'valuemap' ? [v] : v['valuemaps']);
+  const maps = changes(list(original), list(edited));
   for (const item of items) {
     const own = names(valueAtPath(item.value, 'applications'));
-    if (inTemplate(item) && own.some((n) => apps.has(n))) {
+    if (!isMap && inTemplate(item) && own.some((n) => apps.has(n))) {
       const value = own
         .map((n) => (apps.has(n) ? apps.get(n) : n))
         .filter((n): n is string => typeof n === 'string')

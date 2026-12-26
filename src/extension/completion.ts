@@ -3,7 +3,8 @@
  * Использует ядро `src/core/complete/` и схемы из `schemas/`; контекст
  * находится по AST (форматы yaml/xml/json), вставки – по формату.
  */
-import { completeScript } from './scriptComplete';
+import { suggest } from '../core/complete/suggest';
+import { completeScript, scriptMacros } from './scriptComplete';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type {
@@ -296,7 +297,21 @@ export function createCompletionProvider(
       _token: import('vscode').CancellationToken,
       _context: import('vscode').CompletionContext,
     ): import('vscode').ProviderResult<import('vscode').CompletionItem[]> {
-      if (document.uri?.scheme === 'zbx-script') return completeScript(vscode, document, position);
+      if (document.uri?.scheme === 'zbx-script') {
+        if (!document.uri.path.endsWith('.zbxexpr')) {
+          return completeScript(vscode, document, position);
+        }
+        const before = document.getText().slice(0, document.offsetAt(position));
+        const macros = scriptMacros.get(document.uri.toString()) ?? [];
+        const data = { macros, keys: [], hosts: {} };
+        const found = suggest(before, 'expression', data, _context?.triggerKind === 0);
+        return (found?.options ?? []).map((value) => {
+          const item = new vscode.CompletionItem(value, vscode.CompletionItemKind.Value);
+          const from = document.positionAt(before.length - found!.typed.length);
+          item.range = new vscode.Range(from, position);
+          return item;
+        });
+      }
       const text = document.getText();
       const info = parseDocument(text, document.languageId);
       if (!info.version) return [];

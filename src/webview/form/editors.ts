@@ -228,6 +228,16 @@ export function mountCodeEditors(
   return editors;
 }
 
+/** Редакторы ячеек шагов берут текст из своих textarea (после `state` и вкладки скрипта). */
+export function syncCellEditors(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>('.zbx-code-field-cell.zbx-code-mounted').forEach((field) => {
+    const textarea = field.querySelector<HTMLTextAreaElement>('textarea');
+    const editor = field.querySelector<HTMLElement>('.cm-editor');
+    const view = editor === null ? null : EditorView.findFromDOM(editor);
+    if (textarea && view) syncEditorDoc(view, textarea.value);
+  });
+}
+
 /** Уничтожить редакторы (перед перерисовкой формы). */
 export function destroyCodeEditors(editors: Map<string, EditorView>): void {
   for (const view of editors.values()) view.destroy();

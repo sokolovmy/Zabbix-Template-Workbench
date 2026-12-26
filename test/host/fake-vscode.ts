@@ -324,11 +324,18 @@ export const workspace = {
   applyEdit: async (edit: WorkspaceEdit) => {
     appliedEdits.push(edit);
     // Правки применяются к тексту документа (как в VS Code).
-    for (const op of edit.ops as Array<[string, Uri, Range, string]>) {
-      const [kind, uri, range, text] = op;
-      const doc = documents.find((d) => d.uri.toString() === uri?.toString());
-      if (kind !== 'replace' || !doc) continue;
-      doc.text = doc.text.slice(0, doc.offsetAt(range.start)) + text + doc.text.slice(doc.offsetAt(range.end));
+    // Позиции всех замен считаются от исходного текста, поэтому идём с конца.
+    for (const doc of documents) {
+      const own = (edit.ops as Array<[string, Uri, Range, string]>)
+        .filter(([kind, uri]) => kind === 'replace' && uri?.toString() === doc.uri.toString())
+        .map(([, , range, text]) => ({
+          start: doc.offsetAt(range.start),
+          end: doc.offsetAt(range.end),
+          text,
+        }))
+        .sort((x, y) => y.start - x.start);
+      if (own.length === 0) continue;
+      for (const r of own) doc.text = doc.text.slice(0, r.start) + r.text + doc.text.slice(r.end);
       for (const h of handlers.get('change') ?? []) await h({ document: doc });
     }
     return true;

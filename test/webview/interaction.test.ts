@@ -574,6 +574,8 @@ describe('редактор JavaScript-шага в отдельной вклад�
     const field = h.doc.querySelector<HTMLTextAreaElement>('textarea[name="parameters[0]"]')!;
     expect(field.value).toBe('return 5;\nreturn 6;');
     expect(field.rows).toBe(3);
+    const editor = h.doc.querySelector('.zbx-code-field-cell .cm-content')!;
+    expect(editor.textContent).toContain('return 6;');
   });
 });
 
@@ -843,5 +845,15 @@ describe('отправка набранного текста', () => {
     expect(edits()).toHaveLength(0);
     key.blur();
     expect(edits()).toEqual([expect.objectContaining({ path: 'key', value: 'new' })]);
+  });
+});
+
+describe('JavaScript в шаге препроцессинга', () => {
+  it('поле шага – редактор кода с подсветкой', () => {
+    const h = open('item', {
+      preprocessing: [{ type: 'JAVASCRIPT', parameters: ['return value;'] }],
+    });
+    const editor = h.doc.querySelector('.zbx-code-field-cell .cm-editor');
+    expect(editor?.textContent).toContain('return value;');
   });
 });

@@ -210,7 +210,7 @@ describe('render: плейсхолдеры полей кода', () => {
     expect(html).toContain('name="posts" rows="7"');
   });
 
-  it('шаг JAVASCRIPT: поле-превью и Edit (скрипт – в отдельном окне); JSONPATH – обычный ввод', () => {
+  it('шаг JAVASCRIPT: поле с подсветкой и Edit (отдельное окно); JSONPATH – обычный ввод', () => {
     const html = renderFormHtml(
       itemLayout,
       {
@@ -222,10 +222,10 @@ describe('render: плейсхолдеры полей кода', () => {
       },
       opts,
     );
-    // Встроенного редактора кода в ячейке больше нет.
-    expect(html).not.toContain('zbx-code-field-cell');
+    // Редактор кода с подсветкой – только у JavaScript-шага.
+    expect(html.match(/zbx-code-field-cell/g)).toHaveLength(1);
     expect(html.match(/js-script-edit/g)).toHaveLength(1);
-    // Поле – обычная textarea на 3 строки (правится inline, высота – ручкой), со всем скриптом.
+    // textarea под редактором хранит весь скрипт.
     expect(html).toMatch(/<textarea name="parameters\[0\]" rows="3" placeholder="script"/);
     expect(html).not.toContain('readonly');
     expect(html).toContain('>return 1;\nreturn 2;</textarea>');

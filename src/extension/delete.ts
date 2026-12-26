@@ -93,9 +93,8 @@ export function createDeleteProvider(
   }
 
   function handleChange(doc: vscodeNs.TextDocument): void {
-    if (activeDoc === doc && parseDocument(doc.getText(), doc.languageId).version === null) {
-      activeDoc = null;
-    }
+    // Пока набирают текст, документ бывает невалиден: его не забываем.
+    handleOpen(doc);
   }
 
   function handleClose(doc: vscodeNs.TextDocument): void {

@@ -311,7 +311,8 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
   if (version === '5.0' || version === '5.2') {
     if (exportMap) {
       const vmRefs = findSequence(exportMap, 'value_maps');
-      if (vmRefs.length > 0) {
+      // Ветка есть и пустой: через неё создаётся первый value map.
+      {
         const vmRootId = 'valuemaps-root';
         add(vmRootId, 'valuemaps-root', 'Value maps', keyRangeOf(exportMap, 'value_maps'), null);
         for (const vmRef of vmRefs) {

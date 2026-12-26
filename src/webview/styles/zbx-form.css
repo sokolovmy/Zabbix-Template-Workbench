@@ -1427,3 +1427,5 @@
 .zbx-form .zbx-override-body .radio-list-control { flex: 0 0 auto; }
 .zbx-form .zbx-override-body input[type="text"]:is([name="history"], [name="trends"], [data-int-main]) { width: 150px !important; flex: 0 0 auto; }
 .zbx-form .zbx-override-body .zbx-intervals input[data-int] { width: auto !important; }
+
+.zbx-form .multilineinput-control > .zbx-code-field-cell { flex: 1; min-width: 0; }

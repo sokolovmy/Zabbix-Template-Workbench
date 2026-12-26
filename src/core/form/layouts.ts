@@ -9,6 +9,7 @@ import { itemPrototypeLayout } from '../forms/item-prototype.layout';
 import { triggerLayout, triggerPrototypeLayout } from '../forms/trigger.layout';
 import { templateLayout } from '../forms/template.layout';
 import { discoveryRuleLayout, discoveryPrototypeLayout } from '../forms/discovery-rule.layout';
+import { valuemapLayout, valuemapsLayout } from '../forms/valuemap.layout';
 import { hostPrototypeLayout } from '../forms/host-prototype.layout';
 
 /** Вид узла модели (контракт T1) → вид формы (контракт F1). */
@@ -30,6 +31,10 @@ export function formKindForNodeKind(nodeKind: string): FormKind | null {
       return 'discovery-prototype';
     case 'host-prototype':
       return 'host-prototype';
+    case 'valuemap':
+      return 'valuemap';
+    case 'valuemaps-root':
+      return 'valuemaps';
     default:
       return null;
   }
@@ -54,5 +59,9 @@ export function layoutForKind(kind: FormKind): FormLayout | null {
       return discoveryPrototypeLayout;
     case 'host-prototype':
       return hostPrototypeLayout;
+    case 'valuemap':
+      return valuemapLayout;
+    case 'valuemaps':
+      return valuemapsLayout;
   }
 }

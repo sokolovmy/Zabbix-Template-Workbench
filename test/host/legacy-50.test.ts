@@ -68,23 +68,25 @@ async function start(language = 'yaml', source = yaml) {
     await view.messageHandler!({ type: 'edit', nodeId: state().nodeId, path, value });
     await wait();
   };
-  return { doc, select, state, edit };
+  const open = async () => {
+    await view.messageHandler!({ type: 'open-valuemaps' });
+    await wait();
+  };
+  return { doc, select, state, edit, open };
 }
 
 describe('Zabbix 5.0', () => {
-  it('value maps шаблона – это глобальные value_maps, переименование правит ссылки', async () => {
+  it('ветка Value maps: добавление и переименование правит ссылки', async () => {
     const h = await start();
     await h.select('template: T');
-    const maps = h.state().values.valuemaps;
-    expect(maps).toHaveLength(1);
-    await h.edit('valuemaps', [{ ...maps[0], name: 'Status' }]);
+    const tabs = h.state().layout.tabs.map((t: any) => t.id);
+    expect(tabs).not.toContain('valuemap-tab');
+    await h.select('name: State\n      mappings');
+    expect(h.state().kind).toBe('valuemap');
+    await h.edit('name', 'Status');
     const text = h.doc.getText();
     expect(text).not.toContain('State');
     expect(text.match(/name: Status/g)).toHaveLength(2);
-    expect(text).not.toContain('valuemaps:');
-    await h.edit('valuemaps', [...h.state().values.valuemaps, { name: 'New', mappings: [] }]);
-    expect(h.doc.getText()).toContain('- name: New');
-    expect(h.state().values.valuemaps).toHaveLength(2);
   });
 
   it('applications: переименование в шаблоне и новое имя из элемента', async () => {
@@ -100,8 +102,11 @@ describe('Zabbix 5.0', () => {
 
   it('XML: первый value map и приложение создаются с нуля', async () => {
     const h = await start('xml', xml);
-    await h.select('<template>T');
+    await h.select('<key>a');
+    await h.open();
+    expect(h.state().kind).toBe('valuemaps');
     await h.edit('valuemaps', [{ name: 'S', mappings: [{ value: '1', newvalue: 'Up' }] }]);
+    await h.select('<template>T');
     await h.edit('applications', [{ name: 'CPU' }]);
     const text = h.doc.getText();
     expect(text).toContain('<value_maps>');
@@ -109,5 +114,60 @@ describe('Zabbix 5.0', () => {
     expect(text).toContain('<mapping>');
     expect(text).toContain('<application>');
     expect(text).not.toContain('<valuemaps>');
+  });
+
+  it('переход по клику на ветку не закрывает её форму', async () => {
+    const h = await start();
+    await h.open();
+    await h.select('value_maps:');
+    expect(h.state().kind).toBe('valuemaps');
+    await h.edit('valuemaps', [...h.state().values.valuemaps, { name: 'New' }]);
+    expect(h.doc.getText()).toContain('- name: New');
+    expect(h.state().values.valuemaps).toHaveLength(2);
+  });
+
+  it('препроцессинг 5.0: JS виден, новый шаг пишется в params', async () => {
+    const source = yaml.replace(
+      '          key: a\n',
+      '          key: a\n          preprocessing:\n            - type: JAVASCRIPT\n              params: return value;\n',
+    );
+    for (const [language, text] of [
+      ['yaml', source],
+      ['xml', xml.replace('<key>a</key>', '<key>a</key><preprocessing><step><type>JAVASCRIPT</type><params>return value;</params></step></preprocessing>')],
+    ] as const) {
+      const h = await start(language, text);
+      await h.select(language === 'yaml' ? 'key: a' : '<key>a');
+      const steps = h.state().values.preprocessing;
+      expect(steps[0].parameters).toEqual(['return value;']);
+      await h.edit('preprocessing', [...steps, { type: 'REGEX', parameters: ['a(.)', '\\1'] }]);
+      const out = h.doc.getText();
+      expect(out).toContain('REGEX');
+      expect(out).toContain('return value;');
+      expect(out).not.toMatch(/parameter/);
+      expect(h.state().values.preprocessing[1].parameters).toEqual(['a(.)', '\\1']);
+    }
+  });
+
+  it('пустая ветка Value maps остаётся, удаление идёт по документу дерева', async () => {
+    const h = await start();
+    const run = async (id: string) => {
+      await (fake.handlers.get('command:zabbix-template-workbench.delete')![0] as any)({ id });
+      await wait();
+    };
+    // Набор текста: на миг документ невалиден.
+    const good = h.doc.getText();
+    for (const text of ['{', good]) {
+      (h.doc as any).text = text;
+      for (const fn of fake.handlers.get('change') ?? []) await fn({ document: h.doc });
+    }
+    await h.select('name: State\n      mappings');
+    const ask = fake.window.showWarningMessage;
+    fake.window.showWarningMessage = (async () => 'Delete') as typeof ask;
+    await run(h.state().nodeId);
+    fake.window.showWarningMessage = ask;
+    expect(h.doc.getText()).not.toContain('newvalue');
+    await h.open();
+    await h.edit('valuemaps', [{ name: 'Again' }]);
+    expect(h.doc.getText()).toContain('- name: Again');
   });
 });

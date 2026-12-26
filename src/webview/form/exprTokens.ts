@@ -169,7 +169,7 @@ export function exprHighlightTokens(
   if (opts.legacy) {
     const res = parseLegacyExpression(
       text,
-      opts.calculated ? { calculated: true, allowFuncOnly: true } : { lldmacros: true },
+      opts.calculated ? { calculated: true, allowFuncOnly: true } : { lldmacros: true, allowFuncOnly: true },
     );
     mapLegacyTokens(res.tokens, out);
     pushErrors(res.errors, text, out);

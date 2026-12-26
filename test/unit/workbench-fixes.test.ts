@@ -1,3 +1,5 @@
+import { planDeletion } from '../../src/core/delete';
+import { collectSemanticTokens } from '../../src/core/highlight';
 import { legacyLayout } from '../../src/core/form/legacy';
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
@@ -117,9 +119,70 @@ describe('формы Zabbix 5.0', () => {
     return [...root.querySelectorAll('.ui-tabs-nav li')].map((li) => li.textContent).join();
   };
   it('теги и applications по версии', () => {
-    expect(tabs('template', '5.0')).toBe('Template,Applications,Tags,Macros,Value mapping');
+    expect(tabs('template', '5.0')).toBe('Template,Applications,Tags,Macros');
     expect(tabs('template', '6.0')).toBe('Template,Tags,Macros,Value mapping');
     expect(tabs('item', '5.0')).not.toContain('Tags');
     expect(tabs('trigger', '5.0')).toContain('Tags');
+  });
+});
+
+describe('XML и старый синтаксис', () => {
+  const xml = `<?xml version="1.0"?>
+<zabbix_export>
+    <version>5.0</version>
+    <value_maps>
+        <value_map>
+            <name>a</name>
+        </value_map>
+    </value_maps>
+</zabbix_export>
+`;
+  const patch = (text: string, ops: Parameters<typeof applyEdits>[1]): string => {
+    const options = { schemasDir: path.join(__dirname, '../../schemas'), version: '5.0' };
+    let out = text;
+    const { replacements } = applyEdits(text, ops, options);
+    for (const r of [...replacements].sort((a, b) => b.range.start - a.range.start)) {
+      out = out.slice(0, r.range.start) + r.newText + out.slice(r.range.end);
+    }
+    return out;
+  };
+
+  it('замена списка сохраняет строки, value map в XML удаляется', () => {
+    const set = patch(xml, [
+      { kind: 'set', path: ['zabbix_export', 'value_maps'], value: [{ name: 'b' }] },
+    ]);
+    expect(set).toBe(xml.replace('<name>a<', '<name>b<'));
+    const plan = planDeletion(set, '5.0', { nodeId: 'valuemap::b' });
+    expect(plan.notFound).toBe(false);
+    expect(patch(set, plan.ops)).not.toContain('value_map');
+  });
+
+  it('{func()} внутри элемента, JavaScript в params', () => {
+    const text = `zabbix_export:
+  version: '5.0'
+  templates:
+    - template: T
+      items:
+        - key: a
+          preprocessing:
+            - type: JAVASCRIPT
+              params: return value;
+          triggers:
+            - expression: '{diff()}=1 and {strlen()}>0'
+`;
+    const tokens = collectSemanticTokens(text, '5.0', 'yaml');
+    const lines = tokens.map((t) => text.slice(t.start, t.end));
+    expect(lines).toContain('return');
+    expect(lines).toContain('diff');
+  });
+
+  it('XML: JavaScript в списке parameters', () => {
+    const text = `<?xml version="1.0"?>
+<zabbix_export><version>6.0</version><templates><template><items><item><preprocessing><step>
+<type>JAVASCRIPT</type><parameters><parameter>return value;</parameter></parameters>
+</step></preprocessing></item></items></template></templates></zabbix_export>
+`;
+    const tokens = collectSemanticTokens(text, '6.0', 'xml');
+    expect(tokens.map((t) => text.slice(t.start, t.end))).toContain('return');
   });
 });

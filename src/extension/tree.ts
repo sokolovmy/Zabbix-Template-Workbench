@@ -37,6 +37,7 @@ const KIND_ICON: Record<string, string> = {
 };
 
 export interface TreeProvider {
+  document: () => vscodeNs.TextDocument | null;
   refresh: () => void;
   /** Раскрыть узел в дереве (с предками) и выделить. */
   reveal: (id: string) => Promise<void>;
@@ -159,6 +160,9 @@ export function createTreeProvider(
     if (selectCb) selectCb(e.selection.length > 0 ? e.selection[0].id : null);
   });
 
+  /** Документ, по которому построено дерево: с ним работает его контекстное меню. */
+  const document = (): vscodeNs.TextDocument | null => activeDoc;
+
   function handleOpen(doc: vscodeNs.TextDocument): void {
     if (parseDocument(doc.getText(), doc.languageId).version === null) return;
     activeDoc = doc;
@@ -266,6 +270,7 @@ export function createTreeProvider(
     revealToText,
     revealFromCursor,
     handleActiveEditor,
+    document,
     handleOpen,
     handleChange,
     handleClose,
