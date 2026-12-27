@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <zabbix_export>
     <version>5.0</version>
-    <date>2026-12-26T20:43:33Z</date>
+    <date>2026-12-27T14:02:18Z</date>
     <groups>
         <group>
             <name>Templates/Golden</name>
@@ -794,7 +794,7 @@ b</params>
                 <discovery_rule>
                     <name>Name 0_0_6</name>
                     <type>ODBC</type>
-                    <key>db.odbc.select[golden0_0_6]</key>
+                    <key>db.odbc.select[goldenlld0_0_6]</key>
                     <params>echo golden</params>
                 </discovery_rule>
                 <discovery_rule>
@@ -1662,7 +1662,7 @@ b</params>
                 <discovery_rule>
                     <name>Name 0_0_8</name>
                     <type>SSH</type>
-                    <key>ssh.run[golden0_0_8]</key>
+                    <key>ssh.run[goldenlld0_0_8]</key>
                     <params>echo golden</params>
                     <username>golden</username>
                     <publickey>golden.pub</publickey>
@@ -1671,7 +1671,7 @@ b</params>
                 <discovery_rule>
                     <name>Name 0_0_9</name>
                     <type>TELNET</type>
-                    <key>telnet.run[golden0_0_9]</key>
+                    <key>telnet.run[goldenlld0_0_9]</key>
                     <params>echo golden</params>
                     <username>golden</username>
                 </discovery_rule>

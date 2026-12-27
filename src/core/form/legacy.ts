@@ -3,6 +3,7 @@
  * тегов элементов – applications. Value maps редактируются в своей ветке;
  * здесь правки переносятся на место и тянут за собой ссылки.
  */
+import { randomUUID } from 'node:crypto';
 import type { EditOp } from '../../../docs/contracts/edit';
 import type { FormLayout, FormRow, FormValue } from '../../../docs/contracts/view';
 import { parseDocument } from '../document';
@@ -151,26 +152,37 @@ function preprocessingOps(
   return [...others, { kind: 'set', path, value } as EditOp];
 }
 
-/** Новая группа шаблона должна быть объявлена в `zabbix_export.groups`. */
+/**
+ * Новая группа шаблона должна быть объявлена на верхнем уровне: `groups`,
+ * с 6.2 – `template_groups`; с 5.4 у объявления есть `uuid`.
+ */
 function declareGroups(
   text: string,
   edited: Record<string, unknown>,
   original: Record<string, unknown>,
+  version: string | null,
 ): EditOp[] {
+  const section = Number(version) >= 6.2 ? 'template_groups' : 'groups';
   const added = names(edited['groups']).filter((n) => !names(original['groups']).includes(n));
   if (added.length === 0) return [];
   const root = asMap(valueFromAst(parseDocument(text).document));
   const exp = root === null ? null : asMap(fieldNode(root, 'zabbix_export'));
   if (exp === null) return [];
-  const declared = fieldList(exp, 'groups').flatMap((group) => {
+  // Существующие записи переносятся как есть (их `uuid` менять нельзя).
+  const declared = fieldList(exp, section).flatMap((group) => {
     const map = asMap(group);
     const name = map === null ? null : fieldString(map, 'name');
-    return name === null ? [] : [name];
+    if (map === null || name === null) return [];
+    const uuid = fieldString(map, 'uuid');
+    return [uuid === null ? { name } : { uuid, name }];
   });
-  const missing = added.filter((n) => !declared.includes(n));
+  const missing = added.filter((n) => !declared.some((g) => g.name === n));
   if (missing.length === 0) return [];
-  const value = [...declared, ...missing].map((name) => ({ name })) as unknown as FormValue;
-  return [{ kind: 'set', path: ['zabbix_export', 'groups'], value } as EditOp];
+  const created = missing.map((name) =>
+    Number(version) >= 5.4 ? { uuid: randomUUID().replace(/-/g, ''), name } : { name },
+  );
+  const value = [...declared, ...created] as unknown as FormValue;
+  return [{ kind: 'set', path: ['zabbix_export', section], value } as EditOp];
 }
 
 export function legacyOps(
@@ -181,6 +193,9 @@ export function legacyOps(
   original: Record<string, unknown>,
   version: string | null,
 ): EditOp[] {
+  if (located.kind === 'template') {
+    ops = [...ops, ...declareGroups(text, edited, original, version)];
+  }
   // applications убраны в 5.4, value maps стали шаблонными там же.
   if (!isLegacy(version)) return ops;
   if (version === '5.0') ops = preprocessingOps(located, ops, edited);
@@ -199,7 +214,6 @@ export function legacyOps(
   }
   const isMap = located.kind === 'valuemap' || located.kind === 'valuemaps-root';
   if (!isMap && located.kind !== 'template') return ops;
-  if (!isMap) ops = [...ops, ...declareGroups(text, edited, original)];
 
   const result = ops.map((op) => {
     const at = located.editPath.length;

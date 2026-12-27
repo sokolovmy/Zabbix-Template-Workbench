@@ -1,0 +1,1222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zabbix_export>
+    <version>8.0</version>
+    <template_groups>
+        <template_group>
+            <uuid>737686124a724ec6819ae1c50119eafa</uuid>
+            <name>Templates/Golden</name>
+        </template_group>
+    </template_groups>
+    <templates>
+        <template>
+            <uuid>e2e13abd96994b9783e8d58e39307d3a</uuid>
+            <template>Golden linked</template>
+            <name>Golden linked</name>
+            <groups>
+                <group>
+                    <name>Templates/Golden</name>
+                </group>
+            </groups>
+        </template>
+        <template>
+            <uuid>1917db95915c42658220d47bcf26cdbc</uuid>
+            <template>Golden template</template>
+            <name>Golden template</name>
+            <description>description 0_0</description>
+            <readme>readme 0_0</readme>
+            <vendor>
+                <name>Name 0_0</name>
+                <version>version 0_0</version>
+            </vendor>
+            <templates>
+                <template>
+                    <name>Golden linked</name>
+                </template>
+            </templates>
+            <groups>
+                <group>
+                    <name>Templates/Golden</name>
+                </group>
+            </groups>
+            <items>
+                <item>
+                    <uuid>ffee73119e4e41de8d9fbc15a7f15a35</uuid>
+                    <name>Name 0_0_6</name>
+                    <type>ODBC</type>
+                    <key>db.odbc.select[golden0_0_6]</key>
+                    <value_type>JSON</value_type>
+                    <params>echo golden</params>
+                </item>
+                <item>
+                    <uuid>c5eaac61921e4b998cf0555bfea196b0</uuid>
+                    <name>Name 0_0_25</name>
+                    <type>ODBC</type>
+                    <key>db.odbc.select[golden0_0_25]</key>
+                    <params>echo golden</params>
+                    <inventory_link>LOCATION_LAT</inventory_link>
+                </item>
+                <item>
+                    <uuid>3740bff0c6bf467881f6c9528a009e16</uuid>
+                    <name>Name 0_0_44</name>
+                    <type>ODBC</type>
+                    <key>db.odbc.select[golden0_0_44]</key>
+                    <params>echo golden</params>
+                    <inventory_link>DATE_HW_PURCHASE</inventory_link>
+                </item>
+                <item>
+                    <uuid>6e70662fa40c4a26811ad1b487406f75</uuid>
+                    <name>Name 0_0_63</name>
+                    <type>ODBC</type>
+                    <key>db.odbc.select[golden0_0_63]</key>
+                    <params>echo golden</params>
+                    <inventory_link>POC_1_NOTES</inventory_link>
+                </item>
+                <item>
+                    <uuid>bfc8fedf0a5441b884381368c3abb2f4</uuid>
+                    <name>Name 0_0_0</name>
+                    <key>golden.key[0_0]</key>
+                    <history>7d</history>
+                    <value_type>FLOAT</value_type>
+                    <trends>7d</trends>
+                    <units>units 0_0_0</units>
+                    <description>description 0_0_0</description>
+                    <valuemap>
+                        <name>Golden map</name>
+                    </valuemap>
+                    <preprocessing>
+                        <step>
+                            <type>CHECK_NOT_SUPPORTED</type>
+                            <parameters>
+                                <parameter>-1</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>MULTIPLIER</type>
+                            <parameters>
+                                <parameter>10</parameter>
+                            </parameters>
+                            <error_handler>DISCARD_VALUE</error_handler>
+                        </step>
+                        <step>
+                            <type>RTRIM</type>
+                            <parameters>
+                                <parameter>x</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>LTRIM</type>
+                            <parameters>
+                                <parameter>x</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>TRIM</type>
+                            <parameters>
+                                <parameter>x</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>REGEX</type>
+                            <parameters>
+                                <parameter>a(.)</parameter>
+                                <parameter>\1</parameter>
+                            </parameters>
+                            <error_handler>CUSTOM_VALUE</error_handler>
+                            <error_handler_params>x</error_handler_params>
+                        </step>
+                        <step>
+                            <type>BOOL_TO_DECIMAL</type>
+                        </step>
+                        <step>
+                            <type>OCTAL_TO_DECIMAL</type>
+                        </step>
+                        <step>
+                            <type>HEX_TO_DECIMAL</type>
+                        </step>
+                        <step>
+                            <type>SIMPLE_CHANGE</type>
+                        </step>
+                        <step>
+                            <type>XMLPATH</type>
+                            <parameters>
+                                <parameter>/a</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>JSONPATH</type>
+                            <parameters>
+                                <parameter>$.a</parameter>
+                            </parameters>
+                            <error_handler>CUSTOM_ERROR</error_handler>
+                            <error_handler_params>x</error_handler_params>
+                        </step>
+                        <step>
+                            <type>IN_RANGE</type>
+                            <parameters>
+                                <parameter>1</parameter>
+                                <parameter>10</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>MATCHES_REGEX</type>
+                            <parameters>
+                                <parameter>a</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>NOT_MATCHES_REGEX</type>
+                            <parameters>
+                                <parameter>b</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>CHECK_JSON_ERROR</type>
+                            <parameters>
+                                <parameter>$.error</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>CHECK_XML_ERROR</type>
+                            <parameters>
+                                <parameter>/error</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>CHECK_REGEX_ERROR</type>
+                            <parameters>
+                                <parameter>err(.)</parameter>
+                                <parameter>\1</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>DISCARD_UNCHANGED</type>
+                        </step>
+                        <step>
+                            <type>JAVASCRIPT</type>
+                            <parameters>
+                                <parameter>return value;</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>PROMETHEUS_PATTERN</type>
+                            <parameters>
+                                <parameter>up</parameter>
+                                <parameter>value</parameter>
+                                <parameter/>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>CSV_TO_JSON</type>
+                            <parameters>
+                                <parameter>,</parameter>
+                                <parameter>&quot;</parameter>
+                                <parameter>1</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>STR_REPLACE</type>
+                            <parameters>
+                                <parameter>a</parameter>
+                                <parameter>b</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>XML_TO_JSON</type>
+                        </step>
+                        <step>
+                            <type>SNMP_WALK_VALUE</type>
+                            <parameters>
+                                <parameter>1.3.6.1</parameter>
+                                <parameter>0</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>SNMP_WALK_TO_JSON</type>
+                            <parameters>
+                                <parameter>name</parameter>
+                                <parameter>1.3.6.1</parameter>
+                                <parameter>0</parameter>
+                            </parameters>
+                        </step>
+                        <step>
+                            <type>SNMP_GET_VALUE</type>
+                            <parameters>
+                                <parameter>1</parameter>
+                            </parameters>
+                        </step>
+                    </preprocessing>
+                    <tags>
+                        <tag>
+                            <tag>tag 0_0_0_0</tag>
+                            <value>value 0_0_0_0</value>
+                        </tag>
+                    </tags>
+                    <triggers>
+                        <trigger>
+                            <uuid>951dc49594e34d95ba70409dc98227fb</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=2</expression>
+                            <name>Golden base</name>
+                        </trigger>
+                        <trigger>
+                            <uuid>79fbe9d2a327444980ecd03438fd21d2</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <name>Name 0_0</name>
+                            <event_name>event_name 0_0</event_name>
+                            <opdata>opdata 0_0</opdata>
+                            <url_name>url_name 0_0</url_name>
+                            <url>http://localhost/</url>
+                            <description>description 0_0</description>
+                            <dependencies>
+                                <dependency>
+                                    <name>Golden base</name>
+                                    <expression>last(/Golden template/golden.key[0_0])=2</expression>
+                                </dependency>
+                            </dependencies>
+                            <tags>
+                                <tag>
+                                    <tag>tag 0_0_0</tag>
+                                    <value>value 0_0_0</value>
+                                </tag>
+                            </tags>
+                        </trigger>
+                        <trigger>
+                            <uuid>a70546c2ea47403f83936a084d9b8965</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <name>Name 0_0_0_0</name>
+                            <event_name>event_name 0_0_0_0</event_name>
+                            <opdata>opdata 0_0_0_0</opdata>
+                            <url_name>url_name 0_0_0_0</url_name>
+                            <url>http://localhost/</url>
+                            <description>description 0_0_0_0</description>
+                            <dependencies>
+                                <dependency>
+                                    <name>Golden base</name>
+                                    <expression>last(/Golden template/golden.key[0_0])=2</expression>
+                                </dependency>
+                            </dependencies>
+                            <tags>
+                                <tag>
+                                    <tag>tag 0_0_0_0_0</tag>
+                                    <value>value 0_0_0_0_0</value>
+                                </tag>
+                            </tags>
+                        </trigger>
+                        <trigger>
+                            <uuid>2cfc3d366cf847048da35b40efb91d36</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <recovery_mode>RECOVERY_EXPRESSION</recovery_mode>
+                            <recovery_expression>last(/Golden template/golden.key[0_0])=1</recovery_expression>
+                            <correlation_mode>TAG_VALUE</correlation_mode>
+                            <correlation_tag>golden</correlation_tag>
+                            <name>Name 0_0_0_1</name>
+                            <url>http://localhost/</url>
+                            <status>DISABLED</status>
+                            <priority>INFO</priority>
+                            <type>MULTIPLE</type>
+                            <manual_close>YES</manual_close>
+                        </trigger>
+                        <trigger>
+                            <uuid>928d7b0f95c144ea8561ab13d39e7368</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <recovery_mode>NONE</recovery_mode>
+                            <name>Name 0_0_0_2</name>
+                            <url>http://localhost/</url>
+                            <priority>WARNING</priority>
+                        </trigger>
+                        <trigger>
+                            <uuid>a8e4012886704de284a6098c89d73ccd</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <name>Name 0_0_0_3</name>
+                            <url>http://localhost/</url>
+                            <priority>AVERAGE</priority>
+                            <type>MULTIPLE</type>
+                        </trigger>
+                        <trigger>
+                            <uuid>14ddf9cb6807486a83b71b598923699e</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <name>Name 0_0_0_4</name>
+                            <url>http://localhost/</url>
+                            <priority>HIGH</priority>
+                        </trigger>
+                        <trigger>
+                            <uuid>be032021538e477689053233b9612e30</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <name>Name 0_0_0_5</name>
+                            <url>http://localhost/</url>
+                            <priority>DISASTER</priority>
+                            <type>MULTIPLE</type>
+                        </trigger>
+                        <trigger>
+                            <uuid>27b20d809c4b47fd833f923620f1d30d</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <recovery_mode>RECOVERY_EXPRESSION</recovery_mode>
+                            <recovery_expression>last(/Golden template/golden.key[0_0])=1</recovery_expression>
+                            <correlation_mode>TAG_VALUE</correlation_mode>
+                            <correlation_tag>golden</correlation_tag>
+                            <name>Name 0_1</name>
+                            <url>http://localhost/</url>
+                            <status>DISABLED</status>
+                            <priority>INFO</priority>
+                            <type>MULTIPLE</type>
+                            <manual_close>YES</manual_close>
+                        </trigger>
+                        <trigger>
+                            <uuid>d1e5a2e797604c018867ea0a1d9cc41f</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <recovery_mode>NONE</recovery_mode>
+                            <name>Name 0_2</name>
+                            <url>http://localhost/</url>
+                            <priority>WARNING</priority>
+                        </trigger>
+                        <trigger>
+                            <uuid>ca78397b5d7f48028bc289d83022937a</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <name>Name 0_3</name>
+                            <url>http://localhost/</url>
+                            <priority>AVERAGE</priority>
+                            <type>MULTIPLE</type>
+                        </trigger>
+                        <trigger>
+                            <uuid>e961859d5b644a36887e5cc8bc16504f</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <name>Name 0_4</name>
+                            <url>http://localhost/</url>
+                            <priority>HIGH</priority>
+                        </trigger>
+                        <trigger>
+                            <uuid>cfc4f289c6314bf08ce9d406fb2f8744</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=0</expression>
+                            <name>Name 0_5</name>
+                            <url>http://localhost/</url>
+                            <priority>DISASTER</priority>
+                            <type>MULTIPLE</type>
+                        </trigger>
+                    </triggers>
+                </item>
+                <item>
+                    <uuid>3b8d76f63f1f46788f084a5f2839cf65</uuid>
+                    <name>Name 0_0_1</name>
+                    <type>TRAP</type>
+                    <key>golden.key[0_0_1]</key>
+                    <value_type>CHAR</value_type>
+                    <status>DISABLED</status>
+                    <inventory_link>TYPE</inventory_link>
+                </item>
+                <item>
+                    <uuid>0abaffb325464cbf8a72b0b1a94a7d0d</uuid>
+                    <name>Name 0_0_2</name>
+                    <type>SIMPLE</type>
+                    <key>golden.key[0_0_2]</key>
+                    <value_type>LOG</value_type>
+                </item>
+                <item>
+                    <uuid>025a1967d2ac471186f5be5609ddd638</uuid>
+                    <name>Name 0_0_3</name>
+                    <type>INTERNAL</type>
+                    <key>golden.key[0_0_3]</key>
+                    <inventory_link>NAME</inventory_link>
+                </item>
+                <item>
+                    <uuid>fa99358fb0c9496b8ec071595b7581ce</uuid>
+                    <name>Name 0_0_4</name>
+                    <type>ZABBIX_ACTIVE</type>
+                    <key>golden.key[0_0_4]</key>
+                    <value_type>TEXT</value_type>
+                    <inventory_link>ALIAS</inventory_link>
+                </item>
+                <item>
+                    <uuid>23a1b9155f5344718c58fb593757fffb</uuid>
+                    <name>Name 0_0_5</name>
+                    <type>DEPENDENT</type>
+                    <key>golden.key[0_0_5]</key>
+                    <value_type>BINARY</value_type>
+                    <master_item>
+                        <key>golden.key[0_0]</key>
+                    </master_item>
+                </item>
+                <item>
+                    <uuid>770500948a55461f83cd381909d77f88</uuid>
+                    <name>Name 0_0_7</name>
+                    <type>IPMI</type>
+                    <key>golden.key[0_0_7]</key>
+                    <ipmi_sensor>golden</ipmi_sensor>
+                    <inventory_link>OS_SHORT</inventory_link>
+                </item>
+                <item>
+                    <uuid>2dd9f9e0295c4e658f7264b3424428d9</uuid>
+                    <name>Name 0_0_10</name>
+                    <type>CALCULATED</type>
+                    <key>golden.key[0_0_10]</key>
+                    <params>last(//golden.key[0_0])</params>
+                    <inventory_link>TAG</inventory_link>
+                </item>
+                <item>
+                    <uuid>7de162e962794f83868313cd3830e220</uuid>
+                    <name>Name 0_0_11</name>
+                    <type>JMX</type>
+                    <key>golden.key[0_0_11]</key>
+                    <username>golden</username>
+                    <password>golden</password>
+                    <inventory_link>ASSET_TAG</inventory_link>
+                    <jmx_endpoint>service:jmx:rmi:///jndi/rmi://{HOST.CONN}:{HOST.PORT}/jmxrmi</jmx_endpoint>
+                </item>
+                <item>
+                    <uuid>40f463b09fae4e608a9d13cd3b92e1a9</uuid>
+                    <name>Name 0_0_13</name>
+                    <type>DEPENDENT</type>
+                    <key>golden.key[0_0_13]</key>
+                    <inventory_link>MACADDRESS_B</inventory_link>
+                    <master_item>
+                        <key>golden.key[0_0]</key>
+                    </master_item>
+                </item>
+                <item>
+                    <uuid>7df38402099243418f82ee74df48136d</uuid>
+                    <name>Name 0_0_14</name>
+                    <type>HTTP_AGENT</type>
+                    <key>golden.key[0_0_14]</key>
+                    <inventory_link>HARDWARE</inventory_link>
+                    <url>http://localhost/</url>
+                </item>
+                <item>
+                    <uuid>183ffa13e700475c8988368304c3edf1</uuid>
+                    <name>Name 0_0_15</name>
+                    <type>SNMP_AGENT</type>
+                    <snmp_oid>1.3.6.1.2.1.1.1.0</snmp_oid>
+                    <key>golden.key[0_0_15]</key>
+                    <inventory_link>HARDWARE_FULL</inventory_link>
+                </item>
+                <item>
+                    <uuid>49f34d571c9b463d89beb663dd3602b8</uuid>
+                    <name>Name 0_0_16</name>
+                    <type>SCRIPT</type>
+                    <key>golden.key[0_0_16]</key>
+                    <params>return 1;</params>
+                    <inventory_link>SOFTWARE</inventory_link>
+                </item>
+                <item>
+                    <uuid>401ccbdd75c449cd88e2794d15951092</uuid>
+                    <name>Name 0_0_17</name>
+                    <type>BROWSER</type>
+                    <key>golden.key[0_0_17]</key>
+                    <params>return 1;</params>
+                    <inventory_link>SOFTWARE_FULL</inventory_link>
+                </item>
+                <item>
+                    <uuid>5f8728862e254fe2811bcc5c6d850ee8</uuid>
+                    <name>Name 0_0_18</name>
+                    <type>TELEMETRY_QUERY</type>
+                    <key>golden.key[0_0_18]</key>
+                    <inventory_link>SOFTWARE_APP_A</inventory_link>
+                    <time_shift>15s</time_shift>
+                    <lookback_limit>10m</lookback_limit>
+                    <granularity>15s</granularity>
+                    <query>
+                        <signal_type>METRICS</signal_type>
+                        <columns>
+                            <column>
+                                <column>MetricName</column>
+                            </column>
+                        </columns>
+                        <aggregated_columns>
+                            <aggregated_column>
+                                <function>MAX</function>
+                                <column>Value</column>
+                                <alias>max_value</alias>
+                            </aggregated_column>
+                        </aggregated_columns>
+                        <filter>
+                            <conditions>
+                                <condition>
+                                    <column>MetricName</column>
+                                    <value>golden</value>
+                                </condition>
+                            </conditions>
+                        </filter>
+                    </query>
+                </item>
+                <item>
+                    <uuid>b05c21ea943840f28c1844f4a50ffdd0</uuid>
+                    <name>Name 0_0_19</name>
+                    <key>golden.key[0_0_19]</key>
+                    <inventory_link>SOFTWARE_APP_B</inventory_link>
+                </item>
+                <item>
+                    <uuid>6cefcd70ff30495e8bb657edb891a9f2</uuid>
+                    <name>Name 0_0_20</name>
+                    <type>TRAP</type>
+                    <key>golden.key[0_0_20]</key>
+                    <inventory_link>SOFTWARE_APP_C</inventory_link>
+                </item>
+                <item>
+                    <uuid>cbfdc9c14f2845f98816b7ba2fea5bb3</uuid>
+                    <name>Name 0_0_21</name>
+                    <type>SIMPLE</type>
+                    <key>golden.key[0_0_21]</key>
+                    <inventory_link>SOFTWARE_APP_D</inventory_link>
+                </item>
+                <item>
+                    <uuid>77bce4dd38e14132866b48be721258c9</uuid>
+                    <name>Name 0_0_22</name>
+                    <type>INTERNAL</type>
+                    <key>golden.key[0_0_22]</key>
+                    <inventory_link>SOFTWARE_APP_E</inventory_link>
+                </item>
+                <item>
+                    <uuid>e984c37f1bb4465d8b49562b1b6fb9be</uuid>
+                    <name>Name 0_0_23</name>
+                    <type>ZABBIX_ACTIVE</type>
+                    <key>golden.key[0_0_23]</key>
+                    <inventory_link>CONTACT</inventory_link>
+                </item>
+                <item>
+                    <uuid>a0eb6e05291942d98c805eabbc798da2</uuid>
+                    <name>Name 0_0_24</name>
+                    <type>EXTERNAL</type>
+                    <key>golden.key[0_0_24]</key>
+                    <inventory_link>LOCATION</inventory_link>
+                </item>
+                <item>
+                    <uuid>9cf13be0e159403d899bb1e6b05a4fb3</uuid>
+                    <name>Name 0_0_26</name>
+                    <type>IPMI</type>
+                    <key>golden.key[0_0_26]</key>
+                    <ipmi_sensor>golden</ipmi_sensor>
+                    <inventory_link>LOCATION_LON</inventory_link>
+                </item>
+                <item>
+                    <uuid>5eb04641f1d9498d8b2a3e2db99a9b95</uuid>
+                    <name>Name 0_0_29</name>
+                    <type>CALCULATED</type>
+                    <key>golden.key[0_0_29]</key>
+                    <params>last(//golden.key[0_0])</params>
+                    <inventory_link>MODEL</inventory_link>
+                </item>
+                <item>
+                    <uuid>cfd66eda21cf4c0888861a808c30a5a8</uuid>
+                    <name>Name 0_0_30</name>
+                    <type>JMX</type>
+                    <key>golden.key[0_0_30]</key>
+                    <username>golden</username>
+                    <password>golden</password>
+                    <inventory_link>HW_ARCH</inventory_link>
+                    <jmx_endpoint>service:jmx:rmi:///jndi/rmi://{HOST.CONN}:{HOST.PORT}/jmxrmi</jmx_endpoint>
+                </item>
+                <item>
+                    <uuid>cb2f72b246424a0e85b2497dee472171</uuid>
+                    <name>Name 0_0_32</name>
+                    <type>DEPENDENT</type>
+                    <key>golden.key[0_0_32]</key>
+                    <inventory_link>CONTRACT_NUMBER</inventory_link>
+                    <master_item>
+                        <key>golden.key[0_0]</key>
+                    </master_item>
+                </item>
+                <item>
+                    <uuid>1b6978aef7784574814f5a92fab84bb7</uuid>
+                    <name>Name 0_0_33</name>
+                    <type>HTTP_AGENT</type>
+                    <key>golden.key[0_0_33]</key>
+                    <authtype>BASIC</authtype>
+                    <inventory_link>INSTALLER_NAME</inventory_link>
+                    <url>http://localhost/</url>
+                </item>
+                <item>
+                    <uuid>596205ab3be849878caf9128d57c3084</uuid>
+                    <name>Name 0_0_34</name>
+                    <type>SNMP_AGENT</type>
+                    <snmp_oid>1.3.6.1.2.1.1.1.0</snmp_oid>
+                    <key>golden.key[0_0_34]</key>
+                    <inventory_link>DEPLOYMENT_STATUS</inventory_link>
+                </item>
+                <item>
+                    <uuid>dff4105f9dec4ed381859806a71ee062</uuid>
+                    <name>Name 0_0_35</name>
+                    <type>SCRIPT</type>
+                    <key>golden.key[0_0_35]</key>
+                    <params>return 1;</params>
+                    <inventory_link>URL_A</inventory_link>
+                </item>
+                <item>
+                    <uuid>10707b7290fe4b2480e7c97d435c01fb</uuid>
+                    <name>Name 0_0_36</name>
+                    <type>BROWSER</type>
+                    <key>golden.key[0_0_36]</key>
+                    <params>return 1;</params>
+                    <inventory_link>URL_B</inventory_link>
+                </item>
+                <item>
+                    <uuid>2a692143687749ab8ee9725f9a4d6719</uuid>
+                    <name>Name 0_0_37</name>
+                    <type>TELEMETRY_QUERY</type>
+                    <key>golden.key[0_0_37]</key>
+                    <inventory_link>URL_C</inventory_link>
+                    <time_shift>15s</time_shift>
+                    <lookback_limit>10m</lookback_limit>
+                    <granularity>15s</granularity>
+                    <query>
+                        <signal_type>METRICS</signal_type>
+                        <columns>
+                            <column>
+                                <column>MetricName</column>
+                            </column>
+                        </columns>
+                        <aggregated_columns>
+                            <aggregated_column>
+                                <function>MAX</function>
+                                <column>Value</column>
+                                <alias>max_value</alias>
+                            </aggregated_column>
+                        </aggregated_columns>
+                        <filter>
+                            <conditions>
+                                <condition>
+                                    <column>MetricName</column>
+                                    <value>golden</value>
+                                </condition>
+                            </conditions>
+                        </filter>
+                    </query>
+                </item>
+                <item>
+                    <uuid>f1f5fcbcdbb8486a81b86419b0a2ad8a</uuid>
+                    <name>Name 0_0_38</name>
+                    <key>golden.key[0_0_38]</key>
+                    <inventory_link>HOST_NETWORKS</inventory_link>
+                </item>
+                <item>
+                    <uuid>76a314585a7f408b8ef231559a13b449</uuid>
+                    <name>Name 0_0_39</name>
+                    <type>TRAP</type>
+                    <key>golden.key[0_0_39]</key>
+                    <inventory_link>HOST_NETMASK</inventory_link>
+                </item>
+                <item>
+                    <uuid>3822ba1c84df493f8f083deba3787e01</uuid>
+                    <name>Name 0_0_40</name>
+                    <type>SIMPLE</type>
+                    <key>golden.key[0_0_40]</key>
+                    <inventory_link>HOST_ROUTER</inventory_link>
+                </item>
+                <item>
+                    <uuid>7b812b1502564167842f8c6504a01d7a</uuid>
+                    <name>Name 0_0_41</name>
+                    <type>INTERNAL</type>
+                    <key>golden.key[0_0_41]</key>
+                    <inventory_link>OOB_IP</inventory_link>
+                </item>
+                <item>
+                    <uuid>396f821767d74fde879a867c6f37f97c</uuid>
+                    <name>Name 0_0_42</name>
+                    <type>ZABBIX_ACTIVE</type>
+                    <key>golden.key[0_0_42]</key>
+                    <inventory_link>OOB_NETMASK</inventory_link>
+                </item>
+                <item>
+                    <uuid>2c10da17787246e7824ab92e569576b6</uuid>
+                    <name>Name 0_0_43</name>
+                    <type>EXTERNAL</type>
+                    <key>golden.key[0_0_43]</key>
+                    <inventory_link>OOB_ROUTER</inventory_link>
+                </item>
+                <item>
+                    <uuid>e99f9016373e42af87f54cc6c2c3b10b</uuid>
+                    <name>Name 0_0_45</name>
+                    <type>IPMI</type>
+                    <key>golden.key[0_0_45]</key>
+                    <ipmi_sensor>golden</ipmi_sensor>
+                    <inventory_link>DATE_HW_INSTALL</inventory_link>
+                </item>
+                <item>
+                    <uuid>6f6e5933138a40df87cff8a403f9a979</uuid>
+                    <name>Name 0_0_48</name>
+                    <type>CALCULATED</type>
+                    <key>golden.key[0_0_48]</key>
+                    <params>last(//golden.key[0_0])</params>
+                    <inventory_link>SITE_ADDRESS_A</inventory_link>
+                </item>
+                <item>
+                    <uuid>792a8f01bc904a148f36aee1b9889af0</uuid>
+                    <name>Name 0_0_49</name>
+                    <type>JMX</type>
+                    <key>golden.key[0_0_49]</key>
+                    <username>golden</username>
+                    <password>golden</password>
+                    <inventory_link>SITE_ADDRESS_B</inventory_link>
+                    <jmx_endpoint>service:jmx:rmi:///jndi/rmi://{HOST.CONN}:{HOST.PORT}/jmxrmi</jmx_endpoint>
+                </item>
+                <item>
+                    <uuid>cba427c6b60e47768e9fad0cabee5353</uuid>
+                    <name>Name 0_0_51</name>
+                    <type>DEPENDENT</type>
+                    <key>golden.key[0_0_51]</key>
+                    <inventory_link>SITE_CITY</inventory_link>
+                    <master_item>
+                        <key>golden.key[0_0]</key>
+                    </master_item>
+                </item>
+                <item>
+                    <uuid>9d48fd5a3c5e49888b4aa5d933939c6c</uuid>
+                    <name>Name 0_0_52</name>
+                    <type>HTTP_AGENT</type>
+                    <key>golden.key[0_0_52]</key>
+                    <authtype>NTLM</authtype>
+                    <inventory_link>SITE_STATE</inventory_link>
+                    <url>http://localhost/</url>
+                </item>
+                <item>
+                    <uuid>f08c528a2a3b496683e7c072ed9ffc97</uuid>
+                    <name>Name 0_0_53</name>
+                    <type>SNMP_AGENT</type>
+                    <snmp_oid>1.3.6.1.2.1.1.1.0</snmp_oid>
+                    <key>golden.key[0_0_53]</key>
+                    <inventory_link>SITE_COUNTRY</inventory_link>
+                </item>
+                <item>
+                    <uuid>68322aecf20944108fcb394978fe175d</uuid>
+                    <name>Name 0_0_54</name>
+                    <type>SCRIPT</type>
+                    <key>golden.key[0_0_54]</key>
+                    <params>return 1;</params>
+                    <inventory_link>SITE_ZIP</inventory_link>
+                </item>
+                <item>
+                    <uuid>219832f37e0949928069c894fe96b186</uuid>
+                    <name>Name 0_0_55</name>
+                    <type>BROWSER</type>
+                    <key>golden.key[0_0_55]</key>
+                    <params>return 1;</params>
+                    <inventory_link>SITE_RACK</inventory_link>
+                </item>
+                <item>
+                    <uuid>a9ed6382f0874c9d8f3e455310a43bf5</uuid>
+                    <name>Name 0_0_56</name>
+                    <type>TELEMETRY_QUERY</type>
+                    <key>golden.key[0_0_56]</key>
+                    <inventory_link>SITE_NOTES</inventory_link>
+                    <time_shift>15s</time_shift>
+                    <lookback_limit>10m</lookback_limit>
+                    <granularity>15s</granularity>
+                    <query>
+                        <signal_type>METRICS</signal_type>
+                        <columns>
+                            <column>
+                                <column>MetricName</column>
+                            </column>
+                        </columns>
+                        <aggregated_columns>
+                            <aggregated_column>
+                                <function>MAX</function>
+                                <column>Value</column>
+                                <alias>max_value</alias>
+                            </aggregated_column>
+                        </aggregated_columns>
+                        <filter>
+                            <conditions>
+                                <condition>
+                                    <column>MetricName</column>
+                                    <value>golden</value>
+                                </condition>
+                            </conditions>
+                        </filter>
+                    </query>
+                </item>
+                <item>
+                    <uuid>13aaf7b8e81a4af380a88de325b1a0a5</uuid>
+                    <name>Name 0_0_57</name>
+                    <key>golden.key[0_0_57]</key>
+                    <inventory_link>POC_1_NAME</inventory_link>
+                </item>
+                <item>
+                    <uuid>0cc6599e741f47558d22295c3e337f60</uuid>
+                    <name>Name 0_0_58</name>
+                    <type>TRAP</type>
+                    <key>golden.key[0_0_58]</key>
+                    <inventory_link>POC_1_EMAIL</inventory_link>
+                </item>
+                <item>
+                    <uuid>bf79dadcc9434b84858c1733eda1bca4</uuid>
+                    <name>Name 0_0_59</name>
+                    <type>SIMPLE</type>
+                    <key>golden.key[0_0_59]</key>
+                    <inventory_link>POC_1_PHONE_A</inventory_link>
+                </item>
+                <item>
+                    <uuid>dcf31c42bb7d4e87866276f839a1cb23</uuid>
+                    <name>Name 0_0_60</name>
+                    <type>INTERNAL</type>
+                    <key>golden.key[0_0_60]</key>
+                    <inventory_link>POC_1_PHONE_B</inventory_link>
+                </item>
+                <item>
+                    <uuid>9f580984510043318e2851456eb77650</uuid>
+                    <name>Name 0_0_61</name>
+                    <type>ZABBIX_ACTIVE</type>
+                    <key>golden.key[0_0_61]</key>
+                    <inventory_link>POC_1_CELL</inventory_link>
+                </item>
+                <item>
+                    <uuid>09808e584b0b4e8282c8e12376c209c5</uuid>
+                    <name>Name 0_0_62</name>
+                    <type>EXTERNAL</type>
+                    <key>golden.key[0_0_62]</key>
+                    <inventory_link>POC_1_SCREEN</inventory_link>
+                </item>
+                <item>
+                    <uuid>4ce90cb4de1e488584bdd7dc450422bc</uuid>
+                    <name>Name 0_0_64</name>
+                    <type>IPMI</type>
+                    <key>golden.key[0_0_64]</key>
+                    <ipmi_sensor>golden</ipmi_sensor>
+                    <inventory_link>POC_2_NAME</inventory_link>
+                </item>
+                <item>
+                    <uuid>8d30be399dad4b9e8351de30f30522cb</uuid>
+                    <name>Name 0_0_67</name>
+                    <type>CALCULATED</type>
+                    <key>golden.key[0_0_67]</key>
+                    <params>last(//golden.key[0_0])</params>
+                    <inventory_link>POC_2_PHONE_B</inventory_link>
+                </item>
+                <item>
+                    <uuid>2ee68bea88194ae389f4fff353aefb44</uuid>
+                    <name>Name 0_0_68</name>
+                    <type>JMX</type>
+                    <key>golden.key[0_0_68]</key>
+                    <username>golden</username>
+                    <password>golden</password>
+                    <inventory_link>POC_2_CELL</inventory_link>
+                    <jmx_endpoint>service:jmx:rmi:///jndi/rmi://{HOST.CONN}:{HOST.PORT}/jmxrmi</jmx_endpoint>
+                </item>
+                <item>
+                    <uuid>aaef5fe6d18f4d2c86e1cde46cf38529</uuid>
+                    <name>Name 0_0_70</name>
+                    <type>DEPENDENT</type>
+                    <key>golden.key[0_0_70]</key>
+                    <inventory_link>POC_2_NOTES</inventory_link>
+                    <master_item>
+                        <key>golden.key[0_0]</key>
+                    </master_item>
+                </item>
+                <item>
+                    <uuid>baa6c793acbc4c908a7f7bc0c8a653ac</uuid>
+                    <name>Name 0_0_12</name>
+                    <type>SNMP_TRAP</type>
+                    <key>snmptrap[golden0_0_12]</key>
+                    <inventory_link>MACADDRESS_A</inventory_link>
+                </item>
+                <item>
+                    <uuid>78b40e2f639c46d08fb498ed7659315f</uuid>
+                    <name>Name 0_0_31</name>
+                    <type>SNMP_TRAP</type>
+                    <key>snmptrap[golden0_0_31]</key>
+                    <inventory_link>VENDOR</inventory_link>
+                </item>
+                <item>
+                    <uuid>0d8d123717224fb180ff765669719512</uuid>
+                    <name>Name 0_0_50</name>
+                    <type>SNMP_TRAP</type>
+                    <key>snmptrap[golden0_0_50]</key>
+                    <inventory_link>SITE_ADDRESS_C</inventory_link>
+                </item>
+                <item>
+                    <uuid>8a916d6e3a3f48ed88bef995f06331e7</uuid>
+                    <name>Name 0_0_69</name>
+                    <type>SNMP_TRAP</type>
+                    <key>snmptrap[golden0_0_69]</key>
+                    <inventory_link>POC_2_SCREEN</inventory_link>
+                </item>
+                <item>
+                    <uuid>21152c8ae44446e48a2bf8f053f3bbbf</uuid>
+                    <name>Name 0_0_8</name>
+                    <type>SSH</type>
+                    <key>ssh.run[golden0_0_8]</key>
+                    <params>echo golden</params>
+                    <username>golden</username>
+                    <inventory_link>SERIALNO_A</inventory_link>
+                </item>
+                <item>
+                    <uuid>96f16415827c4d70833728c2acc94913</uuid>
+                    <name>Name 0_0_27</name>
+                    <type>SSH</type>
+                    <key>ssh.run[golden0_0_27]</key>
+                    <params>echo golden</params>
+                    <authtype>PUBLIC_KEY</authtype>
+                    <username>golden</username>
+                    <publickey>golden.pub</publickey>
+                    <privatekey>golden</privatekey>
+                    <inventory_link>NOTES</inventory_link>
+                </item>
+                <item>
+                    <uuid>a7086c1d593e4b268d0976df6037ad6a</uuid>
+                    <name>Name 0_0_46</name>
+                    <type>SSH</type>
+                    <key>ssh.run[golden0_0_46]</key>
+                    <params>echo golden</params>
+                    <username>golden</username>
+                    <inventory_link>DATE_HW_EXPIRY</inventory_link>
+                </item>
+                <item>
+                    <uuid>5baf3a90f3c042098ba32b1005c333a1</uuid>
+                    <name>Name 0_0_65</name>
+                    <type>SSH</type>
+                    <key>ssh.run[golden0_0_65]</key>
+                    <params>echo golden</params>
+                    <authtype>PUBLIC_KEY</authtype>
+                    <username>golden</username>
+                    <publickey>golden.pub</publickey>
+                    <privatekey>golden</privatekey>
+                    <inventory_link>POC_2_EMAIL</inventory_link>
+                </item>
+                <item>
+                    <uuid>95a199be04ea49ac8645683b0aa76589</uuid>
+                    <name>Name 0_0_9</name>
+                    <type>TELNET</type>
+                    <key>telnet.run[golden0_0_9]</key>
+                    <params>echo golden</params>
+                    <username>golden</username>
+                    <inventory_link>SERIALNO_B</inventory_link>
+                </item>
+                <item>
+                    <uuid>1a3225be2778498e8c7e01e1476a45e8</uuid>
+                    <name>Name 0_0_28</name>
+                    <type>TELNET</type>
+                    <key>telnet.run[golden0_0_28]</key>
+                    <params>echo golden</params>
+                    <username>golden</username>
+                    <inventory_link>CHASSIS</inventory_link>
+                </item>
+                <item>
+                    <uuid>33a2742624c845488f74e85ce4400ed2</uuid>
+                    <name>Name 0_0_47</name>
+                    <type>TELNET</type>
+                    <key>telnet.run[golden0_0_47]</key>
+                    <params>echo golden</params>
+                    <username>golden</username>
+                    <inventory_link>DATE_HW_DECOMM</inventory_link>
+                </item>
+                <item>
+                    <uuid>8f590d5d5edc40168ec27b45476e4cc0</uuid>
+                    <name>Name 0_0_66</name>
+                    <type>TELNET</type>
+                    <key>telnet.run[golden0_0_66]</key>
+                    <params>echo golden</params>
+                    <username>golden</username>
+                    <inventory_link>POC_2_PHONE_A</inventory_link>
+                </item>
+            </items>
+            <discovery_rules>
+                <discovery_rule>
+                    <uuid>d7a9466a131c4714839d9205bef9fd40</uuid>
+                    <name>Name 0_0_6</name>
+                    <type>ODBC</type>
+                    <key>db.odbc.select[goldenlld0_0_6]</key>
+                    <params>echo golden</params>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>adccf798854c4e098f5223b498969172</uuid>
+                    <name>Name 0_0_1</name>
+                    <type>TRAP</type>
+                    <key>golden.lld[0_0_1]</key>
+                    <status>DISABLED</status>
+                    <lifetime_type>DELETE_NEVER</lifetime_type>
+                    <enabled_lifetime_type>DISABLE_NEVER</enabled_lifetime_type>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>4ecb1eec93794eb88b5175f8c10086d7</uuid>
+                    <name>Name 0_0_2</name>
+                    <type>SIMPLE</type>
+                    <key>golden.lld[0_0_2]</key>
+                    <lifetime_type>DELETE_IMMEDIATELY</lifetime_type>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>d36abcf082464eff85b76d757ac7040f</uuid>
+                    <name>Name 0_0_3</name>
+                    <type>INTERNAL</type>
+                    <key>golden.lld[0_0_3]</key>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>6608ba28770b409c8cfffa70e7dc1aa3</uuid>
+                    <name>Name 0_0_4</name>
+                    <type>ZABBIX_ACTIVE</type>
+                    <key>golden.lld[0_0_4]</key>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>b4baf188000f4ca3851a59e95504be47</uuid>
+                    <name>Name 0_0_5</name>
+                    <type>EXTERNAL</type>
+                    <key>golden.lld[0_0_5]</key>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>5bf49fbf5d94425285d714c08e1a1847</uuid>
+                    <name>Name 0_0_7</name>
+                    <type>IPMI</type>
+                    <key>golden.lld[0_0_7]</key>
+                    <ipmi_sensor>golden</ipmi_sensor>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>afb09ec635914e9a8f309f84fd2d4d16</uuid>
+                    <name>Name 0_0_10</name>
+                    <type>JMX</type>
+                    <key>golden.lld[0_0_10]</key>
+                    <username>golden</username>
+                    <password>golden</password>
+                    <jmx_endpoint>service:jmx:rmi:///jndi/rmi://{HOST.CONN}:{HOST.PORT}/jmxrmi</jmx_endpoint>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>18a61b84ef0a489d8642029b0aa0d279</uuid>
+                    <name>Name 0_0_11</name>
+                    <type>DEPENDENT</type>
+                    <key>golden.lld[0_0_11]</key>
+                    <master_item>
+                        <key>golden.key[0_0]</key>
+                    </master_item>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>3e82a03efc5a4c57826a2914922da2ba</uuid>
+                    <name>Name 0_0_12</name>
+                    <type>HTTP_AGENT</type>
+                    <key>golden.lld[0_0_12]</key>
+                    <authtype>BASIC</authtype>
+                    <url>http://localhost/</url>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>59e5c51ef96f430980f98fd4f470abc9</uuid>
+                    <name>Name 0_0_13</name>
+                    <type>SNMP_AGENT</type>
+                    <snmp_oid>1.3.6.1.2.1.1.1.0</snmp_oid>
+                    <key>golden.lld[0_0_13]</key>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>c1e32b25c3004a2d8879298bbf894229</uuid>
+                    <name>Name 0_0_14</name>
+                    <type>SCRIPT</type>
+                    <key>golden.lld[0_0_14]</key>
+                    <params>return 1;</params>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>c02f5bd5d705462f80953b4991788d9f</uuid>
+                    <name>Name 0_0_15</name>
+                    <type>BROWSER</type>
+                    <key>golden.lld[0_0_15]</key>
+                    <params>return 1;</params>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>228e022154d141638e59794395e85ae4</uuid>
+                    <name>Name 0_0_16</name>
+                    <type>NESTED</type>
+                    <key>golden.lld[0_0_16]</key>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>e7d28e4c47404a608ed1cc73375e168a</uuid>
+                    <name>Name 0_0_17</name>
+                    <type>TELEMETRY_QUERY</type>
+                    <key>golden.lld[0_0_17]</key>
+                    <time_shift>15s</time_shift>
+                    <lookback_limit>10m</lookback_limit>
+                    <granularity>15s</granularity>
+                    <query>
+                        <signal_type>METRICS</signal_type>
+                        <columns>
+                            <column>
+                                <column>MetricName</column>
+                            </column>
+                        </columns>
+                        <aggregated_columns>
+                            <aggregated_column>
+                                <function>MAX</function>
+                                <column>Value</column>
+                                <alias>max_value</alias>
+                            </aggregated_column>
+                        </aggregated_columns>
+                        <filter>
+                            <conditions>
+                                <condition>
+                                    <column>MetricName</column>
+                                    <value>golden</value>
+                                </condition>
+                            </conditions>
+                        </filter>
+                    </query>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>aa2e85b3341d4bc180fc1bff8b7b97e9</uuid>
+                    <name>Name 0_0_8</name>
+                    <type>SSH</type>
+                    <key>ssh.run[goldenlld0_0_8]</key>
+                    <params>echo golden</params>
+                    <authtype>PUBLIC_KEY</authtype>
+                    <username>golden</username>
+                    <publickey>golden.pub</publickey>
+                    <privatekey>golden</privatekey>
+                </discovery_rule>
+                <discovery_rule>
+                    <uuid>afe63218c27a4f9d8be3c6a88c5f011e</uuid>
+                    <name>Name 0_0_9</name>
+                    <type>TELNET</type>
+                    <key>telnet.run[goldenlld0_0_9]</key>
+                    <params>echo golden</params>
+                    <username>golden</username>
+                </discovery_rule>
+            </discovery_rules>
+            <tags>
+                <tag>
+                    <tag>tag 0_0_0</tag>
+                    <value>value 0_0_0</value>
+                </tag>
+            </tags>
+            <macros>
+                <macro>
+                    <macro>{$GOLDEN_0_0_0}</macro>
+                    <value>value 0_0_0</value>
+                    <description>description 0_0_0</description>
+                </macro>
+                <macro>
+                    <macro>{$GOLDEN_0_0_1}</macro>
+                    <type>SECRET_TEXT</type>
+                </macro>
+                <macro>
+                    <macro>{$GOLDEN_0_0_2}</macro>
+                    <type>VAULT</type>
+                    <value>secret/golden:key</value>
+                </macro>
+            </macros>
+            <valuemaps>
+                <valuemap>
+                    <uuid>54c821be0d3f455c8eebfa4ca4743378</uuid>
+                    <name>Golden map</name>
+                    <mappings>
+                        <mapping>
+                            <value>1</value>
+                            <newvalue>v0</newvalue>
+                        </mapping>
+                        <mapping>
+                            <type>GREATER_OR_EQUAL</type>
+                            <value>10</value>
+                            <newvalue>v1</newvalue>
+                        </mapping>
+                        <mapping>
+                            <type>LESS_OR_EQUAL</type>
+                            <value>0</value>
+                            <newvalue>v2</newvalue>
+                        </mapping>
+                        <mapping>
+                            <type>IN_RANGE</type>
+                            <value>2-5</value>
+                            <newvalue>v3</newvalue>
+                        </mapping>
+                        <mapping>
+                            <type>REGEXP</type>
+                            <value>^a</value>
+                            <newvalue>v4</newvalue>
+                        </mapping>
+                        <mapping>
+                            <type>DEFAULT</type>
+                            <newvalue>v5</newvalue>
+                        </mapping>
+                    </mappings>
+                </valuemap>
+            </valuemaps>
+        </template>
+    </templates>
+</zabbix_export>

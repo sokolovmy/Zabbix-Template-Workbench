@@ -39,3 +39,4 @@ compose.test.yaml
 vitest.host.config.mts
 .zabbix/**
 .zabbix-*/**
+zabbix-versions.json

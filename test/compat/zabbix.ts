@@ -1,7 +1,7 @@
 /**
  * Шаблоны всех версий берутся прямо из клона Zabbix, checkout не нужен.
  * Клон – `.zabbix` в корне проекта, другой путь задаёт `ZBX=<путь>`.
- * Версия X.Y – ветка `origin/release/X.Y`; у 8.2 ветки ещё нет, её коммит – в `zabbix.lock`.
+ * Ветка каждой версии задана в `zabbix-versions.json` в корне проекта.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,10 +12,11 @@ export interface Template {
   read: () => string;
 }
 
-export const VERSIONS = [
-  '5.0', '5.2', '5.4', '6.0', '6.2', '6.4', '7.0', '7.2', '7.4', '8.0', '8.2',
-];
-const LOCK = path.join(__dirname, '../../zabbix.lock');
+/** Версия → ветки по убыванию приоритета: берётся первая, что есть в клоне. */
+const BRANCHES: Record<string, string[]> = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../../zabbix-versions.json'), 'utf8'),
+);
+export const VERSIONS = Object.keys(BRANCHES).sort((a, b) => Number(a) - Number(b));
 const DEFAULT_REPO = path.join(__dirname, '../../.zabbix');
 
 const git = (...args: string[]): string => {
@@ -31,8 +32,19 @@ const git = (...args: string[]): string => {
   });
 };
 
-const refOf = (version: string): string =>
-  version === '8.2' ? fs.readFileSync(LOCK, 'utf8').trim() : `origin/release/${version}`;
+function refOf(version: string): string {
+  const candidates = BRANCHES[version]!;
+  const found = candidates.find((ref) => {
+    try {
+      git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (!found) throw new Error(`Zabbix ${version}: в клоне нет веток ${candidates.join(', ')}`);
+  return found;
+}
 
 /**
  * `quick.json` подобран по покрытию (`select.ts`). Быстрый прогон берёт первые
