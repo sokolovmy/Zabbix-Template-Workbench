@@ -1,3 +1,4 @@
+import { fullExpression } from '../../src/core/form/dependencies';
 import { planDeletion } from '../../src/core/delete';
 import { collectSemanticTokens } from '../../src/core/highlight';
 import { legacyLayout } from '../../src/core/form/legacy';
@@ -184,5 +185,11 @@ describe('XML и старый синтаксис', () => {
 `;
     const tokens = collectSemanticTokens(text, '6.0', 'xml');
     expect(tokens.map((t) => text.slice(t.start, t.end))).toContain('return');
+  });
+});
+
+describe('триггер внутри элемента (5.0)', () => {
+  it('короткая запись сопоставляется с полной записью зависимости', () => {
+    expect(fullExpression('{last()}>1 and {$M}>0', 'H', 'k')).toBe('{H:k.last()}>1 and {$M}>0');
   });
 });

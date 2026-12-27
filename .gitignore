@@ -6,3 +6,5 @@ coverage/
 *.vsix
 .DS_Store
 .docker-tmp/
+.zabbix
+.zabbix-*

@@ -4,6 +4,7 @@
  * (сериализация значений, вставка/удаление) – в `yaml.ts`, `xml.ts`,
  * `json.ts`.
  */
+import { xmlItemName } from '../form/locate';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type {
@@ -216,10 +217,18 @@ export function walkTarget(root: AstNode, segments: EditPath): WalkTarget {
     const seg = segments[i];
     const last = i === segments.length - 1;
     if (node.kind === 'mapping') {
-      if (typeof seg !== 'string') return { kind: 'error', reason: 'type-mismatch' };
-      const e = node.entries.find((en) => String(en.key.value) === seg);
+      // XML: список – это mapping с тегами `item`, `item1`…; номер – позиция в нём.
+      const parent = segments[i - 1];
+      const tag = typeof parent === 'string' ? xmlItemName(parent) : null;
+      const list =
+        typeof seg === 'number' &&
+        node.entries.every((en) => String(en.key.value).replace(/\d+$/, '') === tag);
+      if (typeof seg !== 'string' && !list) return { kind: 'error', reason: 'type-mismatch' };
+      const e = list
+        ? node.entries[seg as number]
+        : node.entries.find((en) => String(en.key.value) === seg);
       if (!e) {
-        return last
+        return last && typeof seg === 'string'
           ? { kind: 'missing-key', mapping: node, key: seg }
           : { kind: 'error', reason: 'not-found' };
       }

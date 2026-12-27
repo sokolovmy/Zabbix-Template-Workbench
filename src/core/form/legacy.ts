@@ -5,6 +5,9 @@
  */
 import type { EditOp } from '../../../docs/contracts/edit';
 import type { FormLayout, FormRow, FormValue } from '../../../docs/contracts/view';
+import { parseDocument } from '../document';
+import { valueFromAst } from '../rules/ast';
+import { asMap, fieldList, fieldNode, fieldString } from '../semantic/node';
 import { locateObject, locateObjects, valueAtPath, type LocatedObject } from './locate';
 
 export const isLegacy = (version: string | null): boolean =>
@@ -19,10 +22,37 @@ const nameList = (id: string, label: string): FormRow => ({
   columns: [{ label: 'Name', path: 'name', control: 'text', required: true }],
 });
 
+/** Поля шаблона, появившиеся в 7.4. */
+const TEMPLATE_74_ROWS: FormRow[] = [
+  { id: 'readme', label: 'Readme', path: 'readme', control: 'textarea', width: 'full' },
+  {
+    id: 'wizard_ready',
+    label: 'Wizard ready',
+    path: 'wizard_ready',
+    control: 'select',
+    width: 'standard',
+    options: [
+      { value: 'NO', label: 'No' },
+      { value: 'YES', label: 'Yes' },
+    ],
+  },
+];
+
+function withNewRows(layout: FormLayout, version: string | null): FormLayout {
+  if (layout.kind !== 'template' || Number(version) < 7.4) return layout;
+  const [first, ...rest] = layout.tabs;
+  const [section, ...others] = first!.sections;
+  const rows = [...section!.rows, ...TEMPLATE_74_ROWS];
+  const tab = { ...first!, sections: [{ ...section!, rows }, ...others] };
+  return { ...layout, tabs: [tab, ...rest] };
+}
+
 /** Поля applications есть только в формах 5.0/5.2. */
 export function legacyLayout(layout: FormLayout, version: string | null): FormLayout {
   const { kind } = layout;
-  if (!isLegacy(version) || !['template', 'item', 'item-prototype'].includes(kind)) return layout;
+  if (!isLegacy(version) || !['template', 'item', 'item-prototype'].includes(kind)) {
+    return withNewRows(layout, version);
+  }
   // Value maps здесь глобальные и редактируются в своей ветке, не в шаблоне.
   const tabs = layout.tabs.filter((t) => t.id !== 'valuemap-tab');
   const rows = [nameList('applications', 'Applications')];
@@ -121,6 +151,28 @@ function preprocessingOps(
   return [...others, { kind: 'set', path, value } as EditOp];
 }
 
+/** Новая группа шаблона должна быть объявлена в `zabbix_export.groups`. */
+function declareGroups(
+  text: string,
+  edited: Record<string, unknown>,
+  original: Record<string, unknown>,
+): EditOp[] {
+  const added = names(edited['groups']).filter((n) => !names(original['groups']).includes(n));
+  if (added.length === 0) return [];
+  const root = asMap(valueFromAst(parseDocument(text).document));
+  const exp = root === null ? null : asMap(fieldNode(root, 'zabbix_export'));
+  if (exp === null) return [];
+  const declared = fieldList(exp, 'groups').flatMap((group) => {
+    const map = asMap(group);
+    const name = map === null ? null : fieldString(map, 'name');
+    return name === null ? [] : [name];
+  });
+  const missing = added.filter((n) => !declared.includes(n));
+  if (missing.length === 0) return [];
+  const value = [...declared, ...missing].map((name) => ({ name })) as unknown as FormValue;
+  return [{ kind: 'set', path: ['zabbix_export', 'groups'], value } as EditOp];
+}
+
 export function legacyOps(
   text: string,
   located: LocatedObject,
@@ -147,6 +199,7 @@ export function legacyOps(
   }
   const isMap = located.kind === 'valuemap' || located.kind === 'valuemaps-root';
   if (!isMap && located.kind !== 'template') return ops;
+  if (!isMap) ops = [...ops, ...declareGroups(text, edited, original)];
 
   const result = ops.map((op) => {
     const at = located.editPath.length;

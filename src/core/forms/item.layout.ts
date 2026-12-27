@@ -258,7 +258,7 @@ export const itemTabRows: FormRow[] = [
     since: '5.0',
     options: [
       { value: 'RAW', label: 'Raw data' },
-      { value: 'JSON', label: 'JSON data', since: '8.0' },
+      { value: 'JSON', label: 'JSON data' },
       { value: 'XML', label: 'XML data' },
     ],
   },

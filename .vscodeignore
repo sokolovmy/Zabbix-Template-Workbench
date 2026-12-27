@@ -37,3 +37,5 @@ src/**
 docker/
 compose.test.yaml
 vitest.host.config.mts
+.zabbix/**
+.zabbix-*/**

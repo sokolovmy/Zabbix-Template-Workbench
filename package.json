@@ -262,7 +262,13 @@
     "check:vsix:build": "npx esbuild scripts/check-vsix.ts --bundle --platform=node --format=cjs --outfile=dist/check-vsix.js",
     "zabbix-updates": "node scripts/zabbix-updates.js",
     "test:integration:docker": "docker compose -f compose.test.yaml run --rm --build vscode-test",
-    "test:host": "vitest run -c vitest.host.config.mts"
+    "test:host": "vitest run -c vitest.host.config.mts",
+    "test:compat": "vitest run -c vitest.compat.config.ts",
+    "test:compat:full": "vitest run -c vitest.compat.config.ts --mode full",
+    "compat:select": "vitest run -c vitest.compat.config.ts --mode select",
+    "test:compat:cover": "vitest run -c vitest.compat.config.ts --mode cover",
+    "test:golden": "vitest run -c vitest.golden.config.ts",
+    "golden:generate": "node test/golden/generate.js"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",

@@ -25,6 +25,7 @@ import type {
 import type { EditOp, EditPath } from '../../../docs/contracts/edit';
 import type { RefRange } from '../../../docs/contracts/refs';
 import type { ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
+import { fullExpression } from '../form/dependencies';
 import { parseDocument } from '../document';
 import { valueFromAst } from '../rules/ast';
 import { asMap, fieldList, fieldNode, fieldString, rangeOf } from '../semantic/node';
@@ -322,7 +323,14 @@ class Walker {
     this.add(obj);
 
     // триггеры внутри айтема
-    this.triggerList(fieldList(map, 'triggers'), [...path, 'triggers'], tplId, host, false);
+    this.triggerList(
+      fieldList(map, 'triggers'),
+      [...path, 'triggers'],
+      tplId,
+      host,
+      false,
+      fieldStr(map, 'key'),
+    );
   }
 
   private itemPrototype(map: ValueMapNode, path: EditPath, tplId: string, host: string): void {
@@ -365,6 +373,7 @@ class Walker {
       tplId,
       host,
       true,
+      key,
     );
   }
 
@@ -374,6 +383,8 @@ class Walker {
     tplId: string,
     host: string,
     isProto: boolean,
+    /** Ключ элемента, внутри которого лежат триггеры. */
+    itemKey?: string,
   ): void {
     this.table.listLengths.set(JSON.stringify(path), nodes.length);
     for (let k = 0; k < nodes.length; k++) {
@@ -383,8 +394,12 @@ class Walker {
       }
       const kind: ObjKind = isProto ? 'trigger_prototype' : 'trigger';
       const idKind = isProto ? 'trigger-prototype' : 'trigger';
-      const expression = fieldStr(node, 'expression');
-      const recovery = fieldStr(node, 'recovery_expression');
+      const full = (field: string): string => {
+        const value = fieldStr(node, field);
+        return itemKey === undefined ? value : fullExpression(value, host, itemKey);
+      };
+      const expression = full('expression');
+      const recovery = full('recovery_expression');
       const deps = this.listOf(node, 'dependencies', [...path, k]).map((depNode, d) => {
         const dep = asMap(depNode);
         return {
@@ -861,7 +876,14 @@ class Walker {
       );
     }
 
-    this.triggerList(fieldList(map, 'triggers'), [...path, 'triggers'], id, tech, false);
+    this.triggerList(
+      fieldList(map, 'triggers'),
+      [...path, 'triggers'],
+      id,
+      tech,
+      false,
+      fieldStr(map, 'key'),
+    );
 
     const llds = this.listOf(map, 'discovery_rules', path);
     for (let i = 0; i < llds.length; i++) {
