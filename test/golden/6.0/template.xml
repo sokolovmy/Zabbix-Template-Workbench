@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <zabbix_export>
     <version>6.0</version>
-    <date>2026-12-27T14:02:29Z</date>
+    <date>2026-12-27T19:27:51Z</date>
     <groups>
         <group>
             <uuid>5da081ea658c4d728483e0954b5aa43d</uuid>
@@ -9,6 +9,16 @@
         </group>
     </groups>
     <templates>
+        <template>
+            <uuid>2d91da3500274a1b8a9122b0bbb15082</uuid>
+            <template>Golden extra</template>
+            <name>Golden extra</name>
+            <groups>
+                <group>
+                    <name>Templates/Golden</name>
+                </group>
+            </groups>
+        </template>
         <template>
             <uuid>e2e13abd96994b9783e8d58e39307d3a</uuid>
             <template>Golden linked</template>
@@ -247,9 +257,14 @@
                     </tags>
                     <triggers>
                         <trigger>
-                            <uuid>628a152312d84da1b5250d2f0c6209ee</uuid>
+                            <uuid>9e67de1c612348a390b22c1d1e7d062b</uuid>
                             <expression>last(/Golden template/golden.key[0_0])=2</expression>
                             <name>Golden base</name>
+                        </trigger>
+                        <trigger>
+                            <uuid>482b4d6227e7421cbb7bcd02e4113a93</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=3</expression>
+                            <name>Golden extra</name>
                         </trigger>
                         <trigger>
                             <uuid>79fbe9d2a327444980ecd03438fd21d2</uuid>

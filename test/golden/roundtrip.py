@@ -38,7 +38,7 @@ if float(version) >= 6.2:
 rules.update({k: {'createMissing': True} for k in extra})
 call('configuration.import', {'format': 'xml', 'source': open(source).read(), 'rules': rules}, auth)
 ids = [t['templateid'] for t in call('template.get', {
-    'filter': {'host': ['Golden template', 'Golden linked']}, 'output': ['templateid']}, auth)]
+    'filter': {'host': ['Golden template', 'Golden linked', 'Golden extra']}, 'output': ['templateid']}, auth)]
 out = call('configuration.export', {'format': 'xml', 'options': {'templates': ids}}, auth)
 pretty = minidom.parseString(out.encode()).toprettyxml(indent='    ', encoding='UTF-8')
 open(sys.argv[2] if len(sys.argv) > 2 else source, 'wb').write(pretty)

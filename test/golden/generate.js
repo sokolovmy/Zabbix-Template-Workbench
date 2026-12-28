@@ -324,7 +324,8 @@ for (const field of wanted) {
   if (field === 'templates') {
     node.length = 1;
     // Шаблон, на который ссылается основной.
-    node.unshift(['template', [...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'linked', '0')]] : []), ['template', 'Golden linked'], ['name', 'Golden linked'], ['groups', [['group', [['name', 'Templates/Golden']]]]]]]);
+    node.push(['template', [...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'linked', '0')]] : []), ['template', 'Golden linked'], ['name', 'Golden linked'], ['groups', [['group', [['name', 'Templates/Golden']]]]]]]);
+    node.push(['template', [...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'extra', '0')]] : []), ['template', 'Golden extra'], ['name', 'Golden extra'], ['groups', [['group', [['name', 'Templates/Golden']]]]]]]);
   }
   if (field === 'value_maps') node.length = 1;
   doc.push([field, prune(node)]);
@@ -433,6 +434,23 @@ const without52 = (node) =>
       ])
     : node;
 if (version === '5.2') for (const entry of doc) entry[1] = without52(entry[1]);
+
+// Запасные триггер и группа: тест добавления ссылается на существующие объекты.
+doc.find(([k]) => k === 'triggers')[1].push([
+  'trigger',
+  [['name', 'Golden extra'], ['expression', expr(KEY, 3)]],
+]);
+for (const [section, list] of doc) {
+  if (!/groups$/.test(section)) continue;
+  const [tag, group] = list[0];
+  list.push([
+    tag,
+    group.map(([k, v]) => [
+      k,
+      k === 'name' ? 'Templates/Extra' : k === 'uuid' ? sample('uuid', section, 'extra') : v,
+    ]),
+  ]);
+}
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const xml = (entries, pad) =>

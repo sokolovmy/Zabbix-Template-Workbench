@@ -23,8 +23,6 @@ import { buildModel } from '../core/model/model';
 import { planReferenceUpdates } from '../core/rename';
 import {
   buildValues,
-  createMissingParents,
-  diffToOps,
   fieldRange,
   locateObjects,
   nodeAtOffset,
@@ -40,13 +38,13 @@ import {
   type Draft,
 } from '../core/form/draft';
 import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
-import { isLegacy, legacyOps, legacyLayout, locateNode } from '../core/form/legacy';
+import { isLegacy, legacyLayout, locateNode } from '../core/form/legacy';
+import { assignUuids, fieldOps, formOps } from '../core/form/ops';
 import { userMacros } from '../core/complete/suggest';
-import { dependencyOps } from '../core/form/dependencies';
 import { dropDefaults, prepareLayout } from '../core/form/prepare';
 import { resolveOptions } from '../core/form/options';
 import { normalizeObjectFilters } from '../core/forms/overrides';
-import { normalizeTelemetry, telemetryOps } from '../core/forms/telemetry';
+import { normalizeTelemetry } from '../core/forms/telemetry';
 import { parseDocument, formatForLanguage } from '../core/document';
 import { createScriptEditor, type ScriptEditor } from './scriptEditor';
 
@@ -405,8 +403,10 @@ export function createPropertiesProvider(
 
   async function apply(nodeId: string): Promise<void> {
     if (!activeDoc) return;
-    const draft = drafts.get(nodeId);
+    let draft = drafts.get(nodeId);
     if (!draft || !isDirty(draft)) return;
+    // Выданный `uuid` остаётся в черновике, чтобы следующая правка его не потеряла.
+    draft = { ...draft, current: assignUuids(draft.current, draft.original, currentVersion()) };
     const located = locateNode(currentText(), nodeId, currentVersion());
     if (!located) return;
 
@@ -431,22 +431,8 @@ export function createPropertiesProvider(
         if (before !== undefined) current['name'] = current['template']!;
       }
     }
-    const ops = createMissingParents(
-      telemetryOps(diffToOps(draft.original, current), draft.original, current),
-      located.value,
-    ).map((op) => {
-      // Пустой объект-ссылку (`valuemap: {}`) не оставляем.
-      if (op.kind === 'remove' && (op.path[0] === 'valuemap' || op.path[0] === 'master_item')) {
-        op = { kind: 'remove', path: [op.path[0]] };
-      }
-      const full = [...located.editPath, ...op.path];
-      return op.kind === 'set'
-        ? { kind: 'set' as const, path: full, value: op.value }
-        : { kind: 'remove' as const, path: full };
-    });
-
-    const all = legacyOps(currentText(), located, ops, current, draft.original, currentVersion());
-    all.push(...dependencyOps(currentText(), located, current, draft.original));
+    const ops = fieldOps(located, current, draft.original);
+    const all = formOps(currentText(), located, current, draft.original, currentVersion());
     const result = applyEdits(currentText(), all, { schemasDir, version: currentVersion() });
     if (result.replacements.length === 0) {
       pushState();

@@ -15,6 +15,16 @@
     </host_groups>
     <templates>
         <template>
+            <uuid>2d91da3500274a1b8a9122b0bbb15082</uuid>
+            <template>Golden extra</template>
+            <name>Golden extra</name>
+            <groups>
+                <group>
+                    <name>Templates/Golden</name>
+                </group>
+            </groups>
+        </template>
+        <template>
             <uuid>e2e13abd96994b9783e8d58e39307d3a</uuid>
             <template>Golden linked</template>
             <name>Golden linked</name>
@@ -258,9 +268,14 @@
                     </tags>
                     <triggers>
                         <trigger>
-                            <uuid>e6029733ca9248fc852d033e53ef32a6</uuid>
+                            <uuid>80b3ebb1cc034de8ad39534089c7ae04</uuid>
                             <expression>last(/Golden template/golden.key[0_0])=2</expression>
                             <name>Golden base</name>
+                        </trigger>
+                        <trigger>
+                            <uuid>19614f352d104a94aec24a4616a0ed6c</uuid>
+                            <expression>last(/Golden template/golden.key[0_0])=3</expression>
+                            <name>Golden extra</name>
                         </trigger>
                         <trigger>
                             <uuid>79fbe9d2a327444980ecd03438fd21d2</uuid>

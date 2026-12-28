@@ -1,13 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <zabbix_export>
     <version>5.0</version>
-    <date>2026-12-27T14:02:18Z</date>
+    <date>2026-12-27T19:27:41Z</date>
     <groups>
         <group>
             <name>Templates/Golden</name>
         </group>
     </groups>
     <templates>
+        <template>
+            <template>Golden extra</template>
+            <name>Golden extra</name>
+            <groups>
+                <group>
+                    <name>Templates/Golden</name>
+                </group>
+            </groups>
+        </template>
         <template>
             <template>Golden linked</template>
             <name>Golden linked</name>
@@ -188,6 +197,10 @@ b</params>
                         <trigger>
                             <expression>{last()}=2</expression>
                             <name>Golden base</name>
+                        </trigger>
+                        <trigger>
+                            <expression>{last()}=3</expression>
+                            <name>Golden extra</name>
                         </trigger>
                         <trigger>
                             <expression>{last()}=0</expression>

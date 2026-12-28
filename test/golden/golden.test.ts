@@ -9,8 +9,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { planDeletion } from '../../src/core/delete';
+import { formOps } from '../../src/core/form/ops';
 import { applyEdits } from '../../src/core/edit';
-import { legacyLayout, legacyOps, locateNode } from '../../src/core/form/legacy';
+import { legacyLayout, locateNode } from '../../src/core/form/legacy';
 import { formKindForNodeKind, layoutForKind } from '../../src/core/form/layouts';
 import { buildValues } from '../../src/core/form/locate';
 import { prepareLayout } from '../../src/core/form/prepare';
@@ -46,16 +47,61 @@ function dump(what: string, text: string): void {
   fs.writeFileSync(path.join(dir, name), text);
 }
 
+/** По объекту каждого вида – тот, в форме которого больше заполненных таблиц. */
+function richest(text: string, version: string): { id: string; kind: string }[] {
+  const best = new Map<string, { id: string; kind: string; tables: number }>();
+  for (const node of buildModel(text, schemasDir, 'xml').nodes.values()) {
+    const kind = formKindForNodeKind(node.kind);
+    if (kind === null || node.kind === 'lld' || node.kind.endsWith('root')) continue;
+    const located = locateNode(text, node.id, version)!;
+    const layout = legacyLayout(layoutForKind(kind)!, version);
+    const tables = Object.values(buildValues(layout, located.value)).filter(
+      (v) => Array.isArray(v) && v.length > 0,
+    ).length;
+    if (tables > (best.get(node.kind)?.tables ?? -1)) {
+      best.set(node.kind, { id: node.id, kind: node.kind, tables });
+    }
+  }
+  return [...best.values()];
+}
+
+/** Новая строка таблицы с допустимыми значениями: Zabbix должен её принять. */
+function newRow(
+  field: string,
+  last: Record<string, unknown>,
+  version: string,
+): Record<string, unknown> {
+  const full = '{Golden template:golden.key[0_0].last()}=3';
+  const references: Record<string, Record<string, unknown>> = {
+    // Существующие объекты эталона, ещё не упомянутые в таблице.
+    dependencies: {
+      name: 'Golden extra',
+      expression: Number(version) >= 5.4 ? 'last(/Golden template/golden.key[0_0])=3' : full,
+    },
+    templates: { name: 'Golden extra' },
+    group_links: { group: { name: 'Templates/Extra' } },
+    group_prototypes: { name: '{#GOLDEN}_added' },
+    'query.columns': { column: 'ServiceName' },
+    'query.aggregated_columns': { function: 'COUNT', alias: 'added' },
+    mappings: { value: '99', newvalue: 'added' },
+  };
+  if (references[field]) return references[field];
+  if (field === 'groups') return { name: 'Templates/Added' };
+  // Шагов Prometheus и SNMP может быть только по одному – добавляем повторяемый.
+  if (field === 'preprocessing') return { type: 'REGEX', parameters: ['(.*)', '\\1'] };
+  const copy = structuredClone(last);
+  delete copy['uuid']; // у новой строки формы нет чужого uuid
+  for (const key of ['name', 'tag', 'macro', 'key']) {
+    if (typeof copy?.[key] === 'string') copy[key] = key === 'macro' ? '{$ADDED}' : 'added';
+  }
+  return copy;
+}
+
 /** Добавить строку (копию последней с новыми именами) в каждую таблицу. */
 function additions(text: string, version: string): string[] {
   const problems: string[] = [];
-  const seen = new Set<string>();
-  for (const node of buildModel(text, schemasDir, 'xml').nodes.values()) {
-    const kind = formKindForNodeKind(node.kind);
-    if (kind === null || node.kind === 'lld' || node.kind.endsWith('root') || seen.has(node.kind)) {
-      continue;
-    }
-    seen.add(node.kind);
+  for (const node of richest(text, version)) {
+    const kind = formKindForNodeKind(node.kind)!;
     const located = locateNode(text, node.id, version)!;
     const layout = prepareLayout(
       legacyLayout(layoutForKind(kind)!, version),
@@ -67,21 +113,9 @@ function additions(text: string, version: string): string[] {
     for (const [field, list] of Object.entries(values)) {
       const rows = layout.tabs.flatMap((t) => t.sections.flatMap((s) => s.rows));
       if (!Array.isArray(list) || list.length === 0 || !rows.some((r) => r.path === field)) continue;
-      const copy = structuredClone(list.at(-1)) as Record<string, unknown>;
-      for (const key of ['name', 'tag', 'macro', 'key', 'value']) {
-        if (typeof copy?.[key] === 'string' && key !== 'value') {
-          copy[key] = key === 'macro' ? '{$ADDED}' : 'added';
-        }
-      }
+      const copy = newRow(field, list.at(-1) as Record<string, unknown>, version);
       const next = [...list, copy];
-      const ops = legacyOps(
-        text,
-        located,
-        [{ kind: 'set', path: [...located.editPath, field], value: next as never }],
-        { ...values, [field]: next },
-        values,
-        version,
-      );
+      const ops = formOps(text, located, { ...values, [field]: next as never }, values, version);
       const result = applyEdits(text, ops, { schemasDir, version });
       const out = [...result.replacements]
         .sort((a, b) => b.range.start - a.range.start)
@@ -130,14 +164,7 @@ function changes(text: string, version: string): void {
     );
     const values = buildValues(layout, located.value);
     const edit = (field: string, value: unknown, what: string): void => {
-      const ops = legacyOps(
-        text,
-        located,
-        [{ kind: 'set', path: [...located.editPath, field], value: value as never }],
-        { ...values, [field]: value },
-        values,
-        version,
-      );
+      const ops = formOps(text, located, { ...values, [field]: value as never }, values, version);
       dump(`${what}-${node.kind}`, patch(ops));
     };
     const rows = layout.tabs.flatMap((t) => t.sections.flatMap((s) => s.rows));

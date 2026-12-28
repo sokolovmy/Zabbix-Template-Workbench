@@ -152,18 +152,19 @@ function preprocessingOps(
   return [...others, { kind: 'set', path, value } as EditOp];
 }
 
+const addedNames = (after: unknown, before: unknown): string[] =>
+  names(after).filter((n) => !names(before).includes(n));
+
 /**
- * Новая группа шаблона должна быть объявлена на верхнем уровне: `groups`,
- * с 6.2 – `template_groups`; с 5.4 у объявления есть `uuid`.
+ * Новая группа должна быть объявлена на верхнем уровне: `groups`, с 6.2 –
+ * `template_groups` / `host_groups`; с 5.4 у объявления есть `uuid`.
  */
 function declareGroups(
   text: string,
-  edited: Record<string, unknown>,
-  original: Record<string, unknown>,
+  added: string[],
+  section: string,
   version: string | null,
 ): EditOp[] {
-  const section = Number(version) >= 6.2 ? 'template_groups' : 'groups';
-  const added = names(edited['groups']).filter((n) => !names(original['groups']).includes(n));
   if (added.length === 0) return [];
   const root = asMap(valueFromAst(parseDocument(text).document));
   const exp = root === null ? null : asMap(fieldNode(root, 'zabbix_export'));
@@ -193,8 +194,16 @@ export function legacyOps(
   original: Record<string, unknown>,
   version: string | null,
 ): EditOp[] {
+  const newer = Number(version) >= 6.2;
   if (located.kind === 'template') {
-    ops = [...ops, ...declareGroups(text, edited, original, version)];
+    const added = addedNames(edited['groups'], original['groups']);
+    ops = [...ops, ...declareGroups(text, added, newer ? 'template_groups' : 'groups', version)];
+  }
+  if (located.kind === 'host-prototype') {
+    const linked = (list: unknown): unknown =>
+      (Array.isArray(list) ? list : []).map((link) => valueAtPath(link, 'group') ?? null);
+    const added = addedNames(linked(edited['group_links']), linked(original['group_links']));
+    ops = [...ops, ...declareGroups(text, added, newer ? 'host_groups' : 'groups', version)];
   }
   // applications убраны в 5.4, value maps стали шаблонными там же.
   if (!isLegacy(version)) return ops;
