@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <zabbix_export>
     <version>6.0</version>
-    <date>2026-12-27T19:27:51Z</date>
+    <date>2026-12-29T05:04:53Z</date>
     <groups>
         <group>
             <uuid>5da081ea658c4d728483e0954b5aa43d</uuid>
@@ -257,12 +257,12 @@
                     </tags>
                     <triggers>
                         <trigger>
-                            <uuid>9e67de1c612348a390b22c1d1e7d062b</uuid>
+                            <uuid>be063de6d363455d8a33ee99054f7182</uuid>
                             <expression>last(/Golden template/golden.key[0_0])=2</expression>
                             <name>Golden base</name>
                         </trigger>
                         <trigger>
-                            <uuid>482b4d6227e7421cbb7bcd02e4113a93</uuid>
+                            <uuid>f024370fa6be4ac8956db212eb962bcb</uuid>
                             <expression>last(/Golden template/golden.key[0_0])=3</expression>
                             <name>Golden extra</name>
                         </trigger>
@@ -1963,8 +1963,20 @@
                     <type>DEPENDENT</type>
                     <key>golden.lld[0_0_11]</key>
                     <delay>0</delay>
+                    <item_prototypes>
+                        <item_prototype>
+                            <uuid>f33ab4372e824438812889bfa3061ff6</uuid>
+                            <name>Golden chain</name>
+                            <type>DEPENDENT</type>
+                            <key>golden.chain[{#GOLDEN}]</key>
+                            <delay>0</delay>
+                            <master_item>
+                                <key>golden.key[0_0]</key>
+                            </master_item>
+                        </item_prototype>
+                    </item_prototypes>
                     <master_item>
-                        <key>golden.key[0_0]</key>
+                        <key>golden.key[0_0_13]</key>
                     </master_item>
                 </discovery_rule>
                 <discovery_rule>

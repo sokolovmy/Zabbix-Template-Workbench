@@ -268,12 +268,12 @@
                     </tags>
                     <triggers>
                         <trigger>
-                            <uuid>80b3ebb1cc034de8ad39534089c7ae04</uuid>
+                            <uuid>dbc6f166cc654269a6d60ab3fdbceaf5</uuid>
                             <expression>last(/Golden template/golden.key[0_0])=2</expression>
                             <name>Golden base</name>
                         </trigger>
                         <trigger>
-                            <uuid>19614f352d104a94aec24a4616a0ed6c</uuid>
+                            <uuid>1651dd3c3a36426db801f4ca753025a4</uuid>
                             <expression>last(/Golden template/golden.key[0_0])=3</expression>
                             <name>Golden extra</name>
                         </trigger>
@@ -1592,8 +1592,19 @@
                     <name>Name 0_0_11</name>
                     <type>DEPENDENT</type>
                     <key>golden.lld[0_0_11]</key>
+                    <item_prototypes>
+                        <item_prototype>
+                            <uuid>f33ab4372e824438812889bfa3061ff6</uuid>
+                            <name>Golden chain</name>
+                            <type>DEPENDENT</type>
+                            <key>golden.chain[{#GOLDEN}]</key>
+                            <master_item>
+                                <key>golden.key[0_0]</key>
+                            </master_item>
+                        </item_prototype>
+                    </item_prototypes>
                     <master_item>
-                        <key>golden.key[0_0]</key>
+                        <key>golden.key[0_0_5]</key>
                     </master_item>
                 </discovery_rule>
                 <discovery_rule>

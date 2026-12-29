@@ -12,6 +12,7 @@ import { planDeletion } from '../../src/core/delete';
 import { fieldOps, formOps } from '../../src/core/form/ops';
 import { planRenameUpdates } from '../../src/core/rename/apply';
 import { validateDocumentCore } from '../../src/extension/diagnostics';
+import { locateObjects } from '../../src/core/form/locate';
 import { inShard } from '../shard';
 import { xmlToYaml } from './yaml';
 import { applyEdits } from '../../src/core/edit';
@@ -239,5 +240,30 @@ describe.each(cases)('эталон $version $format', ({ version, format }) => {
 
   it('правка, переименование, удаление', () => {
     expect(changes(text, version, format)).toEqual([]);
+  });
+});
+
+describe.each(versions.filter((_, i) => inShard(i)))('эталон %s: каскад', (version) => {
+  it('удаление мастер-элемента проходит целиком', () => {
+    const full = fs.readFileSync(path.join(__dirname, version, 'template.xml'), 'utf8');
+    // От мастера должны зависеть все правила: тогда снимается весь список вместе с вложенным.
+    const others = locateObjects(full).filter(
+      (o) =>
+        o.kind === 'lld' && (o.value as Record<string, unknown>)['type'] !== 'DEPENDENT',
+    );
+    const reduced = applyEdits(
+      full,
+      others.map((o) => ({ kind: 'remove' as const, path: o.editPath })),
+      { schemasDir, version },
+    );
+    const text = [...reduced.replacements]
+      .sort((a, b) => b.range.start - a.range.start)
+      .reduce((t, r) => t.slice(0, r.range.start) + r.newText + t.slice(r.range.end), full);
+    const master = locateObjects(text).find(
+      (o) => o.kind === 'item' && (o.value as Record<string, unknown>)['key'] === 'golden.key[0_0]',
+    )!;
+    const plan = planDeletion(text, version, { nodeId: master.nodeId });
+    const result = applyEdits(text, plan.ops, { schemasDir, version });
+    expect(result.skipped).toEqual([]);
   });
 });

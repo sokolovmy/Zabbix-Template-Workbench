@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { missingReferences } from '../core/semantic';
 import * as path from 'node:path';
 import type {
   Diagnostic as ContractDiagnostic,
@@ -164,7 +165,9 @@ export function createDiagnosticsProvider(
     const severity =
       diag.severity === 'error'
         ? vscode.DiagnosticSeverity.Error
-        : vscode.DiagnosticSeverity.Information;
+        : diag.severity === 'warning'
+          ? vscode.DiagnosticSeverity.Warning
+          : vscode.DiagnosticSeverity.Information;
     // X1: смещения UTF-16 из контракта – в позиции документа.
     const range = diag.range
       ? new vscode.Range(document.positionAt(diag.range.start), document.positionAt(diag.range.end))
@@ -184,9 +187,14 @@ export function createDiagnosticsProvider(
       timers.delete(key);
       if (document.version !== version) return;
       const result = validateDocumentCore(document.getText(), schemasDir, document.languageId);
+      const text = document.getText();
+      const missing =
+        result.version !== null && result.parseErrors.length === 0
+          ? missingReferences(text, result.version)
+          : [];
       collection.set(
         document.uri,
-        result.diagnostics.map((d) => toVscodeDiagnostic(d, document)),
+        [...result.diagnostics, ...missing].map((d) => toVscodeDiagnostic(d, document)),
       );
     }, DEBOUNCE_MS);
     timers.set(key, timer);

@@ -452,6 +452,37 @@ for (const [section, list] of doc) {
   ]);
 }
 
+// Промежуточный зависимый элемент шаблона: через него от мастера зависит правило.
+const field = (node, name) => node.find(([k]) => k === name)?.[1];
+const middle = field(doc.find(([k]) => k === 'templates')[1][0][1], 'items')
+  .map(([, item]) => item)
+  .find((item) => field(item, 'type') === 'DEPENDENT' && field(item, 'key') !== KEY);
+const via = [['key', field(middle, 'key')]];
+// Каскад удаления: зависимое правило с зависимым прототипом от того же мастера.
+// Удаление мастера снимает и правило, и (вложенно) его прототип.
+const chain = (node) => {
+  if (!Array.isArray(node)) return node;
+  return node.map(([k, v]) => {
+    const dependent =
+      k === 'discovery_rule' && v.some(([n, t]) => n === 'type' && t === 'DEPENDENT');
+    if (!dependent) return [k, chain(v)];
+    const uuid = Number(version) >= 5.4 ? [['uuid', sample('uuid', 'chain', String(v.length))]] : [];
+    const prototype = [
+      ...uuid,
+      ['name', 'Golden chain'],
+      ['type', 'DEPENDENT'],
+      ['key', 'golden.chain[{#GOLDEN}]'],
+      ['delay', '0'],
+      ['master_item', [['key', KEY]]],
+    ];
+    const rest = v
+      .filter(([n]) => n !== 'item_prototypes')
+      .map(([n, t]) => [n, n === 'master_item' ? via : t]);
+    return [k, [...rest, ['item_prototypes', [['item_prototype', prototype]]]]];
+  });
+};
+for (const entry of doc) entry[1] = chain(entry[1]);
+
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const xml = (entries, pad) =>
   entries

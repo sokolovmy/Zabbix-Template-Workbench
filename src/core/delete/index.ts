@@ -1010,7 +1010,25 @@ function buildOps(
       ops.push(...group.ops);
     }
   }
-  return ops;
+  return outermost(ops);
+}
+
+/**
+ * Каскад может удалять и узел, и что-то внутри него (или один узел дважды):
+ * пересекающиеся правки не применяются, поэтому остаются только внешние.
+ */
+function outermost(ops: EditOp[]): EditOp[] {
+  const paths = new Set(ops.map((op) => JSON.stringify(op.path)));
+  const seen = new Set<string>();
+  return ops.filter((op) => {
+    const key = JSON.stringify(op.path);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    for (let n = 1; n < op.path.length; n++) {
+      if (paths.has(JSON.stringify(op.path.slice(0, n)))) return false;
+    }
+    return true;
+  });
 }
 
 /**

@@ -7,6 +7,7 @@
  * Пути – как в движке V1: `/zabbix_export/templates/template(1)/items/item(2)`
  * (INDEXED_ARRAY – `prefix(N)`, 1-based; одиночные map-поля – `field/subfield`).
  */
+import { fullExpression } from '../form/dependencies';
 import { decodeWithMap } from './decode';
 import type { Reference, RefObject, RefRange, ReferenceTarget } from '../../../docs/contracts/refs';
 import type { ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
@@ -294,7 +295,7 @@ class Collector {
     }
 
     // триггеры: у айтема – `triggers`, у прототипа айтема – `trigger_prototypes`
-    this.collectTriggerList(map, path, ctx, objectType === 'item_prototype');
+    this.collectTriggerList(map, path, ctx, objectType === 'item_prototype', fieldString(map, 'key'));
   }
 
   /** `master_item.key` – одиночный map (не список). */
@@ -354,6 +355,8 @@ class Collector {
     path: string,
     ctx: { host: string } | undefined,
     isPrototype: boolean,
+    /** Ключ элемента, внутри которого лежат триггеры. */
+    itemKey: string | null = null,
   ): void {
     const field = isPrototype ? 'trigger_prototypes' : 'triggers';
     const prefix = isPrototype ? 'trigger_prototype' : 'trigger';
@@ -363,7 +366,7 @@ class Collector {
       if (trigger === null) {
         continue;
       }
-      this.collectTrigger(trigger, listPath(path, field, prefix, i), ctx, isPrototype);
+      this.collectTrigger(trigger, listPath(path, field, prefix, i), ctx, isPrototype, itemKey);
     }
   }
 
@@ -372,6 +375,7 @@ class Collector {
     path: string,
     ctx: { host: string } | undefined,
     isPrototype: boolean,
+    itemKey: string | null,
   ): void {
     // в файле имя триггера – поле `name` (нормализация Zabbix отображает его
     // в `description`, по которому зависимости и ищет Referencer)
@@ -380,10 +384,13 @@ class Collector {
     const recovery = fieldString(map, 'recovery_expression') ?? '';
     const type: RefObject['type'] = isPrototype ? 'trigger_prototype' : 'trigger';
 
+    const full = (value: string): string =>
+      itemKey === null ? value : fullExpression(value, ctx?.host ?? '', itemKey);
     this.addObject(type, description, zeroRange(map), {
       host: ctx?.host,
-      expression: expression ?? undefined,
-      recovery_expression: recovery,
+      // Зависимости ссылаются на полную запись, а внутри элемента (≤5.2) она короткая.
+      expression: expression === null ? undefined : full(expression),
+      recovery_expression: full(recovery),
     });
     this.addUuid(map, path, 'trigger');
 
