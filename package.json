@@ -263,11 +263,11 @@
     "zabbix-updates": "node scripts/zabbix-updates.js",
     "test:integration:docker": "docker compose -f compose.test.yaml run --rm --build vscode-test",
     "test:host": "vitest run -c vitest.host.config.mts",
-    "test:compat": "vitest run -c vitest.compat.config.ts",
-    "test:compat:full": "vitest run -c vitest.compat.config.ts --mode full",
+    "test:compat": "node scripts/parallel.js vitest.compat.config.ts",
+    "test:compat:full": "node scripts/parallel.js vitest.compat.config.ts --mode full",
     "compat:select": "vitest run -c vitest.compat.config.ts --mode select",
-    "test:compat:cover": "vitest run -c vitest.compat.config.ts --mode cover",
-    "test:golden": "vitest run -c vitest.golden.config.ts",
+    "test:compat:cover": "node scripts/parallel.js vitest.compat.config.ts --mode cover",
+    "test:golden": "node scripts/parallel.js vitest.golden.config.ts",
     "golden:generate": "node test/golden/generate.js"
   },
   "devDependencies": {

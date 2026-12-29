@@ -48,9 +48,19 @@ function withNewRows(layout: FormLayout, version: string | null): FormLayout {
   return { ...layout, tabs: [tab, ...rest] };
 }
 
+function withoutRow(layout: FormLayout, path: string): FormLayout {
+  const tabs = layout.tabs.map((tab) => ({
+    ...tab,
+    sections: tab.sections.map((s) => ({ ...s, rows: s.rows.filter((r) => r.path !== path) })),
+  }));
+  return { ...layout, tabs };
+}
+
 /** Поля applications есть только в формах 5.0/5.2. */
 export function legacyLayout(layout: FormLayout, version: string | null): FormLayout {
   const { kind } = layout;
+  // Только 5.2: импорт отвергает это поле, хотя в схеме оно есть.
+  if (version === '5.2' && kind === 'host-prototype') return withoutRow(layout, 'inventory_mode');
   if (!isLegacy(version) || !['template', 'item', 'item-prototype'].includes(kind)) {
     return withNewRows(layout, version);
   }

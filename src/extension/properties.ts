@@ -16,11 +16,10 @@ import * as crypto from 'node:crypto';
 import type * as vscodeNs from 'vscode';
 import type { FormKind, FormValue, OptionSource, WebviewMessage } from '../../docs/contracts/view';
 import type { EditOp, EditPath, EditReplacement } from '../../docs/contracts/edit';
-import type { RenameChange, RenamePlan } from '../../docs/contracts/rename';
 import { applyEdits } from '../core/edit';
 import { relocateTrigger } from '../core/edit/relocate';
 import { buildModel } from '../core/model/model';
-import { planReferenceUpdates } from '../core/rename';
+import { planRenameUpdates } from '../core/rename/apply';
 import {
   buildValues,
   fieldRange,
@@ -48,94 +47,6 @@ import { normalizeTelemetry } from '../core/forms/telemetry';
 import { parseDocument, formatForLanguage } from '../core/document';
 import { createScriptEditor, type ScriptEditor } from './scriptEditor';
 
-
-const EMPTY_PLAN: RenamePlan = { updates: [], skipped: [] };
-
-/** Имя шаблона-владельца для editPath объекта; null – шаблона-предка нет. */
-function templateNameFor(editPath: EditPath, objects: LocatedObject[]): string | null {
-  for (const o of objects) {
-    if (o.kind !== 'template' || o.editPath.length >= editPath.length) continue;
-    let isPrefix = true;
-    for (let i = 0; i < o.editPath.length; i++) {
-      if (o.editPath[i] !== editPath[i]) {
-        isPrefix = false;
-        break;
-      }
-    }
-    if (!isPrefix) continue;
-    const name = valueAtPath(o.value, 'template');
-    return typeof name === 'string' ? name : '';
-  }
-  return null;
-}
-
-/**
- * Переименования из диффа формы (карточка F3): ключ айтема/прототипа/правила
- * LLD, техническое имя шаблона (`template`; `name` – видимое, ссылок не
- * меняет), имя триггера. Старое значение – из документа (текущий текст), как
- * в индексе ссылок; пути – только верхний уровень объекта.
- */
-function renameChangesFor(
-  located: LocatedObject,
-  ops: EditOp[],
-  objects: LocatedObject[],
-): RenameChange[] {
-  const changes: RenameChange[] = [];
-  for (const op of ops) {
-    // `ops` несут полный путь документа: поле объекта – после `editPath`.
-    if (op.kind !== 'set' || op.path.length !== located.editPath.length + 1) continue;
-    const field = op.path[located.editPath.length];
-    if (typeof field !== 'string') continue;
-    const oldValue = valueAtPath(located.value, field);
-    const newValue = op.value;
-    if (typeof oldValue !== 'string' || typeof newValue !== 'string') continue;
-    if (oldValue === '' || newValue === '' || oldValue === newValue) continue;
-    switch (located.kind) {
-      case 'item':
-      case 'item-prototype':
-      case 'lld':
-      case 'discovery-prototype': {
-        if (field !== 'key') break;
-        const host = templateNameFor(located.editPath, objects);
-        if (host !== null) changes.push({ kind: 'item_key', host, oldValue, newValue });
-        break;
-      }
-      case 'template': {
-        if (field === 'template') changes.push({ kind: 'template_name', oldValue, newValue });
-        break;
-      }
-      case 'trigger':
-      case 'trigger-prototype': {
-        if (field === 'name' || field === 'description') {
-          changes.push({ kind: 'trigger_name', oldValue, newValue });
-        }
-        break;
-      }
-      default:
-        break;
-    }
-  }
-  return changes;
-}
-
-/**
- * План обновления ссылок для «Применить»: индекс S2 по исходному тексту,
- * замены – в его координатах; занятые диапазоны правок полей – в `occupied`.
- */
-function planRenameUpdates(
-  text: string,
-  located: LocatedObject,
-  ops: EditOp[],
-  occupied: EditReplacement[],
-): RenamePlan {
-  const version = parseDocument(text).version;
-  if (version === null) return EMPTY_PLAN;
-  const changes = renameChangesFor(located, ops, locateObjects(text));
-  if (changes.length === 0) return EMPTY_PLAN;
-  return planReferenceUpdates(text, version, changes, {
-    occupied: occupied.map((r) => r.range),
-  });
-}
 
 interface PropertiesProvider {
   handleTreeSelection: (nodeId: string | null) => void;

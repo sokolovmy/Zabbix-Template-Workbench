@@ -1,0 +1,778 @@
+diff --git a/package.json b/package.json
+index e21ea30..a9c8a61 100644
+--- a/package.json
++++ b/package.json
+@@ -263,11 +263,11 @@
+     "zabbix-updates": "node scripts/zabbix-updates.js",
+     "test:integration:docker": "docker compose -f compose.test.yaml run --rm --build vscode-test",
+     "test:host": "vitest run -c vitest.host.config.mts",
+-    "test:compat": "vitest run -c vitest.compat.config.ts",
+-    "test:compat:full": "vitest run -c vitest.compat.config.ts --mode full",
++    "test:compat": "node scripts/parallel.js vitest.compat.config.ts",
++    "test:compat:full": "node scripts/parallel.js vitest.compat.config.ts --mode full",
+     "compat:select": "vitest run -c vitest.compat.config.ts --mode select",
+-    "test:compat:cover": "vitest run -c vitest.compat.config.ts --mode cover",
+-    "test:golden": "vitest run -c vitest.golden.config.ts",
++    "test:compat:cover": "node scripts/parallel.js vitest.compat.config.ts --mode cover",
++    "test:golden": "node scripts/parallel.js vitest.golden.config.ts",
+     "golden:generate": "node test/golden/generate.js"
+   },
+   "devDependencies": {
+diff --git a/scripts/parallel.js b/scripts/parallel.js
+new file mode 100644
+index 0000000..2019026
+--- /dev/null
++++ b/scripts/parallel.js
+@@ -0,0 +1,21 @@
++#!/usr/bin/env node
++// Запускает набор vitest в нескольких процессах: по числу ядер или TEST_SHARDS=n.
++//   node scripts/parallel.js <config> [аргументы vitest]
++'use strict';
++const { spawn } = require('node:child_process');
++const os = require('node:os');
++const path = require('node:path');
++
++const [config, ...args] = process.argv.slice(2);
++const count = Number(process.env.TEST_SHARDS) || os.availableParallelism?.() || os.cpus().length;
++const vitest = path.join(path.dirname(require.resolve('vitest/package.json')), 'vitest.mjs');
++let failed = 0;
++for (let i = 0; i < count; i++) {
++  spawn(process.execPath, [vitest, 'run', '-c', config, ...args], {
++    stdio: 'inherit',
++    env: { ...process.env, TEST_SHARD: `${i}/${count}` },
++  }).on('exit', (code) => {
++    if (code !== 0) failed++;
++    process.exitCode = failed > 0 ? 1 : 0;
++  });
++}
+diff --git a/src/core/form/legacy.ts b/src/core/form/legacy.ts
+index 47d6f92..e0d7698 100644
+--- a/src/core/form/legacy.ts
++++ b/src/core/form/legacy.ts
+@@ -48,9 +48,19 @@ function withNewRows(layout: FormLayout, version: string | null): FormLayout {
+   return { ...layout, tabs: [tab, ...rest] };
+ }
+ 
++function withoutRow(layout: FormLayout, path: string): FormLayout {
++  const tabs = layout.tabs.map((tab) => ({
++    ...tab,
++    sections: tab.sections.map((s) => ({ ...s, rows: s.rows.filter((r) => r.path !== path) })),
++  }));
++  return { ...layout, tabs };
++}
++
+ /** Поля applications есть только в формах 5.0/5.2. */
+ export function legacyLayout(layout: FormLayout, version: string | null): FormLayout {
+   const { kind } = layout;
++  // Только 5.2: импорт отвергает это поле, хотя в схеме оно есть.
++  if (version === '5.2' && kind === 'host-prototype') return withoutRow(layout, 'inventory_mode');
+   if (!isLegacy(version) || !['template', 'item', 'item-prototype'].includes(kind)) {
+     return withNewRows(layout, version);
+   }
+diff --git a/src/core/rename/apply.ts b/src/core/rename/apply.ts
+new file mode 100644
+index 0000000..69aed00
+--- /dev/null
++++ b/src/core/rename/apply.ts
+@@ -0,0 +1,127 @@
++/** Переименования, вызванные правкой формы, и план обновления ссылок. */
++import type { EditOp, EditPath, EditReplacement } from '../../../docs/contracts/edit';
++import type { RenameChange, RenamePlan } from '../../../docs/contracts/rename';
++import { parseDocument } from '../document';
++import { locateObjects, valueAtPath, type LocatedObject } from '../form/locate';
++import { planReferenceUpdates } from '.';
++
++const EMPTY_PLAN: RenamePlan = { updates: [], skipped: [] };
++
++/** Имя шаблона-владельца для editPath объекта; null – шаблона-предка нет. */
++function templateNameFor(editPath: EditPath, objects: LocatedObject[]): string | null {
++  for (const o of objects) {
++    if (o.kind !== 'template' || o.editPath.length >= editPath.length) continue;
++    let isPrefix = true;
++    for (let i = 0; i < o.editPath.length; i++) {
++      if (o.editPath[i] !== editPath[i]) {
++        isPrefix = false;
++        break;
++      }
++    }
++    if (!isPrefix) continue;
++    const name = valueAtPath(o.value, 'template');
++    return typeof name === 'string' ? name : '';
++  }
++  return null;
++}
++
++/**
++ * ≥5.4: value maps – таблица в форме шаблона. Правка приходит списком целиком
++ * или отдельной ячейкой `valuemaps.<i>.name`; строки сопоставляются по месту.
++ */
++function valueMapRenames(located: LocatedObject, ops: EditOp[]): RenameChange[] {
++  if (located.kind !== 'template') return [];
++  const host = valueAtPath(located.value, 'template');
++  const before = valueAtPath(located.value, 'valuemaps');
++  if (typeof host !== 'string' || !Array.isArray(before)) return [];
++  const names = before.map((map) => valueAtPath(map, 'name'));
++  const at = located.editPath.length;
++  const changes: RenameChange[] = [];
++  const add = (oldValue: unknown, newValue: unknown): void => {
++    if (typeof oldValue !== 'string' || typeof newValue !== 'string') return;
++    if (oldValue === '' || newValue === '' || oldValue === newValue) return;
++    changes.push({ kind: 'valuemap_name', host, oldValue, newValue });
++  };
++  for (const op of ops) {
++    if (op.kind !== 'set' || op.path[at] !== 'valuemaps') continue;
++    const [index, field] = op.path.slice(at + 1);
++    if (index === undefined && Array.isArray(op.value) && op.value.length === names.length) {
++      const after = op.value.map((map) => valueAtPath(map, 'name'));
++      names.forEach((name, i) => {
++        // Переставленные строки – не переименование.
++        if (!after.includes(name as string)) add(name, after[i]);
++      });
++    } else if (field === 'name') {
++      add(names[Number(String(index).replace(/\D/g, ''))], op.value);
++    }
++  }
++  return changes;
++}
++
++/**
++ * Переименования из диффа формы (карточка F3): ключ айтема/прототипа/правила
++ * LLD, техническое имя шаблона (`template`; `name` – видимое, ссылок не
++ * меняет), имя триггера. Старое значение – из документа (текущий текст), как
++ * в индексе ссылок; пути – только верхний уровень объекта.
++ */
++function renameChangesFor(
++  located: LocatedObject,
++  ops: EditOp[],
++  objects: LocatedObject[],
++): RenameChange[] {
++  const changes: RenameChange[] = valueMapRenames(located, ops);
++  for (const op of ops) {
++    // `ops` несут полный путь документа: поле объекта – после `editPath`.
++    if (op.kind !== 'set' || op.path.length !== located.editPath.length + 1) continue;
++    const field = op.path[located.editPath.length];
++    if (typeof field !== 'string') continue;
++    const oldValue = valueAtPath(located.value, field);
++    const newValue = op.value;
++    if (typeof oldValue !== 'string' || typeof newValue !== 'string') continue;
++    if (oldValue === '' || newValue === '' || oldValue === newValue) continue;
++    switch (located.kind) {
++      case 'item':
++      case 'item-prototype':
++      case 'lld':
++      case 'discovery-prototype': {
++        if (field !== 'key') break;
++        const host = templateNameFor(located.editPath, objects);
++        if (host !== null) changes.push({ kind: 'item_key', host, oldValue, newValue });
++        break;
++      }
++      case 'template': {
++        if (field === 'template') changes.push({ kind: 'template_name', oldValue, newValue });
++        break;
++      }
++      case 'trigger':
++      case 'trigger-prototype': {
++        if (field === 'name' || field === 'description') {
++          changes.push({ kind: 'trigger_name', oldValue, newValue });
++        }
++        break;
++      }
++      default:
++        break;
++    }
++  }
++  return changes;
++}
++
++/**
++ * План обновления ссылок для «Применить»: индекс S2 по исходному тексту,
++ * замены – в его координатах; занятые диапазоны правок полей – в `occupied`.
++ */
++export function planRenameUpdates(
++  text: string,
++  located: LocatedObject,
++  ops: EditOp[],
++  occupied: EditReplacement[],
++): RenamePlan {
++  const version = parseDocument(text).version;
++  if (version === null) return EMPTY_PLAN;
++  const changes = renameChangesFor(located, ops, locateObjects(text));
++  if (changes.length === 0) return EMPTY_PLAN;
++  return planReferenceUpdates(text, version, changes, {
++    occupied: occupied.map((r) => r.range),
++  });
++}
+diff --git a/src/extension/properties.ts b/src/extension/properties.ts
+index 8574672..c5d5990 100644
+--- a/src/extension/properties.ts
++++ b/src/extension/properties.ts
+@@ -16,11 +16,10 @@ import * as crypto from 'node:crypto';
+ import type * as vscodeNs from 'vscode';
+ import type { FormKind, FormValue, OptionSource, WebviewMessage } from '../../docs/contracts/view';
+ import type { EditOp, EditPath, EditReplacement } from '../../docs/contracts/edit';
+-import type { RenameChange, RenamePlan } from '../../docs/contracts/rename';
+ import { applyEdits } from '../core/edit';
+ import { relocateTrigger } from '../core/edit/relocate';
+ import { buildModel } from '../core/model/model';
+-import { planReferenceUpdates } from '../core/rename';
++import { planRenameUpdates } from '../core/rename/apply';
+ import {
+   buildValues,
+   fieldRange,
+@@ -49,94 +48,6 @@ import { parseDocument, formatForLanguage } from '../core/document';
+ import { createScriptEditor, type ScriptEditor } from './scriptEditor';
+ 
+ 
+-const EMPTY_PLAN: RenamePlan = { updates: [], skipped: [] };
+-
+-/** Имя шаблона-владельца для editPath объекта; null – шаблона-предка нет. */
+-function templateNameFor(editPath: EditPath, objects: LocatedObject[]): string | null {
+-  for (const o of objects) {
+-    if (o.kind !== 'template' || o.editPath.length >= editPath.length) continue;
+-    let isPrefix = true;
+-    for (let i = 0; i < o.editPath.length; i++) {
+-      if (o.editPath[i] !== editPath[i]) {
+-        isPrefix = false;
+-        break;
+-      }
+-    }
+-    if (!isPrefix) continue;
+-    const name = valueAtPath(o.value, 'template');
+-    return typeof name === 'string' ? name : '';
+-  }
+-  return null;
+-}
+-
+-/**
+- * Переименования из диффа формы (карточка F3): ключ айтема/прототипа/правила
+- * LLD, техническое имя шаблона (`template`; `name` – видимое, ссылок не
+- * меняет), имя триггера. Старое значение – из документа (текущий текст), как
+- * в индексе ссылок; пути – только верхний уровень объекта.
+- */
+-function renameChangesFor(
+-  located: LocatedObject,
+-  ops: EditOp[],
+-  objects: LocatedObject[],
+-): RenameChange[] {
+-  const changes: RenameChange[] = [];
+-  for (const op of ops) {
+-    // `ops` несут полный путь документа: поле объекта – после `editPath`.
+-    if (op.kind !== 'set' || op.path.length !== located.editPath.length + 1) continue;
+-    const field = op.path[located.editPath.length];
+-    if (typeof field !== 'string') continue;
+-    const oldValue = valueAtPath(located.value, field);
+-    const newValue = op.value;
+-    if (typeof oldValue !== 'string' || typeof newValue !== 'string') continue;
+-    if (oldValue === '' || newValue === '' || oldValue === newValue) continue;
+-    switch (located.kind) {
+-      case 'item':
+-      case 'item-prototype':
+-      case 'lld':
+-      case 'discovery-prototype': {
+-        if (field !== 'key') break;
+-        const host = templateNameFor(located.editPath, objects);
+-        if (host !== null) changes.push({ kind: 'item_key', host, oldValue, newValue });
+-        break;
+-      }
+-      case 'template': {
+-        if (field === 'template') changes.push({ kind: 'template_name', oldValue, newValue });
+-        break;
+-      }
+-      case 'trigger':
+-      case 'trigger-prototype': {
+-        if (field === 'name' || field === 'description') {
+-          changes.push({ kind: 'trigger_name', oldValue, newValue });
+-        }
+-        break;
+-      }
+-      default:
+-        break;
+-    }
+-  }
+-  return changes;
+-}
+-
+-/**
+- * План обновления ссылок для «Применить»: индекс S2 по исходному тексту,
+- * замены – в его координатах; занятые диапазоны правок полей – в `occupied`.
+- */
+-function planRenameUpdates(
+-  text: string,
+-  located: LocatedObject,
+-  ops: EditOp[],
+-  occupied: EditReplacement[],
+-): RenamePlan {
+-  const version = parseDocument(text).version;
+-  if (version === null) return EMPTY_PLAN;
+-  const changes = renameChangesFor(located, ops, locateObjects(text));
+-  if (changes.length === 0) return EMPTY_PLAN;
+-  return planReferenceUpdates(text, version, changes, {
+-    occupied: occupied.map((r) => r.range),
+-  });
+-}
+-
+ interface PropertiesProvider {
+   handleTreeSelection: (nodeId: string | null) => void;
+   /** Показать подсказки для поля формы с фокусом. */
+diff --git a/test/compat/compat.test.ts b/test/compat/compat.test.ts
+index bc38150..d26b678 100644
+--- a/test/compat/compat.test.ts
++++ b/test/compat/compat.test.ts
+@@ -4,6 +4,7 @@
+  */
+ import fs from 'node:fs';
+ import { describe, expect, it } from 'vitest';
++import { inShard } from '../shard';
+ import { check } from './check';
+ import { templates, VERSIONS } from './zabbix';
+ 
+@@ -22,10 +23,12 @@ describe.each(VERSIONS)('Zabbix %s', (version) => {
+     expect(all.length).toBeGreaterThan(0);
+   });
+ 
++  const offset = VERSIONS.indexOf(version);
++  const mine = all.filter((_, i) => inShard(i + offset));
+   let done = 0;
+-  it.each(all)('$name', ({ name, read }) => {
++  it.each(mine)('$name', ({ name, read }) => {
+     // Прогресс мимо перехвата vitest: видно сразу, и ясно, на каком шаблоне сейчас работа.
+-    fs.writeSync(2, `[${version} ${++done}/${all.length}] ${name}\n`);
++    fs.writeSync(2, `[${version} ${++done}/${mine.length}] ${name}\n`);
+     const format = name.endsWith('.xml') ? 'xml' : 'yaml';
+     expect([...new Set(check(read(), version, format))].slice(0, 15)).toEqual([]);
+   });
+diff --git a/test/golden/README.md b/test/golden/README.md
+index f684e76..71f7ee2 100644
+--- a/test/golden/README.md
++++ b/test/golden/README.md
+@@ -18,3 +18,5 @@
+ 
+ База Zabbix должна быть чистой. PHP-валидатор проверяет только формат:
+ правила API (совместимость полей, ссылки, уникальность) виден лишь при импорте.
++
++- `npm run test:golden` и `test:compat*` идут в несколько процессов: по числу ядер или `TEST_SHARDS=n`.
+diff --git a/test/golden/golden.test.ts b/test/golden/golden.test.ts
+index 7462618..150d7d5 100644
+--- a/test/golden/golden.test.ts
++++ b/test/golden/golden.test.ts
+@@ -9,7 +9,11 @@ import os from 'node:os';
+ import path from 'node:path';
+ import { describe, expect, it } from 'vitest';
+ import { planDeletion } from '../../src/core/delete';
+-import { formOps } from '../../src/core/form/ops';
++import { fieldOps, formOps } from '../../src/core/form/ops';
++import { planRenameUpdates } from '../../src/core/rename/apply';
++import { validateDocumentCore } from '../../src/extension/diagnostics';
++import { inShard } from '../shard';
++import { xmlToYaml } from './yaml';
+ import { applyEdits } from '../../src/core/edit';
+ import { legacyLayout, locateNode } from '../../src/core/form/legacy';
+ import { formKindForNodeKind, layoutForKind } from '../../src/core/form/layouts';
+@@ -27,7 +31,7 @@ const versions = fs
+ /** Сообщение Zabbix об ошибке или `null`, если файл принят. */
+ function zabbixError(text: string): string | null {
+   if (!process.env['ZBX']) return null;
+-  const file = path.join(os.tmpdir(), `golden-${process.pid}.xml`);
++  const file = path.join(os.tmpdir(), `golden-${process.pid}.${text.startsWith('<') ? 'xml' : 'yaml'}`);
+   fs.writeFileSync(file, text);
+   try {
+     execFileSync('php', [path.join(__dirname, 'validate.php'), file], { encoding: 'utf8' });
+@@ -39,30 +43,58 @@ function zabbixError(text: string): string | null {
+ 
+ /** `GOLDEN_OUT=<каталог>`: сохранить результаты действий для импорта в Zabbix. */
+ let dumped = 0;
+-function dump(what: string, text: string): void {
++function dump(label: string, what: string, text: string): void {
+   const dir = process.env['GOLDEN_OUT'];
+   if (!dir) return;
+   fs.mkdirSync(dir, { recursive: true });
+-  const name = `${String(++dumped).padStart(3, '0')}-${what.replace(/[^\w.-]+/g, '_')}.xml`;
++  const format = text.startsWith('<') ? 'xml' : 'yaml';
++  const id = String(++dumped).padStart(3, '0');
++  const name = `${label}-${id}-${what.replace(/[^\w.-]+/g, '_')}.${format}`;
+   fs.writeFileSync(path.join(dir, name), text);
+ }
+ 
+-/** По объекту каждого вида – тот, в форме которого больше заполненных таблиц. */
+-function richest(text: string, version: string): { id: string; kind: string }[] {
+-  const best = new Map<string, { id: string; kind: string; tables: number }>();
+-  for (const node of buildModel(text, schemasDir, 'xml').nodes.values()) {
++type Format = 'xml' | 'yaml';
++interface Target {
++  id: string;
++  kind: string;
++  located: NonNullable<ReturnType<typeof locateNode>>;
++  layout: ReturnType<typeof prepareLayout>;
++  values: ReturnType<typeof buildValues>;
++}
++
++/** Все объекты файла, у которых есть форма. */
++function targets(text: string, version: string, format: Format): Target[] {
++  const out: Target[] = [];
++  for (const node of buildModel(text, schemasDir, format).nodes.values()) {
+     const kind = formKindForNodeKind(node.kind);
+     if (kind === null || node.kind === 'lld' || node.kind.endsWith('root')) continue;
+     const located = locateNode(text, node.id, version)!;
+-    const layout = legacyLayout(layoutForKind(kind)!, version);
+-    const tables = Object.values(buildValues(layout, located.value)).filter(
+-      (v) => Array.isArray(v) && v.length > 0,
+-    ).length;
+-    if (tables > (best.get(node.kind)?.tables ?? -1)) {
+-      best.set(node.kind, { id: node.id, kind: node.kind, tables });
+-    }
++    const layout = prepareLayout(
++      legacyLayout(layoutForKind(kind)!, version),
++      text,
++      node.id,
++      version,
++    );
++    const values = buildValues(layout, located.value);
++    out.push({ id: node.id, kind: node.kind, located, layout, values });
+   }
+-  return [...best.values()];
++  return out;
++}
++
++/** То же, что делает расширение: правки полей и обновление ссылок. */
++function save(text: string, target: Target, next: Target['values'], version: string): string {
++  const { located, values } = target;
++  const ops = formOps(text, located, next, values, version);
++  const result = applyEdits(text, ops, { schemasDir, version });
++  const plan = planRenameUpdates(
++    text,
++    located,
++    fieldOps(located, next, values),
++    result.replacements,
++  );
++  return [...result.replacements, ...plan.updates]
++    .sort((a, b) => b.range.start - a.range.start)
++    .reduce((t, r) => t.slice(0, r.range.start) + r.newText + t.slice(r.range.end), text);
+ }
+ 
+ /** Новая строка таблицы с допустимыми значениями: Zabbix должен её принять. */
+@@ -97,31 +129,21 @@ function newRow(
+   return copy;
+ }
+ 
+-/** Добавить строку (копию последней с новыми именами) в каждую таблицу. */
+-function additions(text: string, version: string): string[] {
++/** Добавление строки – в каждую таблицу, какая встречается хотя бы у одного объекта вида. */
++function additions(text: string, version: string, format: Format): string[] {
+   const problems: string[] = [];
+-  for (const node of richest(text, version)) {
+-    const kind = formKindForNodeKind(node.kind)!;
+-    const located = locateNode(text, node.id, version)!;
+-    const layout = prepareLayout(
+-      legacyLayout(layoutForKind(kind)!, version),
+-      text,
+-      node.id,
+-      version,
+-    );
+-    const values = buildValues(layout, located.value);
+-    for (const [field, list] of Object.entries(values)) {
+-      const rows = layout.tabs.flatMap((t) => t.sections.flatMap((s) => s.rows));
+-      if (!Array.isArray(list) || list.length === 0 || !rows.some((r) => r.path === field)) continue;
+-      const copy = newRow(field, list.at(-1) as Record<string, unknown>, version);
+-      const next = [...list, copy];
+-      const ops = formOps(text, located, { ...values, [field]: next as never }, values, version);
+-      const result = applyEdits(text, ops, { schemasDir, version });
+-      const out = [...result.replacements]
+-        .sort((a, b) => b.range.start - a.range.start)
+-        .reduce((t, r) => t.slice(0, r.range.start) + r.newText + t.slice(r.range.end), text);
+-      const what = `${kind}.${field}`;
+-      dump(`add-${what}`, out);
++  const done = new Set<string>();
++  for (const target of targets(text, version, format)) {
++    const rows = target.layout.tabs.flatMap((t) => t.sections.flatMap((s) => s.rows));
++    for (const [field, list] of Object.entries(target.values)) {
++      const what = `${target.kind}.${field}`;
++      if (done.has(what) || !Array.isArray(list) || list.length === 0) continue;
++      if (!rows.some((r) => r.path === field)) continue;
++      done.add(what);
++      const row = newRow(field, list.at(-1) as Record<string, unknown>, version);
++      const next = { ...target.values, [field]: [...list, row] as never };
++      const out = save(text, target, next, version);
++      dump(`${version}-${format}`, `add-${what}`, out);
+       if (out === text) problems.push(`${what}: строка не добавляется`);
+       const error = zabbixError(out);
+       if (error !== null) problems.push(`${what}: ${error.slice(0, 200)}`);
+@@ -130,67 +152,92 @@ function additions(text: string, version: string): string[] {
+   return problems;
+ }
+ 
+-describe.each(versions)('эталон %s', (version) => {
+-  const text = fs.readFileSync(path.join(__dirname, version, 'template.xml'), 'utf8');
+-
+-  it('чтение, формы, правка, удаление', () => {
+-    expect([...new Set(check(text, version, 'xml'))]).toEqual([]);
+-  });
+-
+-  it('добавление', () => {
+-    expect(additions(text, version)).toEqual([]);
+-  });
+-});
+-
+-/** Правка, переименование и удаление – по одному объекту каждого вида. */
+-function changes(text: string, version: string): void {
+-  const patch = (ops: Parameters<typeof applyEdits>[1]): string =>
+-    [...applyEdits(text, ops, { schemasDir, version }).replacements]
+-      .sort((a, b) => b.range.start - a.range.start)
+-      .reduce((t, r) => t.slice(0, r.range.start) + r.newText + t.slice(r.range.end), text);
+-  const seen = new Set<string>();
+-  for (const node of buildModel(text, schemasDir, 'xml').nodes.values()) {
+-    const kind = formKindForNodeKind(node.kind);
+-    if (kind === null || node.kind === 'lld' || node.kind.endsWith('root') || seen.has(node.kind)) {
+-      continue;
++/**
++ * Правка и удаление – по объекту каждого вида и типа, переименование – по виду.
++ * После переименования старого ключа или имени в файле остаться не должно.
++ */
++function changes(text: string, version: string, format: Format): string[] {
++  const problems: string[] = [];
++  const done = new Set<string>();
++  const once = (what: string): boolean => !done.has(what) && done.add(what).size > 0;
++  const label = `${version}-${format}`;
++  const errors = new Set(
++    validateDocumentCore(text, schemasDir, format).diagnostics.map((d) => d.message),
++  );
++  const verify = (what: string, out: string): void => {
++    dump(label, what, out);
++    if (out === text) problems.push(`${what}: файл не изменился`);
++    for (const d of validateDocumentCore(out, schemasDir, format).diagnostics) {
++      if (d.severity === 'error' && !errors.has(d.message)) problems.push(`${what}: ${d.message}`);
+     }
+-    seen.add(node.kind);
+-    const located = locateNode(text, node.id, version)!;
+-    const layout = prepareLayout(
+-      legacyLayout(layoutForKind(kind)!, version),
+-      text,
+-      node.id,
+-      version,
+-    );
+-    const values = buildValues(layout, located.value);
+-    const edit = (field: string, value: unknown, what: string): void => {
+-      const ops = formOps(text, located, { ...values, [field]: value as never }, values, version);
+-      dump(`${what}-${node.kind}`, patch(ops));
+-    };
++  };
++  for (const target of targets(text, version, format)) {
++    const { kind, values, layout } = target;
++    const type = `${kind}-${String(values['type'] ?? '')}`;
+     const rows = layout.tabs.flatMap((t) => t.sections.flatMap((s) => s.rows));
+-    if (rows.some((r) => r.path === 'description')) edit('description', 'edited <&>', 'edit');
+-    if (rows.some((r) => r.path === 'preprocessing')) {
+-      const steps = (values['preprocessing'] ?? []) as { type: string }[];
+-      if (!steps.some((s) => s.type === 'REGEX')) {
+-        const step = { type: 'REGEX', parameters: ['(.*)', '\\1'] };
+-        edit('preprocessing', [...steps, step], 'step');
++    const has = (path: string): boolean => rows.some((r) => r.path === path);
++    if (has('description') && once(`edit ${type}`)) {
++      verify(`edit-${type}`, save(text, target, { ...values, description: 'edited <&>' }, version));
++    }
++    for (const field of ['name', 'key', 'template'] as const) {
++      const old = values[field];
++      // Прототипам и LLD-объектам в имени нужен макрос.
++      if (typeof old !== 'string' || !has(field) || !once(`rename ${kind}.${field}`)) continue;
++      const macro = old.includes('{#') ? '{#GOLDEN}' : '';
++      const renamed = field === 'key' ? `renamed.key[${macro}]` : `Renamed ${field}${macro}`;
++      const out = save(text, target, { ...values, [field]: renamed }, version);
++      verify(`rename-${kind}.${field}`, out);
++      const unique = field === 'key' || (kind === 'template' && field === 'template');
++      // У шаблона ищем именно ссылки: то же имя есть у триггера и в видимом имени.
++      const references =
++        field === 'template'
++          ? [`/${old}/`, `{${old}:`, `<host>${old}</host>`, `host: "${old}"`]
++          : [old];
++      if (unique && references.some((r) => out.includes(r))) {
++        problems.push(`${kind}.${field}: остались ссылки на «${old}»`);
+       }
+     }
+     for (const field of ['applications', 'valuemaps']) {
+       const list = values[field] as { name: string }[] | undefined;
+-      if (kind === 'template' && list?.length) {
+-        edit(field, [{ ...list[0], name: 'Renamed' }, ...list.slice(1)], `rename-${field}`);
++      if (list?.length && once(`rename ${kind}.${field}`)) {
++        const next = [{ ...list[0]!, name: 'Renamed' }, ...list.slice(1)] as never;
++        verify(`rename-${kind}.${field}`, save(text, target, { ...values, [field]: next }, version));
+       }
+     }
+-    if (node.kind === 'valuemap' && typeof values['name'] === 'string') {
+-      edit('name', 'Renamed map', 'rename');
++    if (once(`delete ${type}`)) {
++      const plan = planDeletion(text, version, { nodeId: target.id });
++      const result = applyEdits(text, plan.ops, { schemasDir, version });
++      const out = [...result.replacements]
++        .sort((a, b) => b.range.start - a.range.start)
++        .reduce((t, r) => t.slice(0, r.range.start) + r.newText + t.slice(r.range.end), text);
++      verify(`delete-${type}`, out);
+     }
+-    dump(`delete-${node.kind}`, patch(planDeletion(text, version, { nodeId: node.id }).ops));
+   }
++  return problems;
+ }
+ 
+-describe.runIf(process.env['GOLDEN_OUT'])('результаты действий', () => {
+-  it.each(versions)('%s', (version) => {
+-    changes(fs.readFileSync(path.join(__dirname, version, 'template.xml'), 'utf8'), version);
++/** XML – сам эталон, YAML (с 5.2) получается из него. */
++const cases = versions
++  .flatMap((version) => {
++    const formats: Format[] = Number(version) >= 5.2 ? ['xml', 'yaml'] : ['xml'];
++    return formats.map((format) => ({ version, format }));
++  })
++  .filter((_, i) => inShard(i));
++
++describe.each(cases)('эталон $version $format', ({ version, format }) => {
++  const xml = fs.readFileSync(path.join(__dirname, version, 'template.xml'), 'utf8');
++  const text = format === 'xml' ? xml : xmlToYaml(xml);
++
++  it('чтение и формы', () => {
++    dump(`${version}-${format}`, 'original', text);
++    expect([...new Set(check(text, version, format))]).toEqual([]);
++  });
++
++  it('добавление', () => {
++    expect(additions(text, version, format)).toEqual([]);
++  });
++
++  it('правка, переименование, удаление', () => {
++    expect(changes(text, version, format)).toEqual([]);
+   });
+ });
+diff --git a/test/golden/roundtrip.py b/test/golden/roundtrip.py
+index 7444ac8..11612a9 100644
+--- a/test/golden/roundtrip.py
++++ b/test/golden/roundtrip.py
+@@ -5,7 +5,7 @@
+ 
+ База должна быть чистой: остатки прошлых импортов дают ложные конфликты.
+ """
+-import json, os, sys, urllib.request
++import json, os, re, sys, urllib.request
+ from xml.dom import minidom
+ 
+ URL = os.environ.get('ZABBIX_URL', 'http://localhost/api_jsonrpc.php')
+@@ -24,7 +24,10 @@ def call(method, params, auth=None):
+     return reply['result']
+ 
+ source = sys.argv[1]
+-version = minidom.parse(source).getElementsByTagName('version')[0].firstChild.data
++text = open(source, encoding='utf-8').read()
++fmt = 'xml' if source.endswith('.xml') else 'yaml'
++version = re.search(r"<version>([\d.]+)</version>|^  version: '([\d.]+)'", text, re.M)
++version = version.group(1) or version.group(2)
+ user_field = 'user' if float(version) < 6.4 else 'username'
+ auth = call('user.login', {user_field: os.environ.get('ZABBIX_USER', 'Admin'),
+                            'password': os.environ.get('ZABBIX_PASSWORD', 'zabbix')})
+@@ -36,10 +39,11 @@ if float(version) < 5.4:
+ if float(version) >= 6.2:
+     extra = ['template_groups', 'host_groups', 'templateLinkage']
+ rules.update({k: {'createMissing': True} for k in extra})
+-call('configuration.import', {'format': 'xml', 'source': open(source).read(), 'rules': rules}, auth)
++call('configuration.import', {'format': fmt, 'source': text, 'rules': rules}, auth)
+ ids = [t['templateid'] for t in call('template.get', {
+     'filter': {'host': ['Golden template', 'Golden linked', 'Golden extra']}, 'output': ['templateid']}, auth)]
+-out = call('configuration.export', {'format': 'xml', 'options': {'templates': ids}}, auth)
+-pretty = minidom.parseString(out.encode()).toprettyxml(indent='    ', encoding='UTF-8')
++out = call('configuration.export', {'format': fmt, 'options': {'templates': ids}}, auth)
++pretty = (minidom.parseString(out.encode()).toprettyxml(indent='    ', encoding='UTF-8')
++          if fmt == 'xml' else out.encode())
+ open(sys.argv[2] if len(sys.argv) > 2 else source, 'wb').write(pretty)
+ print('OK: imported and exported', source)
+diff --git a/test/golden/yaml.ts b/test/golden/yaml.ts
+new file mode 100644
+index 0000000..fbebef8
+--- /dev/null
++++ b/test/golden/yaml.ts
+@@ -0,0 +1,45 @@
++/** Эталон в YAML получается из XML: отдельного файла не держим. */
++import { parseDocument } from '../../src/core/document';
++import { xmlItemName } from '../../src/core/form/locate';
++import { valueFromAst } from '../../src/core/rules/ast';
++
++function plain(node: any, key: string): unknown {
++  if (node?.kind === 'map') {
++    const tag = xmlItemName(key);
++    const keys = node.keys as string[];
++    // XML-список: `item`, `item1`, `item2`…
++    // Список – только у ключа во множественном числе: `column: { column: … }` – не список.
++    if (tag !== key && keys.length > 0 && keys.every((k) => k.replace(/\d+$/, '') === tag)) {
++      return keys.map((k) => plain(node.entries.get(k), tag));
++    }
++    return Object.fromEntries(keys.map((k) => [k, plain(node.entries.get(k), k)]));
++  }
++  if (node?.items) return node.items.map((item: any) => plain(item, xmlItemName(key)));
++  return String(node?.value ?? '');
++}
++
++/** Блочный YAML; строки – в двойных кавычках (это синтаксис JSON). */
++function emit(value: unknown, pad: string): string {
++  if (Array.isArray(value)) {
++    return value
++      .map((v) =>
++        typeof v === 'string'
++          ? `${pad}- ${JSON.stringify(v)}\n`
++          : `${pad}- ${emit(v, `${pad}  `).slice(pad.length + 2)}`,
++      )
++      .join('');
++  }
++  return Object.entries(value as object)
++    .map(([key, v]) => {
++      if (typeof v === 'string') return `${pad}${key}: ${JSON.stringify(v)}\n`;
++      return Object.keys(v as object).length === 0 ? '' : `${pad}${key}:\n${emit(v, `${pad}  `)}`;
++    })
++    .join('');
++}
++
++export const xmlToYaml = (xml: string): string => {
++  const root = plain(valueFromAst(parseDocument(xml).document), '') as Record<string, any>;
++  // Версия в YAML Zabbix – в одинарных кавычках.
++  const version = root['zabbix_export'].version as string;
++  return emit(root, '').replace(`  version: "${version}"`, `  version: '${version}'`);
++};
+diff --git a/test/shard.ts b/test/shard.ts
+new file mode 100644
+index 0000000..f8b5982
+--- /dev/null
++++ b/test/shard.ts
+@@ -0,0 +1,3 @@
++/** `TEST_SHARD=k/n` – этот процесс берёт каждый n-й пункт (см. scripts/parallel.js). */
++const [index = 0, count = 1] = (process.env['TEST_SHARD'] ?? '0/1').split('/').map(Number);
++export const inShard = (i: number): boolean => i % count === index;
+diff --git a/test/unit/workbench-fixes.test.ts b/test/unit/workbench-fixes.test.ts
+index 6d13fce..35c6d9c 100644
+--- a/test/unit/workbench-fixes.test.ts
++++ b/test/unit/workbench-fixes.test.ts
+@@ -1,3 +1,4 @@
++import { planRenameUpdates } from '../../src/core/rename/apply';
+ import { fullExpression } from '../../src/core/form/dependencies';
+ import { planDeletion } from '../../src/core/delete';
+ import { collectSemanticTokens } from '../../src/core/highlight';
+@@ -193,3 +194,27 @@ describe('триггер внутри элемента (5.0)', () => {
+     expect(fullExpression('{last()}>1 and {$M}>0', 'H', 'k')).toBe('{H:k.last()}>1 and {$M}>0');
+   });
+ });
++
++describe('переименование value map шаблона (5.4+)', () => {
++  it('ссылка элемента переименовывается вместе с ним', () => {
++    const source = `zabbix_export:
++  version: '7.0'
++  templates:
++    - template: T
++      valuemaps:
++        - name: State
++      items:
++        - key: a
++          valuemap:
++            name: State
++`;
++    const located = locateObjects(source).find((o) => o.kind === 'template')!;
++    const plan = planRenameUpdates(
++      source,
++      located,
++      [{ kind: 'set', path: [...located.editPath, 'valuemaps'], value: [{ name: 'Status' }] }],
++      [],
++    );
++    expect(plan.updates.map((u) => u.newText)).toContain('Status');
++  });
++});

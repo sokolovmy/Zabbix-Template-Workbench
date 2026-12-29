@@ -1,3 +1,4 @@
+import { planRenameUpdates } from '../../src/core/rename/apply';
 import { fullExpression } from '../../src/core/form/dependencies';
 import { planDeletion } from '../../src/core/delete';
 import { collectSemanticTokens } from '../../src/core/highlight';
@@ -191,5 +192,29 @@ describe('XML и старый синтаксис', () => {
 describe('триггер внутри элемента (5.0)', () => {
   it('короткая запись сопоставляется с полной записью зависимости', () => {
     expect(fullExpression('{last()}>1 and {$M}>0', 'H', 'k')).toBe('{H:k.last()}>1 and {$M}>0');
+  });
+});
+
+describe('переименование value map шаблона (5.4+)', () => {
+  it('ссылка элемента переименовывается вместе с ним', () => {
+    const source = `zabbix_export:
+  version: '7.0'
+  templates:
+    - template: T
+      valuemaps:
+        - name: State
+      items:
+        - key: a
+          valuemap:
+            name: State
+`;
+    const located = locateObjects(source).find((o) => o.kind === 'template')!;
+    const plan = planRenameUpdates(
+      source,
+      located,
+      [{ kind: 'set', path: [...located.editPath, 'valuemaps'], value: [{ name: 'Status' }] }],
+      [],
+    );
+    expect(plan.updates.map((u) => u.newText)).toContain('Status');
   });
 });

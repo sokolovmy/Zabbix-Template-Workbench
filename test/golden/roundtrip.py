@@ -5,7 +5,7 @@
 
 База должна быть чистой: остатки прошлых импортов дают ложные конфликты.
 """
-import json, os, sys, urllib.request
+import json, os, re, sys, urllib.request
 from xml.dom import minidom
 
 URL = os.environ.get('ZABBIX_URL', 'http://localhost/api_jsonrpc.php')
@@ -24,7 +24,10 @@ def call(method, params, auth=None):
     return reply['result']
 
 source = sys.argv[1]
-version = minidom.parse(source).getElementsByTagName('version')[0].firstChild.data
+text = open(source, encoding='utf-8').read()
+fmt = 'xml' if source.endswith('.xml') else 'yaml'
+version = re.search(r"<version>([\d.]+)</version>|^  version: '([\d.]+)'", text, re.M)
+version = version.group(1) or version.group(2)
 user_field = 'user' if float(version) < 6.4 else 'username'
 auth = call('user.login', {user_field: os.environ.get('ZABBIX_USER', 'Admin'),
                            'password': os.environ.get('ZABBIX_PASSWORD', 'zabbix')})
@@ -36,10 +39,11 @@ if float(version) < 5.4:
 if float(version) >= 6.2:
     extra = ['template_groups', 'host_groups', 'templateLinkage']
 rules.update({k: {'createMissing': True} for k in extra})
-call('configuration.import', {'format': 'xml', 'source': open(source).read(), 'rules': rules}, auth)
+call('configuration.import', {'format': fmt, 'source': text, 'rules': rules}, auth)
 ids = [t['templateid'] for t in call('template.get', {
     'filter': {'host': ['Golden template', 'Golden linked', 'Golden extra']}, 'output': ['templateid']}, auth)]
-out = call('configuration.export', {'format': 'xml', 'options': {'templates': ids}}, auth)
-pretty = minidom.parseString(out.encode()).toprettyxml(indent='    ', encoding='UTF-8')
+out = call('configuration.export', {'format': fmt, 'options': {'templates': ids}}, auth)
+pretty = (minidom.parseString(out.encode()).toprettyxml(indent='    ', encoding='UTF-8')
+          if fmt == 'xml' else out.encode())
 open(sys.argv[2] if len(sys.argv) > 2 else source, 'wb').write(pretty)
 print('OK: imported and exported', source)
