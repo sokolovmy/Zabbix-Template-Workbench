@@ -4,7 +4,7 @@
  * (`CUserMacroFunctionParser`/`CLLDMacroFunctionParser`) и общий
  * `CMacroParser`/`CMacroFunctionParser` со списком макросов и типом ссылки.
  */
-import type { MacroResult, UserMacroOptions } from '../../../docs/contracts/lang';
+import type { MacroResult, UserMacroOptions } from '../../contracts/lang';
 import { parseFunction10 } from './function10';
 
 /** Символы имени макроса (`isMacroChar` у обоих парсеров). */

@@ -5,7 +5,7 @@
  * Имя функции – только строчные латинские буквы; параметры – перечисление
  * `unquoted`/`quoted` (кавычки закрываются неэкранированной `"`).
  */
-import type { FuncParam, LangRange } from '../../../docs/contracts/lang';
+import type { FuncParam, LangRange } from '../../contracts/lang';
 
 export interface Function10Result {
   length: number;

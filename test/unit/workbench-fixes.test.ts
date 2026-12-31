@@ -98,7 +98,11 @@ describe('препроцессинг правила обнаружения', () 
 });
 
 describe('дополнение выражений триггера', () => {
-  const data = { macros: userMacros('{$CPU.MAX} {$A:"x"} {$CPU.MAX}'), keys: [], hosts: { T: ['a'] } };
+  const data = {
+    macros: userMacros('{$CPU.MAX} {$A:"x"} {$CPU.MAX}'),
+    keys: [],
+    hosts: { T: ['a'] },
+  };
   const options = (before: string, explicit = false): string[] =>
     suggest(before, 'expression', data, explicit)?.options ?? [];
 
@@ -117,7 +121,9 @@ describe('дополнение выражений триггера', () => {
 
 describe('формы Zabbix 5.0', () => {
   const tabs = (kind: 'item' | 'template' | 'trigger', version: string): string => {
-    const root = new JSDOM(renderFormHtml(legacyLayout(layoutForKind(kind)!, version), {}, { version })).window.document;
+    const root = new JSDOM(
+      renderFormHtml(legacyLayout(layoutForKind(kind)!, version), {}, { version }),
+    ).window.document;
     return [...root.querySelectorAll('.ui-tabs-nav li')].map((li) => li.textContent).join();
   };
   it('теги и applications по версии', () => {

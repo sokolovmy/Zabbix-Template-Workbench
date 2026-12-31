@@ -8,7 +8,7 @@
  * и разбор продолжается в том же состоянии. На валидном тексте результат
  * идентичен PHP: `errors` пусто ⇔ `PARSE_SUCCESS`.
  *
- * Отличия на битом тексте (см. docs/handoff/S1.md): токены копятся
+ * Отличия на битом тексте: токены копятся
  * инкрементально (PHP коммитит только на границах уровня 0), добавляется
  * проверка незакрытых скобок (`unbalanced-level`).
  */
@@ -19,7 +19,7 @@ import type {
   ExprTokenData,
   LangError,
   MathParam,
-} from '../../../docs/contracts/lang';
+} from '../../contracts/lang';
 import {
   errorAt,
   errorChunk,

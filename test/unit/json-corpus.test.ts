@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Rule, ValueMapNode, ValueNode } from '../../docs/contracts/diagnostics';
-import { XML } from '../../docs/contracts/diagnostics';
-import type { CompletionContext } from '../../docs/contracts/complete';
+import type { Rule, ValueMapNode, ValueNode } from '../../src/contracts/diagnostics';
+import { XML } from '../../src/contracts/diagnostics';
+import type { CompletionContext } from '../../src/contracts/complete';
 import { validateRules } from '../../src/core/rules/engine';
 import { valueFromAst } from '../../src/core/rules/ast';
 import { schemaHooks } from '../../src/core/schema/hooks';

@@ -5,7 +5,7 @@
  * (опции `calculated`/`emptyHost`); ключ – `CItemKey`; фильтр – `CFilterParser`
  * (только `calculated`).
  */
-import type { FilterToken, LangRange } from '../../../docs/contracts/lang';
+import type { FilterToken, LangRange } from '../../contracts/lang';
 import { parseHostName } from './hostName';
 import { parseItemKeyAt } from './itemKey';
 import { parseMacro, type MacroRefType } from './macro';

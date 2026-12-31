@@ -5,7 +5,7 @@ import type {
   AstNode,
   AstScalarNode,
   AstSequenceNode,
-} from '../../docs/contracts/ast';
+} from '../../src/contracts/ast';
 import { parseJson } from '../../src/core/parse/json';
 import { valueFromAst } from '../../src/core/rules/ast';
 

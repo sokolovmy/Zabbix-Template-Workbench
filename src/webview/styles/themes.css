@@ -1,5 +1,5 @@
 /**
- * D1a: shim of VS Code theme variables (--vscode-*) for previewing the form
+ * Shim of VS Code theme variables (--vscode-*) for previewing the form
  * in a browser (gallery, npm run shots). Inside the VS Code webview this file
  * is not loaded: the host itself passes the real values of the active theme.
  *
@@ -60,7 +60,7 @@ html[data-theme='light'] {
   --vscode-badge-foreground: #ffffff;
   --vscode-activityWarningBadge-background: #f2c94c;
   --vscode-activityWarningBadge-foreground: #202020;
-  /* H2: цвета токенов подсветки кода (charts.* – реальные цвета темы). */
+  /* Цвета токенов подсветки кода (charts.* – реальные цвета темы). */
   --vscode-charts-purple: #652d90;
   --vscode-charts-orange: #d18616;
   --vscode-charts-green: #388a34;
@@ -105,7 +105,7 @@ html[data-theme='dark'] {
   --vscode-badge-foreground: #ffffff;
   --vscode-activityWarningBadge-background: #cca700;
   --vscode-activityWarningBadge-foreground: #202020;
-  /* H2: цвета токенов подсветки кода (2026-dark). */
+  /* Цвета токенов подсветки кода (2026-dark). */
   --vscode-charts-purple: #ad80d7;
   --vscode-charts-orange: #cd861a;
   --vscode-charts-green: #86cf86;
@@ -153,7 +153,7 @@ html[data-theme='hc-dark'] {
   --vscode-activityWarningBadge-background: #cca700;
   --vscode-activityWarningBadge-foreground: #202020;
   --vscode-selection-background: #008000;
-  /* H2: hc_black не определяет charts.* – приближение по 2026-dark;
+  /* Hc_black не определяет charts.* – приближение по 2026-dark;
      выделение и курсор – как в hc_black/приближение D1a. */
   --vscode-charts-purple: #ad80d7;
   --vscode-charts-orange: #cd861a;

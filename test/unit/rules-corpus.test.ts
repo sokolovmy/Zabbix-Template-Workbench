@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Rule, ValueNode } from '../../docs/contracts/diagnostics';
-import { XML } from '../../docs/contracts/diagnostics';
+import type { Rule, ValueNode } from '../../src/contracts/diagnostics';
+import { XML } from '../../src/contracts/diagnostics';
 import { validateRules } from '../../src/core/rules/engine';
 import { schemaHooks } from '../../src/core/schema/hooks';
 

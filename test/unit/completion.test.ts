@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { completeAt, generateQuickFixes, loadFieldMetadata } from '../../src/core/complete';
 import { parseYaml } from '../../src/core/parse/yaml';
 import { valueFromAst } from '../../src/core/rules/ast';
-import { XML } from '../../docs/contracts/diagnostics';
-import type { Rule, ValueMapNode } from '../../docs/contracts/diagnostics';
-import type { CompletionContext } from '../../docs/contracts/complete';
+import { XML } from '../../src/contracts/diagnostics';
+import type { Rule, ValueMapNode } from '../../src/contracts/diagnostics';
+import type { CompletionContext } from '../../src/contracts/complete';
 
 const SCHEMAS = join(process.cwd(), 'schemas');
 const METADATA = join(process.cwd(), 'metadata', 'fields.json');

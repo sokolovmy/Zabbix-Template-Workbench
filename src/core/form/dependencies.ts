@@ -3,7 +3,7 @@
  * При правке выражения триггера копии в зависимостях обновляются тем же
  * применением (имя обновляет переименование, см. core/rename).
  */
-import type { EditOp } from '../../../docs/contracts/edit';
+import type { EditOp } from '../../contracts/edit';
 import { locateObjects, valueAtPath, type LocatedObject } from './locate';
 
 const KEYS = ['expression', 'recovery_expression'] as const;

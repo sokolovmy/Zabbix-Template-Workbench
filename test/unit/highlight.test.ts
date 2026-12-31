@@ -1,12 +1,12 @@
 /**
- * H1: юнит-тесты подсветки вложенного кода – карта экранирования
+ * Юнит-тесты подсветки вложенного кода – карта экранирования
  * (многострочные и экранированные значения), лексеры JS/JSON, сбор токенов
  * по полям (params/expression/recovery_expression/posts/parameters).
  * Синтетические шаблоны; корпус 6.0–8.2 – в `highlight-corpus.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import type { AstNode, AstScalarNode } from '../../docs/contracts/ast';
-import type { HighlightToken } from '../../docs/contracts/highlight';
+import type { AstNode, AstScalarNode } from '../../src/contracts/ast';
+import type { HighlightToken } from '../../src/contracts/highlight';
 import { parseYaml } from '../../src/core/parse/yaml';
 import {
   buildValueOffsets,

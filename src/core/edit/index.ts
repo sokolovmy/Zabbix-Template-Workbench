@@ -1,15 +1,15 @@
 /**
- * Ядро правок (контракт W1; XML/JSON – W2): минимальные текстовые правки
+ * Ядро правок (контракт): минимальные текстовые правки
  * документа шаблона. Формат определяется текстом: `<` – XML, `{`/`[` – JSON,
- * иначе YAML. Типы операций и результата – в `docs/contracts/edit.ts`.
+ * иначе YAML. Типы операций и результата – в `src/contracts/edit.ts`.
  */
-import type { EditOp, EditOptions, EditResult } from '../../../docs/contracts/edit';
+import type { EditOp, EditOptions, EditResult } from '../../contracts/edit';
 import { applyEdits as applyYamlEdits } from './yaml';
 import { applyEditsXml } from './xml';
 import { applyEditsJson } from './json';
 
 /**
- * `applyEdits`: единственный вход ядра правок (контракт W1). Формат – по
+ * `applyEdits`: единственный вход ядра правок. Формат – по
  * первому значимому символу текста; операции применяются в порядке следования,
  * диапазоны каждой – относительно исходного текста; входы не мутируются.
  */

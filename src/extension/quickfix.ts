@@ -1,9 +1,9 @@
 /**
- * VS Code quick fixes provider для Zabbix-шаблонов (карточка E2).
+ * VS Code quick fixes provider для Zabbix-шаблонов.
  * Предлагает исправления для диагностик валидатора.
  */
 import * as path from 'node:path';
-import type { QuickFixResult } from '../../docs/contracts/complete';
+import type { QuickFixResult } from '../contracts/complete';
 import { generateQuickFixes } from '../core/complete';
 import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
 

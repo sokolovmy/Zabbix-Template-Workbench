@@ -1,5 +1,5 @@
 /**
- * S2, критерий готовности: «на официальных шаблонах нет семантических
+ * Требование: «на официальных шаблонах нет семантических
  * ошибок». Корпус `test/fixtures/corpus/<версия>/src/` – оригинальные
  * шаблоны Zabbix 6.0–8.2. Семантический проход не должен давать ошибок
  * (uuid-format/uuid-duplicate); предупреждения – только reference-unresolved
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseYaml } from '../../src/core/parse/yaml';
 import { analyzeSemantics } from '../../src/core/semantic';
-import type { Diagnostic } from '../../docs/contracts/diagnostics';
+import type { Diagnostic } from '../../src/contracts/diagnostics';
 
 const CORPUS = join(process.cwd(), 'test', 'fixtures', 'corpus');
 const VERSIONS = ['6.0', '7.0', '7.4', '8.0', '8.2'];

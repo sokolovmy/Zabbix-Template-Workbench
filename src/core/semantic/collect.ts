@@ -1,6 +1,6 @@
 /**
- * S2: обход `ValueNode` – сбор объектов (цели разрешения), ссылок (виды из
- * карточки S2) и полей `uuid`. Порт `CConfigurationImport::gatherReferences`
+ * Обход `ValueNode` – сбор объектов (цели разрешения), ссылок (виды из
+ * карточки) и полей `uuid`. Порт `CConfigurationImport::gatherReferences`
  * и `process*` (коммит `zabbix.lock`) в сырых данных файла (имена констант,
  * поля как в файле: `graph_items`, а не `gitems`).
  *
@@ -9,8 +9,8 @@
  */
 import { fullExpression } from '../form/dependencies';
 import { decodeWithMap } from './decode';
-import type { Reference, RefObject, RefRange, ReferenceTarget } from '../../../docs/contracts/refs';
-import type { ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
+import type { Reference, RefObject, RefRange, ReferenceTarget } from '../../contracts/refs';
+import type { ValueMapNode, ValueNode } from '../../contracts/diagnostics';
 import { asMap, fieldList, fieldNode, fieldString, rangeOf } from './node';
 import { extractExpressionRefs, type ExpressionRefOptions } from './expressions';
 import type { UuidEntry } from './types';
@@ -50,7 +50,7 @@ class Collector {
   // ------------------------------------------------------------ вспомогательное
 
   /**
-   * Ссылки на айтемы из поля-выражения/формулы. S1 разбирается ИСХОДНЫЙ
+   * Ссылки на айтемы из поля-выражения/формулы. `core/lang` разбирается ИСХОДНЫЙ
    * контент по `valueRange` (для block-скаляров значение без отступов не
    * отображается линейно в документ), позиции сдвигаются от `valueRange`.
    */
@@ -295,7 +295,13 @@ class Collector {
     }
 
     // триггеры: у айтема – `triggers`, у прототипа айтема – `trigger_prototypes`
-    this.collectTriggerList(map, path, ctx, objectType === 'item_prototype', fieldString(map, 'key'));
+    this.collectTriggerList(
+      map,
+      path,
+      ctx,
+      objectType === 'item_prototype',
+      fieldString(map, 'key'),
+    );
   }
 
   /** `master_item.key` – одиночный map (не список). */
@@ -429,7 +435,7 @@ class Collector {
         });
       }
       // Копии expression/recovery_expression – ссылки на айтемы из них: при
-      // переименовании копии остаются синхронными с выражением триггера (F3).
+      // переименовании копии остаются синхронными с выражением триггера.
       // gatherReferences эти выражения не разбирает (зависимость сопоставляется
       // по name+expression+recovery) – расширение индекса для редактора.
       this.addExpressionFieldRefs(dep, 'expression', depPath, {

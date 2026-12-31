@@ -1,5 +1,5 @@
 /**
- * F3: юнит-тесты обновления ссылок при переименовании (`core/rename`).
+ * Юнит-тесты обновления ссылок при переименовании (`core/rename`).
  * Критерий карточки: на фикстурах с graphs, dashboards и screens после
  * переименования нет висячих ссылок (повторный семантический проход – ноль
  * `reference-unresolved`), а в выражениях меняется только нужная часть.
@@ -9,9 +9,9 @@ import { describe, expect, it } from 'vitest';
 import { applyEdits } from '../../src/core/edit';
 import { planReferenceUpdates } from '../../src/core/rename';
 import { analyzeSemantics } from '../../src/core/semantic';
-import type { EditPath, EditReplacement } from '../../docs/contracts/edit';
-import type { RenameChange, RenamePlan } from '../../docs/contracts/rename';
-import type { RefRange } from '../../docs/contracts/refs';
+import type { EditPath, EditReplacement } from '../../src/contracts/edit';
+import type { RenameChange, RenamePlan } from '../../src/contracts/rename';
+import type { RefRange } from '../../src/contracts/refs';
 
 /**
  * Валидный UUIDv4: 32 hex, символ 12 – «4» (версия), символ 16 – «8» (вариант).

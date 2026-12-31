@@ -1,5 +1,5 @@
 /**
- * Контракт P2: парсер XML шаблонов Zabbix (docs/contracts/xml.ts).
+ * Контракт: парсер XML шаблонов Zabbix (src/contracts/xml.ts).
  *
  * Порт `CXmlImportReader::read()` / `xml_to_array()` (коммит `zabbix.lock`):
  * суффикс повторного тега равен числу ключей родителя на момент вставки,
@@ -16,8 +16,8 @@ import type {
   AstParseError,
   AstRange,
   AstScalarNode,
-} from '../../../docs/contracts/ast';
-import type { XmlParseResult } from '../../../docs/contracts/xml';
+} from '../../contracts/ast';
+import type { XmlParseResult } from '../../contracts/xml';
 
 const WS = new Set([' ', '\t', '\r', '\n']);
 

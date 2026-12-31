@@ -133,7 +133,13 @@ describe('Zabbix 5.0', () => {
     );
     for (const [language, text] of [
       ['yaml', source],
-      ['xml', xml.replace('<key>a</key>', '<key>a</key><preprocessing><step><type>JAVASCRIPT</type><params>return value;</params></step></preprocessing>')],
+      [
+        'xml',
+        xml.replace(
+          '<key>a</key>',
+          '<key>a</key><preprocessing><step><type>JAVASCRIPT</type><params>return value;</params></step></preprocessing>',
+        ),
+      ],
     ] as const) {
       const h = await start(language, text);
       await h.select(language === 'yaml' ? 'key: a' : '<key>a');

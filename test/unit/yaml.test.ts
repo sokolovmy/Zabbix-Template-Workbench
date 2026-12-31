@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AstNode, AstScalarNode, ScalarValue } from '../../docs/contracts/ast';
+import type { AstNode, AstScalarNode, ScalarValue } from '../../src/contracts/ast';
 import { parseYaml } from '../../src/core/parse/yaml';
 
 const CORPUS = join(process.cwd(), 'test', 'fixtures', 'corpus');

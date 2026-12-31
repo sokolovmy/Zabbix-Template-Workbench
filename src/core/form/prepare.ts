@@ -2,7 +2,7 @@
 import { templateHosts } from '../complete/hosts';
 import { scopedMacros } from '../complete/scope';
 import { userMacros } from '../complete/suggest';
-import type { FormLayout, FormOption, FormRow, FormValue, TableColumn } from '../../../docs/contracts/view';
+import type { FormLayout, FormOption, FormRow, FormValue, TableColumn } from '../../contracts/view';
 import { locateObjects, valueAtPath } from './locate';
 import { resolveOptions } from './options';
 

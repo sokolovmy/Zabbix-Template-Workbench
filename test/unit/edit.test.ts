@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AstNode } from '../../docs/contracts/ast';
-import type { EditOp, EditPath, EditValue } from '../../docs/contracts/edit';
+import type { AstNode } from '../../src/contracts/ast';
+import type { EditOp, EditPath, EditValue } from '../../src/contracts/edit';
 import { parseYaml } from '../../src/core/parse/yaml';
 import { applyEdits } from '../../src/core/edit';
 import { validateDocumentCore } from '../../src/extension/diagnostics';

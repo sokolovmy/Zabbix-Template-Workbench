@@ -1,5 +1,5 @@
 /**
- * Ядро дополнения (контракт E2): ключи, константы, сниппеты, ссылки.
+ * Ядро дополнения: ключи, константы, сниппеты, ссылки.
  * Не зависит от vscode API; позиция – смещение UTF-16 в тексте.
  */
 import type {
@@ -10,16 +10,16 @@ import type {
   LoadFieldMetadata,
   QuickFixId,
   QuickFixResult,
-} from '../../../docs/contracts/complete';
-import { generateUuid } from '../../../docs/contracts/complete';
+} from '../../contracts/complete';
+import { generateUuid } from '../../contracts/complete';
 import type {
   MultipleCondition,
   Rule,
   RuleFn,
   ValueMapNode,
   ValueNode,
-} from '../../../docs/contracts/diagnostics';
-import { XML, isRuleFn } from '../../../docs/contracts/diagnostics';
+} from '../../contracts/diagnostics';
+import { XML, isRuleFn } from '../../contracts/diagnostics';
 
 const hasOwn = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 

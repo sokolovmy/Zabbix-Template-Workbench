@@ -1,12 +1,12 @@
 /**
- * Тесты раскладки формы Item prototype (карточка F1, сессия Y5).
+ * Тесты раскладки формы Item prototype.
  *
  * Источники проверки:
  * - schemas/8.2.json – покрытие: каждое поле ветки item_prototype есть в
- *   раскладке или в явном списке исключений (docs/forms/item-prototype.md).
- * - docs/forms/item-prototype.md – соответствие порядка, подписей и атрибутов.
- * - docs/ui-reference/item-prototype-Item_prototype.html,
- *   item-prototype-Tags.html, item-prototype-Preprocessing.html (R0) – подписи
+ *   раскладке или в явном списке исключений (test/reference/forms/item-prototype.md).
+ * - test/reference/forms/item-prototype.md – соответствие порядка, подписей и атрибутов.
+ * - test/reference/ui/item-prototype-Item_prototype.html,
+ *   item-prototype-Tags.html, item-prototype-Preprocessing.html – подписи
  *   строк как подпоследовательность.
  * - Раскладка переиспользует строки айтема
  *   (`src/core/forms/item.layout.ts`): строки прототипа = строки айтема минус
@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { itemLayout } from '../../src/core/forms/item.layout';
 import { itemPrototypeLayout } from '../../src/core/forms/item-prototype.layout';
 import { evaluateVisible } from '../../src/core/forms/visibility';
-import type { FormRow, FormValue, VisibleCondition } from '../../docs/contracts/view';
+import type { FormRow, FormValue, VisibleCondition } from '../../src/contracts/view';
 
 const ROOT = process.cwd();
 
@@ -147,7 +147,7 @@ describe('item prototype layout — coverage of schema 8.2', () => {
 });
 
 function parseMdRowTables(): Map<string, string[][]> {
-  const md = readFileSync(join(ROOT, 'docs', 'forms', 'item-prototype.md'), 'utf8');
+  const md = readFileSync(join(ROOT, 'test', 'reference', 'forms', 'item-prototype.md'), 'utf8');
   const tables = new Map<string, string[][]>();
   let current: string | null = null;
   for (const line of md.split('\n')) {
@@ -171,7 +171,7 @@ function parseMdRowTables(): Map<string, string[][]> {
   return tables;
 }
 
-describe('item prototype layout — docs/forms/item-prototype.md conformance', () => {
+describe('item prototype layout — test/reference/forms/item-prototype.md conformance', () => {
   const tables = parseMdRowTables();
 
   it('documents the same tabs in the same order', () => {
@@ -210,9 +210,9 @@ function extractLabels(html: string): string[] {
 }
 
 const R0_FILES = [
-  'docs/ui-reference/item-prototype-Item_prototype.html',
-  'docs/ui-reference/item-prototype-Tags.html',
-  'docs/ui-reference/item-prototype-Preprocessing.html',
+  'test/reference/ui/item-prototype-Item_prototype.html',
+  'test/reference/ui/item-prototype-Tags.html',
+  'test/reference/ui/item-prototype-Preprocessing.html',
 ];
 
 describe('item prototype layout — R0 reference labels', () => {

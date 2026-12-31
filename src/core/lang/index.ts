@@ -1,7 +1,7 @@
 /**
- * S1: языки внутри полей – публичный API `core/lang`.
+ * Языки внутри полей – публичный API `core/lang`.
  *
- * Контракт – `docs/contracts/lang.ts`; реализации – порты PHP-парсеров
+ * Контракт – `src/contracts/lang.ts`; реализации – порты PHP-парсеров
  * Zabbix (коммит `zabbix.lock`). Модуль не зависит от vscode API.
  */
 export type {
@@ -36,7 +36,7 @@ export type {
   PeriodInfo,
   QueryInfo,
   UserMacroOptions,
-} from '../../../docs/contracts/lang';
+} from '../../contracts/lang';
 
 export { parseItemKey } from './itemKey';
 export { parseExpression } from './expression';

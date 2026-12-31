@@ -1,6 +1,6 @@
 /**
- * H1: подсветка вложенного кода в полях шаблона (контракт
- * `docs/contracts/highlight.ts`). Обход AST (P1) ищет mapping'и с полями
+ * Подсветка вложенного кода в полях шаблона (контракт
+ * `src/contracts/highlight.ts`). Обход AST ищет mapping'и с полями
  * вложенного кода:
  *
  * - `params` при `type: SCRIPT`/`BROWSER` – JavaScript;
@@ -8,7 +8,7 @@
  * - `posts` при `post_type: JSON` – JSON;
  * - `expression`/`recovery_expression` – выражения триггеров (в т.ч.
  *   прототипов и зависимостей): новый синтаксис ≥5.4 (`parseExpression`),
- *   старый ≤5.2 (`parseLegacyExpression`) – как выбор парсера в S2;
+ *   старый ≤5.2 (`parseLegacyExpression`) – как выбор парсера в `core/semantic`;
  * - `params` при `type: CALCULATED` – формулы (`calculated`-опции).
  *
  * Токены парсеров/лексеров живут в координатах значения поля; карта
@@ -16,15 +16,11 @@
  * многострочные block-скаляры и экранированные кавычки отображаются точно.
  * Поле без карты (значение не воспроизводится) пропускается. `expression`
  * внутри `global_regex*` – регулярное выражение, а не выражение триггера
- * (как исключение в корпусе S1). Модуль не зависит от vscode API.
+ * (как исключение в корпусе `core/lang`). Модуль не зависит от vscode API.
  */
-import type { AstMappingNode, AstNode, AstScalarNode } from '../../../docs/contracts/ast';
-import type {
-  HighlightToken,
-  HighlightTokenType,
-  ValueOffsets,
-} from '../../../docs/contracts/highlight';
-import type { ExprToken, LegacyToken } from '../../../docs/contracts/lang';
+import type { AstMappingNode, AstNode, AstScalarNode } from '../../contracts/ast';
+import type { HighlightToken, HighlightTokenType, ValueOffsets } from '../../contracts/highlight';
+import type { ExprToken, LegacyToken } from '../../contracts/lang';
 import { parseExpression, parseLegacyExpression } from '../lang';
 import { parseDocument } from '../document';
 import { lexJavaScript } from './js';
@@ -37,7 +33,7 @@ export type {
   HighlightToken,
   HighlightTokenType,
   ValueOffsets,
-} from '../../../docs/contracts/highlight';
+} from '../../contracts/highlight';
 export { buildValueOffsets, computeLineStarts, lineIndexOf } from './valueMap';
 export { encodeSemanticTokens, encodeSegments } from './encode';
 export type { EncodedSegment } from './encode';
@@ -46,7 +42,7 @@ export type { JsToken, JsTokenKind } from './js';
 export { lexJson } from './json';
 export type { JsonToken, JsonTokenKind } from './json';
 
-/** Версия файла ≥ major.minor (как выбор синтаксиса выражений в S2). */
+/** Версия файла ≥ major.minor (как выбор синтаксиса выражений в `core/semantic`). */
 function versionAtLeast(version: string, major: number, minor: number): boolean {
   const m = /^(\d+)\.(\d+)/.exec(version);
   if (m === null) return false;
@@ -224,7 +220,9 @@ function addExpressionTokens(
   if (!versionAtLeast(version, 5, 4)) {
     const res = parseLegacyExpression(
       value,
-      calculated ? { calculated: true, allowFuncOnly: true } : { lldmacros: true, allowFuncOnly: true },
+      calculated
+        ? { calculated: true, allowFuncOnly: true }
+        : { lldmacros: true, allowFuncOnly: true },
     );
     mapLegacyTokens(res.tokens, offsets, value.length, out);
     return;

@@ -1,8 +1,8 @@
 /**
- * Контракт P3: парсер JSON шаблонов Zabbix (docs/contracts/json.ts).
+ * Контракт: парсер JSON шаблонов Zabbix (src/contracts/json.ts).
  *
  * Разбор через `jsonc-parser` (строгий режим: `disallowComments`, без trailing
- * comma) с достройкой AST (docs/contracts/ast.ts) и acceptance-классом
+ * comma) с достройкой AST (src/contracts/ast.ts) и acceptance-классом
  * `CJsonImportReader::read()` = `json_decode($string, true)` (коммит
  * `zabbix.lock`). jsonc-parser мягче PHP там, где Zabbix ошибается, поэтому
  * правила читалки накладываются поверх:
@@ -29,8 +29,8 @@ import type {
   AstRange,
   AstScalarNode,
   AstSequenceNode,
-} from '../../../docs/contracts/ast';
-import type { JsonParseResult } from '../../../docs/contracts/json';
+} from '../../contracts/ast';
+import type { JsonParseResult } from '../../contracts/json';
 import { implicitNull } from './inline';
 
 /** PHP `json_decode`: 511 уровней вложенности – максимум, 512 – ошибка. */

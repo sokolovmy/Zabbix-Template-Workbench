@@ -78,7 +78,10 @@ it('select', () => {
     const seen = new Set(picked.slice(0, 6).flatMap((t) => [...t.found]));
     fs.writeSync(2, `${version}: первые 6 – ${Math.round((100 * seen.size) / total)}%\n`);
     const kb = Math.round(picked.reduce((s, t) => s + t.size, 0) / 1024);
-    fs.writeSync(2, `${version}: ${total} features, ${picked.length}/${all.length} templates, ${kb} KB\n`);
+    fs.writeSync(
+      2,
+      `${version}: ${total} features, ${picked.length}/${all.length} templates, ${kb} KB\n`,
+    );
   }
   fs.writeFileSync(file, JSON.stringify(chosen, null, 2) + '\n');
 }, 600_000);

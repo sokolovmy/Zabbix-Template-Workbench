@@ -6,7 +6,7 @@
  * (`<zabbix_export>` в XML, ключ `zabbix_export` в JSON), версия – по
  * формату. Прямой вызов парсеров вне ядра запрещён тестом на grep.
  */
-import type { AstDocumentNode, AstParseError } from '../../docs/contracts/ast';
+import type { AstDocumentNode, AstParseError } from '../contracts/ast';
 import { parseYaml } from './parse/yaml';
 import { parseXml } from './parse/xml';
 import { parseJson } from './parse/json';
@@ -93,8 +93,23 @@ function detectVersionIn(text: string, format: DocFormat): string | null {
   return m ? m[1] : null;
 }
 
+/**
+ * Один и тот же текст за одно действие разбирают модель, диагностика, поиск
+ * объектов и правки – последние разборы запоминаются. Результат только читают.
+ */
+const CACHE_SIZE = 4;
+const cache: { text: string; format: DocFormat; info: DocumentInfo }[] = [];
+
 export function parseDocument(text: string, languageId?: string): DocumentInfo {
   const format = detectFormat(text, languageId);
+  const hit = cache.findIndex((e) => e.format === format && e.text === text);
+  const [entry] = hit < 0 ? [{ text, format, info: parse(text, format) }] : cache.splice(hit, 1);
+  cache.unshift(entry!);
+  cache.length = Math.min(cache.length, CACHE_SIZE);
+  return entry!.info;
+}
+
+function parse(text: string, format: DocFormat): DocumentInfo {
   const result =
     format === 'xml' ? parseXml(text) : format === 'json' ? parseJson(text) : parseYaml(text);
   return {

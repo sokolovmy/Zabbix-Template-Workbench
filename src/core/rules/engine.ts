@@ -10,8 +10,8 @@ import type {
   ValueMapNode,
   ValueNode,
   ValueScalar,
-} from '../../../docs/contracts/diagnostics';
-import { XML, isRuleFn } from '../../../docs/contracts/diagnostics';
+} from '../../contracts/diagnostics';
+import { XML, isRuleFn } from '../../contracts/diagnostics';
 
 const MAX_DIAGNOSTICS = 200;
 const MAX_DEPTH = 128;

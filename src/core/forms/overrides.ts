@@ -3,7 +3,7 @@
  * Zabbix: обязательный `step`, нет полей, неприменимых к выбранному объекту
  * или типу расчёта, нет пустых списков.
  */
-import type { FormValue } from '../../../docs/contracts/view';
+import type { FormValue } from '../../contracts/view';
 
 type Obj = Record<string, FormValue>;
 

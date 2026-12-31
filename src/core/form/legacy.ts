@@ -4,15 +4,14 @@
  * здесь правки переносятся на место и тянут за собой ссылки.
  */
 import { randomUUID } from 'node:crypto';
-import type { EditOp } from '../../../docs/contracts/edit';
-import type { FormLayout, FormRow, FormValue } from '../../../docs/contracts/view';
+import type { EditOp } from '../../contracts/edit';
+import type { FormLayout, FormRow, FormValue } from '../../contracts/view';
 import { parseDocument } from '../document';
 import { valueFromAst } from '../rules/ast';
 import { asMap, fieldList, fieldNode, fieldString } from '../semantic/node';
 import { locateObject, locateObjects, valueAtPath, type LocatedObject } from './locate';
 
-export const isLegacy = (version: string | null): boolean =>
-  version === '5.0' || version === '5.2';
+export const isLegacy = (version: string | null): boolean => version === '5.0' || version === '5.2';
 
 const nameList = (id: string, label: string): FormRow => ({
   id,

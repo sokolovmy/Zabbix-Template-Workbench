@@ -1,6 +1,6 @@
 /**
- * H1: карта экранирования – перевод смещений символов значения поля в
- * смещения текста документа (контракт `docs/contracts/highlight.ts`).
+ * Карта экранирования – перевод смещений символов значения поля в
+ * смещения текста документа (контракт `src/contracts/highlight.ts`).
  *
  * Значение YAML-скаляра получается из текста свёрткой строк (plain и quoted:
  * Parser.php – строки-продолжения обрезаются trimPhp, пустые строки дают
@@ -17,8 +17,8 @@
  * (' ' и '\n' между физическими строками) отображаются на перевод строки
  * документа; символы контента – точно на свой символ в тексте.
  */
-import type { AstScalarNode } from '../../../docs/contracts/ast';
-import type { ValueOffsets } from '../../../docs/contracts/highlight';
+import type { AstScalarNode } from '../../contracts/ast';
+import type { ValueOffsets } from '../../contracts/highlight';
 
 /** Символы, которые trimPhp снимает с краёв строки (в строке возможны ' ' и '\t'). */
 const LINE_SPACE = ' \t';

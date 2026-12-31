@@ -1,12 +1,12 @@
 /**
- * Тесты раскладки формы Trigger / Trigger prototype (карточка F1, сессия trigger).
+ * Тесты раскладки формы Trigger / Trigger prototype.
  *
  * Источники проверки:
  * - schemas/8.2.json – покрытие: каждое поле схемы есть в раскладке или в
- *   явном списке исключений (docs/forms/trigger.md, раздел «Поля схемы без строки»).
- * - docs/forms/trigger.md – соответствие порядка, подписей и атрибутов строк.
- * - docs/ui-reference/trigger-Trigger.html и
- *   trigger-prototype-Trigger_prototype.html (R0) – подписи строк как
+ *   явном списке исключений (test/reference/forms/trigger.md, раздел «Поля схемы без строки»).
+ * - test/reference/forms/trigger.md – соответствие порядка, подписей и атрибутов строк.
+ * - test/reference/ui/trigger-Trigger.html и
+ *   trigger-prototype-Trigger_prototype.html – подписи строк как
  *   подпоследовательность.
  * - PHP-форма `ui/app/partials/trigger.edit.trigger.tab.php` и условия `if`
  *   схемы 8.2 – матрица видимости (recovery_mode, correlation_mode).
@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { triggerLayout, triggerPrototypeLayout } from '../../src/core/forms/trigger.layout';
 import { evaluateVisible } from '../../src/core/forms/visibility';
-import type { FormLayout, FormRow, FormValue } from '../../docs/contracts/view';
+import type { FormLayout, FormRow, FormValue } from '../../src/contracts/view';
 
 const ROOT = process.cwd();
 
@@ -110,7 +110,7 @@ function layoutCoveragePaths(layout: FormLayout): Set<string> {
   return covered;
 }
 
-// Явный список исключений из docs/forms/trigger.md («Поля схемы без строки»).
+// Явный список исключений из test/reference/forms/trigger.md («Поля схемы без строки»).
 const EXCLUDED_LEAVES: string[] = [];
 const EXCLUDED_SUBTREES: string[] = [];
 
@@ -123,7 +123,7 @@ function isExcluded(leaf: string): boolean {
 
 // Заголовки вкладок могут быть многословными («Trigger prototype»).
 function parseMdRowTables(): Map<string, string[][]> {
-  const md = readFileSync(join(ROOT, 'docs', 'forms', 'trigger.md'), 'utf8');
+  const md = readFileSync(join(ROOT, 'test', 'reference', 'forms', 'trigger.md'), 'utf8');
   const tables = new Map<string, string[][]>();
   let current: string | null = null;
   for (const line of md.split('\n')) {
@@ -269,7 +269,7 @@ describe('trigger layout — coverage of schema 8.2', () => {
 describe('trigger layout — R0 reference labels', () => {
   it('keeps every non-empty row label as an ordered subsequence of the reference (base)', () => {
     const refLabels = extractLabels(
-      readFileSync(join(ROOT, 'docs', 'ui-reference', 'trigger-Trigger.html'), 'utf8'),
+      readFileSync(join(ROOT, 'test', 'reference', 'ui', 'trigger-Trigger.html'), 'utf8'),
     );
     expect(refLabels).toContain('Name');
     for (const tab of triggerLayout.tabs) {
@@ -292,7 +292,7 @@ describe('trigger layout — R0 reference labels', () => {
   it('keeps every non-empty row label as an ordered subsequence of the reference (prototype)', () => {
     const refLabels = extractLabels(
       readFileSync(
-        join(ROOT, 'docs', 'ui-reference', 'trigger-prototype-Trigger_prototype.html'),
+        join(ROOT, 'test', 'reference', 'ui', 'trigger-prototype-Trigger_prototype.html'),
         'utf8',
       ),
     );

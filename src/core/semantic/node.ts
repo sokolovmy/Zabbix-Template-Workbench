@@ -1,10 +1,10 @@
 /**
- * S2: аксессоры `ValueNode` (контракт V1) – чтение нормализованных данных
+ * Аксессоры `ValueNode` (контракт V1) – чтение нормализованных данных
  * файла без мутаций. Позиции – UTF-16-диапазоны узлов (`node.range`).
  */
 import { xmlItemName } from '../form/locate';
-import type { RefRange } from '../../../docs/contracts/refs';
-import type { ValueListNode, ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
+import type { RefRange } from '../../contracts/refs';
+import type { ValueListNode, ValueMapNode, ValueNode } from '../../contracts/diagnostics';
 
 export function asMap(node: ValueNode | null | undefined): ValueMapNode | null {
   return node !== null && node !== undefined && node.kind === 'map' ? node : null;

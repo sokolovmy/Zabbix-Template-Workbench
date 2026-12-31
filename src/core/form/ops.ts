@@ -3,7 +3,7 @@
  * составные поля, telemetry, особенности 5.x и зависимости триггеров.
  */
 import { randomUUID } from 'node:crypto';
-import type { EditOp } from '../../../docs/contracts/edit';
+import type { EditOp } from '../../contracts/edit';
 import { telemetryOps } from '../forms/telemetry';
 import { dependencyOps } from './dependencies';
 import { legacyOps } from './legacy';
@@ -19,17 +19,15 @@ export function assignUuids(current: Values, original: Values, version: string |
   if (list.length <= before.length) return current;
   const valuemaps = list.map((map, i) => {
     const row = map as Record<string, unknown>;
-    return i < before.length || row['uuid'] ? row : { uuid: randomUUID().replace(/-/g, ''), ...row };
+    return i < before.length || row['uuid']
+      ? row
+      : { uuid: randomUUID().replace(/-/g, ''), ...row };
   });
   return { ...current, valuemaps: valuemaps as unknown as Values[string] };
 }
 
 /** Операции по изменённым полям объекта (без сопутствующих правок). */
-export function fieldOps(
-  located: LocatedObject,
-  current: Values,
-  original: Values,
-): EditOp[] {
+export function fieldOps(located: LocatedObject, current: Values, original: Values): EditOp[] {
   return createMissingParents(
     telemetryOps(diffToOps(original, current), original, current),
     located.value,

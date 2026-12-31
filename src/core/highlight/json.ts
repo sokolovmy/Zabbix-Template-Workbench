@@ -1,5 +1,5 @@
 /**
- * H1: лексер JSON для подсветки `posts` при `post_type: JSON` (карточка H1).
+ * Лексер JSON для подсветки `posts` при `post_type: JSON`.
  * Ключи (строка перед ':') – `property`, остальные строки – `string`, числа –
  * `number`, true/false/null – `keyword`, пунктуация – `operator`. Строки
  * читаются с экранированием (`\"`, `\\`, `\uXXXX`…); незакрытая строка lasts

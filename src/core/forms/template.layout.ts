@@ -1,5 +1,5 @@
 /**
- * Раскладка формы Template (карточка F1, сессия Y5): только данные.
+ * Раскладка формы Template: только данные.
  *
  * Порядок строк – ровно как в PHP-форме `ui/app/views/template.edit.php`
  * (партиалы `configuration.tags.tab.php`, `hostmacros.list.html.php`,
@@ -9,9 +9,9 @@
  * `name`. Подписи и ширины – как в Zabbix (tiny/small → small, big → full).
  * Строки, которых нет в файле шаблона (items, discovery_rules, httptests,
  * dashboards, vendor, wizard_ready, readme, uuid), перечислены в
- * `docs/forms/template.md`; здесь их нет.
+ * `test/reference/forms/template.md`; здесь их нет.
  */
-import type { FormLayout, FormOption, FormRow, TableColumn } from '../../../docs/contracts/view';
+import type { FormLayout, FormOption, FormRow, TableColumn } from '../../contracts/view';
 
 /** `macros.type` (схема: TEXT/SECRET_TEXT, с 6.0 – VAULT); по умолчанию TEXT. */
 const MACRO_TYPE_OPTIONS: FormOption[] = [
@@ -141,7 +141,13 @@ const valuemapTabRows: FormRow[] = [
         path: 'mappings',
         control: 'table',
         columns: [
-          { label: 'Type', path: 'type', control: 'select', options: MAPPING_TYPE_OPTIONS, since: '6.0' },
+          {
+            label: 'Type',
+            path: 'type',
+            control: 'select',
+            options: MAPPING_TYPE_OPTIONS,
+            since: '6.0',
+          },
           { label: 'Value', path: 'value', control: 'text' },
           { label: 'Mapped To', path: 'newvalue', control: 'text' },
         ],

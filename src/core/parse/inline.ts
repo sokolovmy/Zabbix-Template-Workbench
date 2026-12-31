@@ -12,7 +12,7 @@ import type {
   AstSequenceNode,
   ScalarStyle,
   ScalarValue,
-} from '../../../docs/contracts/ast';
+} from '../../contracts/ast';
 
 export type FlowValue = AstMappingNode | AstSequenceNode | AstScalarNode;
 

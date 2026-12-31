@@ -2,13 +2,8 @@
  * Порт хуков графиков C50/C62ImportValidator: `validateGraphItems`,
  * `validateYMinItem`/`validateYMaxItem` (6.2) и их строители правил.
  */
-import type {
-  HookApi,
-  Rule,
-  ValueMapNode,
-  ValueNode,
-} from '../../../../docs/contracts/diagnostics';
-import { XML } from '../../../../docs/contracts/diagnostics';
+import type { HookApi, Rule, ValueMapNode, ValueNode } from '../../../contracts/diagnostics';
+import { XML } from '../../../contracts/diagnostics';
 import { GRAPH_YAXIS_TYPE, XML_NAME } from './constants';
 import { emptyMap, eq, isEmptyData, scalarAt } from './php';
 

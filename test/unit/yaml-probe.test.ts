@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AstNode } from '../../docs/contracts/ast';
+import type { AstNode } from '../../src/contracts/ast';
 import { parseYaml } from '../../src/core/parse/yaml';
 
 function canonKey(v: unknown): [string, unknown] {

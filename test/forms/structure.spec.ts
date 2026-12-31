@@ -1,11 +1,11 @@
 /**
- * D1a: структурный тест галереи примитивов. D1b: структурный тест формы
+ * Структурный тест галереи примитивов. структурный тест формы
  * Item (последовательность «подпись – тип элемента» против эталона
- * docs/ui-reference/item-<вкладка>.html для тех же данных; допустимые
- * расхождения – docs/forms/item.diff.md). D1c: карточка шага препроцессинга
+ * test/reference/ui/item-<вкладка>.html для тех же данных; допустимые
+ * расхождения – test/reference/forms/item.diff.md). карточка шага препроцессинга
  * против эталонного template и отсутствие модальных окон в коде webview.
  *
- * Модель не умеет смотреть изображения (правило D1: «Если модель не умеет
+ * Модель не умеет смотреть изображения («Если модель не умеет
  * смотреть изображения, сообщить об этом и опираться на структурный тест»),
  * поэтому сверка с эталоном – структурная:
  *
@@ -13,10 +13,10 @@
  *    ни одного hex/rgb цвета вне themes.css.
  * 2. themes.css определяет только --vscode-* переменные и покрывает все,
  *    что использует zbx-form.css (шим для браузера).
- * 3. Галерея содержит все примитивы из карточки D1a (строка «подпись – поле»,
+ * 3. Галерея содержит все примитивы из карточки (строка «подпись – поле»,
  *    звёздочка, шесть ширин, textarea, select, радиокнопки, чекбоксы, вкладки,
  *    таблица с серой шапкой, значки, Add/Remove, подсказка).
- * 4. Ключевые классы/структуры галереи есть и в эталоне docs/ui-reference/
+ * 4. Ключевые классы/структуры галереи есть и в эталоне test/reference/ui/
  *    (повторение Zabbix, а не интерпретация).
  * 5. Ширины полей совпадают с ZBX_TEXTAREA_*_WIDTH из .zabbix (если клон есть).
  */
@@ -35,12 +35,12 @@ const PRIMITIVES_CSS = read('src/webview/styles/zbx-form.css');
 const THEMES_CSS = read('src/webview/styles/themes.css');
 const GALLERY = read('src/webview/gallery/gallery.html');
 
-/** Эталон: любой HTML из docs/ui-reference/. */
-const REF_DIR = path.join(ROOT, 'docs', 'ui-reference');
+/** Эталон: любой HTML из test/reference/ui/. */
+const REF_DIR = path.join(ROOT, 'test', 'reference', 'ui');
 const REFERENCE_HTML = fs
   .readdirSync(REF_DIR)
   .filter((f) => f.endsWith('.html'))
-  .map((f) => read(path.join('docs', 'ui-reference', f)))
+  .map((f) => read(path.join('test', 'reference', 'ui', f)))
   .join('\n');
 
 describe('zbx-form.css: только --vscode-* цвета', () => {
@@ -150,7 +150,7 @@ describe('галерея: все примитивы D1a', () => {
 });
 
 describe('галерея повторяет эталон Zabbix', () => {
-  // Классы и структуры, которые есть и в галерее, и в docs/ui-reference/.
+  // Классы и структуры, которые есть и в галерее, и в test/reference/ui/.
   const SHARED: [string, string][] = [
     ['form-grid', 'class="form-grid"'],
     ['звёздочка обязательных', 'form-label-asterisk'],
@@ -201,11 +201,11 @@ describe('ширины совпадают с defines.inc.php', () => {
 });
 
 /**
- * D1b: структурный тест формы Item – последовательность «подпись – тип
- * элемента» из эталона docs/ui-reference/item-<вкладка>.html (capture
+ * Структурный тест формы Item – последовательность «подпись – тип
+ * элемента» из эталона test/reference/ui/item-<вкладка>.html (capture
  * Zabbix 8.2.0alpha1, айтем «Available memory») против нашей формы для тех
  * же данных (моки item.mock.ts). Допустимые расхождения –
- * docs/forms/item.diff.md (фильтры REFERENCE_ONLY/OUR_ONLY/TYPE_ALLOWS
+ * test/reference/forms/item.diff.md (фильтры REFERENCE_ONLY/OUR_ONLY/TYPE_ALLOWS
  * ниже кодируют именно их).
  */
 describe('item: структура совпадает с эталоном', () => {
@@ -243,7 +243,7 @@ describe('item: структура совпадает с эталоном', () =
       ['Timeout', 'radio', 'text'],
       ['History', 'radio', 'text'],
       ['Trends', 'radio', 'text'],
-      // D1c: выбор объекта – multiselect с поиском (как в Zabbix).
+      // Выбор объекта – multiselect с поиском (как в Zabbix).
       ['Value mapping', 'multiselect', 'multiselect'],
     ],
     'tags-tab': [],
@@ -328,7 +328,7 @@ describe('item: структура совпадает с эталоном', () =
 
   const referencePairs = (tabId: string): FormPair[] =>
     extractPairs(
-      activePanel(read(path.join('docs', 'ui-reference', REF_FILES[tabId])), tabId),
+      activePanel(read(path.join('test', 'reference', 'ui', REF_FILES[tabId])), tabId),
     ).filter((p) => !REFERENCE_ONLY[tabId].includes(p.label));
 
   const ourPairs = (tabId: string): FormPair[] =>
@@ -346,7 +346,7 @@ describe('item: структура совпадает с эталоном', () =
     });
 
   it('названия вкладок совпадают с эталоном', () => {
-    const ref = read(path.join('docs', 'ui-reference', 'item-Item.html'));
+    const ref = read(path.join('test', 'reference', 'ui', 'item-Item.html'));
     const refTabs = [...ref.matchAll(/class="ui-tabs-anchor"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);
     const ourTabs = [...rendered.matchAll(/class="ui-tabs-anchor"[^>]*>([^<]+)<\/a>/g)].map(
       (m) => m[1],
@@ -375,25 +375,25 @@ describe('item: структура совпадает с эталоном', () =
   });
 
   it('моки – те же данные, что в эталоне', () => {
-    const ref = read(path.join('docs', 'ui-reference', 'item-Item.html'));
+    const ref = read(path.join('test', 'reference', 'ui', 'item-Item.html'));
     expect(itemMock.name).toBe('Available memory');
     expect(ref).toContain('value="Available memory"');
     expect(ref).toContain('value="vm.memory.size[available]"');
     expect(ref).toContain('value="1m"');
     expect(ref).toContain('value="31d"');
     expect(ref).toContain('value="365d"');
-    expect(read(path.join('docs', 'ui-reference', 'item-Tags.html'))).toContain(
+    expect(read(path.join('test', 'reference', 'ui', 'item-Tags.html'))).toContain(
       'value="component"',
     );
   });
 });
 
 /**
- * D1c: структурная сверка вложенных блоков. Карточка шага препроцессинга
+ * Структурная сверка вложенных блоков. Карточка шага препроцессинга
  * сверяется с эталонным `<template class="js-preprocessing-steps-tmpl">` из
  * `item-Preprocessing.html` (порядок структурных классов – те же имена, что
  * в PHP-партиале `item.edit.preprocessing.tab.php`); код webview не содержит
- * модальных окон (критерий готовности D1c).
+ * модальных окон.
  */
 describe('D1c: вложенные блоки без диалогов', () => {
   const STEP_TEMPLATE =
@@ -429,7 +429,7 @@ describe('D1c: вложенные блоки без диалогов', () => {
 
   it('карточка шага повторяет порядок классов эталонного template', () => {
     const tmpl = STEP_TEMPLATE.exec(
-      read(path.join('docs', 'ui-reference', 'item-Preprocessing.html')),
+      read(path.join('test', 'reference', 'ui', 'item-Preprocessing.html')),
     );
     expect(tmpl, 'template js-preprocessing-steps-tmpl не найден в эталоне').not.toBeNull();
     const our = renderedD1c();

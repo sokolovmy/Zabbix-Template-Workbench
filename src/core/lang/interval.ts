@@ -3,7 +3,7 @@
  * (коммит `zabbix.lock`): интервалы `0|N[smhdwMy]`, относительное время
  * `now[/yMwdhm][+-N[yMwdhms]]` и период `<sec|#num>:<time_shift>`.
  */
-import type { LangRange, MacroResult } from '../../../docs/contracts/lang';
+import type { LangRange, MacroResult } from '../../contracts/lang';
 import { matchAnchored } from './php';
 import {
   parseLldMacro,

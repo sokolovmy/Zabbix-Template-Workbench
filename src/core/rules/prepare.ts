@@ -6,7 +6,7 @@
  * оркестратор (`validateDocumentCore`). Вход не мутируется: создаётся копия
  * пути `zabbix_export`.
  */
-import type { ValueNode } from '../../../docs/contracts/diagnostics';
+import type { ValueNode } from '../../contracts/diagnostics';
 
 /** Версии, для которых `zabbix_export/screens` удаляется (часть списка CImportValidator). */
 export const SCREENS_UNSET_VERSIONS: readonly string[] = ['5.0', '5.2'];

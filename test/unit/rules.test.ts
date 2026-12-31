@@ -8,8 +8,8 @@ import type {
   ValueMapNode,
   ValueNode,
   ValueScalar,
-} from '../../docs/contracts/diagnostics';
-import { XML } from '../../docs/contracts/diagnostics';
+} from '../../src/contracts/diagnostics';
+import { XML } from '../../src/contracts/diagnostics';
 import { validateRules } from '../../src/core/rules/engine';
 
 const ctx = (over: Partial<ValidateContext> = {}): ValidateContext => ({
@@ -471,7 +471,7 @@ describe('привязка к AST', () => {
   });
 });
 
-// Регрессия против эталонного текста сообщений (docs/ex-эталоны oracle.php).
+// Регрессия против эталонного текста сообщений (эталоны `oracle.php`).
 describe('сообщения совпадают с формулировками Zabbix', () => {
   it('все коды и тексты – дословный порт _s()', () => {
     expect(MSG_TEXTS()).toEqual([

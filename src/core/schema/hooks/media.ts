@@ -3,13 +3,8 @@
  * и строители `getMediaTypeParametersExtendedRules` (5.0 – параметр script
  * строкой; 6.4 – карта sortorder/value) для тега `parameters`.
  */
-import type {
-  HookApi,
-  Rule,
-  ValueMapNode,
-  ValueNode,
-} from '../../../../docs/contracts/diagnostics';
-import { XML } from '../../../../docs/contracts/diagnostics';
+import type { HookApi, Rule, ValueMapNode, ValueNode } from '../../../contracts/diagnostics';
+import { XML } from '../../../contracts/diagnostics';
 import { XML_NAME, XML_VALUE } from './constants';
 import { emptyMap, eq, scalarAt } from './php';
 

@@ -11,7 +11,7 @@ import type {
   ValueMapNode,
   ValueScalar,
   ValueNode,
-} from '../../../../docs/contracts/diagnostics';
+} from '../../../contracts/diagnostics';
 import { getMapElementsExtendedRules, requiredMapElement, validateMapElements } from './maps';
 import {
   validateGraphItems,
@@ -56,7 +56,7 @@ type NodeHook = (
 ) => ValueNode;
 type PredicateHook = (data: ValueMapNode, path: string) => boolean;
 type RulesHook = (data: ValueMapNode) => Rule;
-/** Хук конвертера (`ex_default`): движок его не зовёт – регистрация для гейта и стадии R. */
+/** Хук конвертера (`ex_default`): движок его не зовёт – регистрация для гейта и ревью. */
 type ConverterHook = (data: ValueMapNode) => ValueScalar;
 
 /** node-хуки (`preprocessor`, `ex_validate`), общие для всех версий (5.0-код). */

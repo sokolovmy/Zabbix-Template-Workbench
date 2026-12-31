@@ -1,12 +1,12 @@
 /**
- * D1b: юнит-тесты рендерера формы (`src/webview/form/render.ts`).
+ * Юнит-тесты рендерера формы (`src/webview/form/render.ts`).
  *
  * Видимость матрицы уже покрыта `forms-item.test.ts` (раскладка); здесь –
  * отрисовка: экранирование, `since`/версия, состояние контролов, таблицы,
  * `optionSource`-select'ы и колонки с `visibleIf`.
  */
 import { describe, expect, it } from 'vitest';
-import type { FormLayout, FormValue } from '../../docs/contracts/view';
+import type { FormLayout, FormValue } from '../../src/contracts/view';
 import { itemLayout } from '../../src/core/forms/item.layout';
 import { renderFormHtml } from '../../src/webview/form/render';
 
@@ -122,7 +122,7 @@ describe('renderFormHtml: состояние контролов', () => {
 });
 
 describe('renderFormHtml: optionSource', () => {
-  // D1c: строки с optionSource-видами объектов (items, valuemaps, …) рисуются
+  // Строки с optionSource-видами объектов (items, valuemaps, …) рисуются
   // multiselect'ом с поиском – см. forms-d1c.test.ts; здесь – нативные select
   // для видов-перечислений (inventory-fields и т.п.).
   it('select без разрешённых опций пуст', () => {

@@ -1,12 +1,12 @@
 /**
- * D1c: юнит-тесты вложенных блоков без диалогов (`src/webview/form/render.ts`):
+ * Юнит-тесты вложенных блоков без диалогов (`src/webview/form/render.ts`):
  * multiselect с поиском (выбор объекта), шаги препроцессинга списком
  * `.preprocessing-list` с раскрытием Custom on fail на месте, вложенные
  * колонки `TableColumn.columns` и раскрывающиеся строки таблиц (карточки
  * overrides), отсутствие модальных окон.
  */
 import { describe, expect, it } from 'vitest';
-import type { FormLayout, FormValue } from '../../docs/contracts/view';
+import type { FormLayout, FormValue } from '../../src/contracts/view';
 import { itemLayout } from '../../src/core/forms/item.layout';
 import { renderFormHtml } from '../../src/webview/form/render';
 import { itemMock } from '../../src/webview/form/item.mock';

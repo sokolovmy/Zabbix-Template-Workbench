@@ -1,6 +1,6 @@
 /** Переименования, вызванные правкой формы, и план обновления ссылок. */
-import type { EditOp, EditPath, EditReplacement } from '../../../docs/contracts/edit';
-import type { RenameChange, RenamePlan } from '../../../docs/contracts/rename';
+import type { EditOp, EditPath, EditReplacement } from '../../contracts/edit';
+import type { RenameChange, RenamePlan } from '../../contracts/rename';
 import { parseDocument } from '../document';
 import { locateObjects, valueAtPath, type LocatedObject } from '../form/locate';
 import { planReferenceUpdates } from '.';
@@ -59,7 +59,7 @@ function valueMapRenames(located: LocatedObject, ops: EditOp[]): RenameChange[] 
 }
 
 /**
- * Переименования из диффа формы (карточка F3): ключ айтема/прототипа/правила
+ * Переименования из диффа формы: ключ айтема/прототипа/правила
  * LLD, техническое имя шаблона (`template`; `name` – видимое, ссылок не
  * меняет), имя триггера. Старое значение – из документа (текущий текст), как
  * в индексе ссылок; пути – только верхний уровень объекта.
@@ -108,7 +108,7 @@ function renameChangesFor(
 }
 
 /**
- * План обновления ссылок для «Применить»: индекс S2 по исходному тексту,
+ * План обновления ссылок после правки формы: индекс `core/semantic` по исходному тексту,
  * замены – в его координатах; занятые диапазоны правок полей – в `occupied`.
  */
 export function planRenameUpdates(

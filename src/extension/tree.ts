@@ -6,7 +6,7 @@
 import * as path from 'node:path';
 import { EventEmitter, Range, ThemeColor, ThemeIcon, TreeItem, TreeItemCollapsibleState } from 'vscode';
 import type * as vscodeNs from 'vscode';
-import type { ModelNode, TemplateModel } from '../../docs/contracts/model';
+import type { ModelNode, TemplateModel } from '../contracts/model';
 import { buildModel, attachDiagnostics } from '../core/model/model';
 import { validateDocumentCore } from './diagnostics';
 import { parseDocument, formatForLanguage } from '../core/document';
@@ -50,7 +50,7 @@ export interface TreeProvider {
   handleOpen: (doc: vscodeNs.TextDocument) => void;
   handleChange: (doc: vscodeNs.TextDocument) => void;
   handleClose: (doc: vscodeNs.TextDocument) => void;
-  /** Регистрация колбэка выделения узла (F2: курсор выделяет узел → форма). */
+  /** Регистрация колбэка выделения узла (курсор выделяет узел → форма). */
   onDidSelect: (cb: (nodeId: string | null) => void) => void;
   dispose: () => void;
 }
@@ -92,7 +92,7 @@ export function createTreeProvider(
     // Ширина дерева расширению недоступна: в подсказке всегда полное имя.
     item.tooltip = [node.label, ...node.diagnostics].join('\n');
     // узлы-секции (range null) – отдельный contextValue: «Удалить объект»
-    // (F4) показывается только на реальных объектах (у секции «LLD» тот же
+    // показывается только на реальных объектах (у секции «LLD» тот же
     // kind, что и у правила LLD)
     item.contextValue = node.range === null ? `${node.kind}-section` : node.kind;
     // Команда есть у каждого узла: с ней VS Code по одиночному клику только

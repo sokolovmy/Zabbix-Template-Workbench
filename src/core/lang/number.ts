@@ -6,7 +6,7 @@
  * и SEC_PER_* для времени. Как в PHP (`$a += $b`), суффикс `M` при включённых
  * обоих суффиксах остаётся мебибайтом (таблица байтов строится первой).
  */
-import type { MacroResult } from '../../../docs/contracts/lang';
+import type { MacroResult } from '../../contracts/lang';
 import { matchAnchored } from './php';
 import {
   parseLldMacro,

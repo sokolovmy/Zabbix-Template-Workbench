@@ -1,11 +1,11 @@
 /**
- * H1: кодирование токенов подсветки в delta-формат `SemanticTokens`
+ * Кодирование токенов подсветки в delta-формат `SemanticTokens`
  * (VS Code). Чистая функция без vscode API: строка/символ вычисляются по
  * lineStarts текста, многострочные токены режутся на сегменты строк
  * (semantic-токены однострочные), дельты – как в LSP:
  * [deltaLine, deltaStartChar, length, tokenType, tokenModifiers].
  */
-import type { HighlightToken, HighlightTokenType } from '../../../docs/contracts/highlight';
+import type { HighlightToken, HighlightTokenType } from '../../contracts/highlight';
 import { computeLineStarts, lineIndexOf } from './valueMap';
 
 export interface EncodedSegment {
@@ -33,7 +33,7 @@ function lineBreakLength(text: string, at: number): number {
 
 /**
  * Токены → сегменты строк, отсортированные по (line, char). Токены должны
- * быть отсортированы по start и не пересекаться (контракт H1); сегменты
+ * быть отсортированы по start и не пересекаться; сегменты
  * нулевой длины отбрасываются.
  */
 export function encodeSegments(

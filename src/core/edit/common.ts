@@ -1,5 +1,5 @@
 /**
- * Общие части ядра правок (контракт W1; XML/JSON – W2): схема, обход пути,
+ * Общие части ядра правок (контракт): схема, обход пути,
  * цикл применения операций и текстовые утилиты. Формат-специфичная логика
  * (сериализация значений, вставка/удаление) – в `yaml.ts`, `xml.ts`,
  * `json.ts`.
@@ -7,12 +7,7 @@
 import { xmlItemName } from '../form/locate';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type {
-  AstEntryNode,
-  AstMappingNode,
-  AstNode,
-  AstSequenceNode,
-} from '../../../docs/contracts/ast';
+import type { AstEntryNode, AstMappingNode, AstNode, AstSequenceNode } from '../../contracts/ast';
 import type {
   EditOp,
   EditPath,
@@ -21,9 +16,9 @@ import type {
   EditSkipReason,
   EditSkipped,
   EditValue,
-} from '../../../docs/contracts/edit';
-import type { Rule } from '../../../docs/contracts/diagnostics';
-import { XML } from '../../../docs/contracts/diagnostics';
+} from '../../contracts/edit';
+import type { Rule } from '../../contracts/diagnostics';
+import { XML } from '../../contracts/diagnostics';
 import { isSupportedVersion } from '../versions';
 
 /* --------------------------------------------------------------- текст */

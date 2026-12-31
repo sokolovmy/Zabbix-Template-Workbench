@@ -1,4 +1,4 @@
-import type { ValueNode } from '../../../docs/contracts/diagnostics';
+import type { ValueNode } from '../../contracts/diagnostics';
 import { xmlItemName } from '../form/locate';
 
 /** XML: повторные теги (`tag`, `tag1`, …) – это список, как в YAML и JSON. */

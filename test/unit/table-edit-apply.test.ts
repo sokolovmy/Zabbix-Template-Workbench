@@ -4,7 +4,7 @@ import { applyEdits } from '../../src/core/edit';
 import { buildValues, diffToOps, locateObjects } from '../../src/core/form/locate';
 import { layoutForKind } from '../../src/core/form/layouts';
 import { addRow, removeRow, setCell } from '../../src/core/form/tableEdit';
-import type { FormValue } from '../../docs/contracts/view';
+import type { FormValue } from '../../src/contracts/view';
 import { changeStepType, setStepParam } from '../../src/core/forms/preprocessing';
 
 const schemasDir = path.resolve(__dirname, '../../schemas');

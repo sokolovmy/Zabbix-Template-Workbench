@@ -5,7 +5,7 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// Замороженные коммиты (A2): refs релизных веток в клоне ZBX; 8.2 — HEAD клона (= zabbix.lock).
+// Замороженные коммиты: refs релизных веток в клоне ZBX; 8.2 — HEAD клона (= zabbix.lock).
 // SHA записаны литералами, чтобы повторный запуск не дрейфовал вместе с ветками.
 const REFS = {
   '6.0': '9672220a481357f1107a9bdbc262d77ec51416fd',
@@ -15,7 +15,7 @@ const REFS = {
   '8.2': 'b5fc31547b18caff906f9a77b3d8cfd6bd03de25',
 };
 
-// 4 шаблона на версию (по решению после A2 — сокращение вдвое). templates/media/ не берём (карточка A2).
+// 4 шаблона на версию (сокращение вдвое). templates/media/ не берём.
 // Общий набор: агентка+триггеры, SNMP+макросы+value maps, dependent-implicit preprocessing.
 const COMMON_SOURCES = [
   'templates/os/linux/template_os_linux.yaml',

@@ -1,5 +1,5 @@
 /**
- * H1, критерий готовности: «токены стоят точно на многострочных и
+ * Требование: «токены стоят точно на многострочных и
  * экранированных значениях». Корпус `test/fixtures/corpus/<версия>/src/` –
  * официальные шаблоны Zabbix 6.0–8.2. Инварианты:
  *  1. карта экранирования каждого строкового скаляра строится (не null) и
@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AstNode, AstScalarNode } from '../../docs/contracts/ast';
+import type { AstNode, AstScalarNode } from '../../src/contracts/ast';
 import { parseYaml } from '../../src/core/parse/yaml';
 import { buildValueOffsets, collectSemanticTokens } from '../../src/core/highlight';
 
@@ -113,7 +113,7 @@ describe('корпус официальных шаблонов', () => {
 
   it('выражения и формулы корпуса разбираются без потери токенов', () => {
     // выражения корпуса – новый синтаксис; ошибки разбора не должны
-    // уничтожать токены (восстановление S1 инкрементально)
+    // уничтожать токены (восстановление `core/lang` инкрементально)
     let withTokens = 0;
     for (const { text, version } of files) {
       const tokens = collectSemanticTokens(text, version);

@@ -3,13 +3,8 @@
  * (один id на все версии) и `getWidgetFieldValueExtendedRules` (правила поля
  * `value` различаются 5.2–6.4, 7.0–7.4 и 8.0+ – поля MAP…USER и GROUP).
  */
-import type {
-  HookApi,
-  Rule,
-  ValueMapNode,
-  ValueNode,
-} from '../../../../docs/contracts/diagnostics';
-import { XML } from '../../../../docs/contracts/diagnostics';
+import type { HookApi, Rule, ValueMapNode, ValueNode } from '../../../contracts/diagnostics';
+import { XML } from '../../../contracts/diagnostics';
 import { WIDGET_FIELD_TYPE_NAME as N, WIDGET_FIELD_TYPE_VALUE as V } from './constants';
 import { emptyMap, eq, scalarAt } from './php';
 

@@ -1,11 +1,11 @@
 /**
- * D1a: примитивы формы Zabbix для webview.
+ * Примитивы формы Zabbix для webview.
  *
  * Структура и размеры – повторение UI Zabbix 8.2 (SCSS-источники в
  * .zabbix/sass/stylesheets/sass/: _form-grid.scss, _overlay-dialogue.scss,
  * _radio-list-control.scss, _checkbox-radio.scss, _tabs.scss, _table-forms.scss,
  * _buttons.scss, _icons.scss; коммит – zabbix.lock). Имена классов те же, что
- * в эталоне docs/ui-reference/, поэтому структурный тест сверяет их напрямую.
+ * в эталоне test/reference/ui/, поэтому структурный тест сверяет их напрямую.
  *
  * Цвета – только из переменных темы VS Code (--vscode-*), палитры Zabbix не
  * используются. Значки – инлайновые SVG (data URI) через mask: шрифт значков
@@ -668,7 +668,7 @@
   color: var(--vscode-activityWarningBadge-foreground);
 }
 
-/* --- D1c: multiselect с поиском (.multiselect-control – выбор объекта из
+/* --- Multiselect с поиском (.multiselect-control – выбор объекта из
    данных view.ts; выпадающий список – единственное разрешённое исключение
    из запрета всплывающих панелей). Размеры и форма – повторение
    _multiselect.scss: рамка как у поля ввода, внутренний input без рамки,
@@ -741,7 +741,7 @@
   color: var(--vscode-list-activeSelectionForeground);
 }
 
-/* --- D1c: шаги препроцессинга – ul.preprocessing-list (повторение
+/* --- Шаги препроцессинга – ul.preprocessing-list (повторение
    ui/app/partials/item.edit.preprocessing.tab.php; размеры – _screen.scss:
    step-name 205px, step-on-fail 100px, step-action 188px). Блок Custom on
    fail раскрывается на месте по чекбоксу (:has(), Chromium >= 105 – тот же
@@ -870,7 +870,7 @@
   height: 24px;
 }
 
-/* --- D1c: раскрывающаяся строка таблицы (карточка override: строка-сводка
+/* --- Раскрывающаяся строка таблицы (карточка override: строка-сводка
    + детализация с вложенными таблицами условий и операций вместо диалога
    popup.lldoverride.php). --- */
 
@@ -907,7 +907,7 @@
   }
 }
 
-/* --- H2: поля с вложенным кодом (CodeMirror 6). Плейсхолдер
+/* --- Поля с вложенным кодом (CodeMirror 6). Плейсхолдер
    .zbx-code-field: тулбар с кнопкой «Открыть крупно», textarea-фолбэк
    (скрыт после монтажа редактора) и контейнер .zbx-code-editor. Цвета
    только из темы; базовую тему CodeMirror переопределяет EditorView.theme
@@ -1033,7 +1033,7 @@
   text-decoration: underline wavy var(--vscode-errorForeground);
 }
 
-/* --- H2: «Открыть крупно» – оверлей с большим редактором того же поля
+/* --- «Открыть крупно» – оверлей с большим редактором того же поля
    (вне .zbx-form: монтируется в body, перерисовка формы его не снимает). --- */
 
 .zbx-code-overlay {
@@ -1109,9 +1109,9 @@
   outline: none;
 }
 
-/* --- H2: ширины полей и колонки – классами вместо инлайн-стилей
+/* --- Ширины полей и колонки – классами вместо инлайн-стилей
    (строгий CSP блокирует атрибуты style). Ширины как в Zabbix
-   (ZBX_TEXTAREA_*_WIDTH, решение D1a). --- */
+   (ZBX_TEXTAREA_*_WIDTH, решение по ширинам). --- */
 
 .zbx-form .zbx-width-small {
   width: 150px;

@@ -1,9 +1,9 @@
 /**
- * R0b: Снимок эталона интерфейса Zabbix через Playwright.
+ * Снимок эталона интерфейса Zabbix через Playwright.
  *
  * Открывает формы объектов, проходит все вкладки, сохраняет PNG + outerHTML
- * в docs/ui-reference/. Для Item и Discovery rule перебирает значения «Type»
- * и сохраняет видимость строк в docs/ui-reference/visibility/<форма>.json.
+ * в test/reference/ui/. Для Item и Discovery rule перебирает значения «Type»
+ * и сохраняет видимость строк в test/reference/ui/visibility/<форма>.json.
  * Раскрывает диалог override.
  *
  * Запуск: npm run reference (человек, в обычном терминале).
@@ -16,7 +16,7 @@ import * as path from 'node:path';
 const BASE_URL = process.env.ZBX_URL ?? 'http://localhost:8080';
 const USER = process.env.ZBX_USER ?? 'Admin';
 const PASS = process.env.ZBX_PASS ?? 'zabbix';
-const OUT_DIR = path.resolve(process.cwd(), 'docs', 'ui-reference');
+const OUT_DIR = path.resolve(process.cwd(), 'test', 'reference', 'ui');
 const VIS_DIR = path.join(OUT_DIR, 'visibility');
 
 interface FormSpec {
@@ -152,7 +152,7 @@ async function captureTypeVisibility(page: Page, spec: FormSpec): Promise<void> 
 
     // CViewSwitcher скрывает строки формы через display:none на label/field
     // (id вида js-item-url-label); offsetParent === null ловит скрытые элементы
-    // и неактивные вкладки. Ревизия F1: старый селектор tr/[class*="row"]
+    // и неактивные вкладки. старый селектор tr/[class*="row"]
     // собирал текст таблиц и одинаковый мусор для всех типов.
     const rows = await page.evaluate(() => {
       const dialog = document.querySelector('[role="dialog"]');

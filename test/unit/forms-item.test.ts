@@ -1,21 +1,21 @@
 /**
- * Тесты раскладки формы Item (карточка F1, первая сессия).
+ * Тесты раскладки формы Item (карточка, первая сессия).
  *
  * Источники проверки:
  * - schemas/8.2.json – покрытие: каждое поле схемы есть в раскладке или в
- *   явном списке исключений (docs/forms/item.md, раздел «Поля схемы без строки»).
- * - docs/forms/item.md – соответствие порядка, подписей и атрибутов строк.
- * - docs/ui-reference/item-Item.html (R0) – подписи строк как подпоследовательность.
+ *   явном списке исключений (test/reference/forms/item.md, раздел «Поля схемы без строки»).
+ * - test/reference/forms/item.md – соответствие порядка, подписей и атрибутов строк.
+ * - test/reference/ui/item-Item.html – подписи строк как подпоследовательность.
  * - CItemData::fieldSwitchingConfiguration() (PHP) и условия `if` схемы 8.2 –
- *   матрица видимости по типам. Справочник R0 docs/ui-reference/visibility/item.json
- *   непригоден (одинаковые строки для всех типов), см. docs/DECISIONS.md.
+ *   матрица видимости по типам. Справочник test/reference/ui/visibility/item.json
+ *   непригоден (одинаковые строки для всех типов).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { itemLayout } from '../../src/core/forms/item.layout';
 import { evaluateVisible } from '../../src/core/forms/visibility';
-import type { FormRow, FormValue, VisibleCondition } from '../../docs/contracts/view';
+import type { FormRow, FormValue, VisibleCondition } from '../../src/contracts/view';
 
 const ROOT = process.cwd();
 
@@ -132,7 +132,7 @@ function layoutCoveragePaths(): Set<string> {
   return covered;
 }
 
-// Явный список исключений из docs/forms/item.md («Поля схемы без строки»).
+// Явный список исключений из test/reference/forms/item.md («Поля схемы без строки»).
 const EXCLUDED_LEAVES = ['interface_ref', 'query.filter.conditions.formulaid'];
 const EXCLUDED_SUBTREES = ['triggers'];
 
@@ -171,7 +171,7 @@ describe('item layout — coverage of schema 8.2', () => {
 });
 
 function parseMdRowTables(): Map<string, string[][]> {
-  const md = readFileSync(join(ROOT, 'docs', 'forms', 'item.md'), 'utf8');
+  const md = readFileSync(join(ROOT, 'test', 'reference', 'forms', 'item.md'), 'utf8');
   const tables = new Map<string, string[][]>();
   let current: string | null = null;
   for (const line of md.split('\n')) {
@@ -195,7 +195,7 @@ function parseMdRowTables(): Map<string, string[][]> {
   return tables;
 }
 
-describe('item layout — docs/forms/item.md conformance', () => {
+describe('item layout — test/reference/forms/item.md conformance', () => {
   const tables = parseMdRowTables();
 
   it('documents the same tabs in the same order', () => {
@@ -234,7 +234,7 @@ function extractLabels(html: string): string[] {
 }
 
 describe('item layout — R0 reference labels', () => {
-  const refHtml = readFileSync(join(ROOT, 'docs', 'ui-reference', 'item-Item.html'), 'utf8');
+  const refHtml = readFileSync(join(ROOT, 'test', 'reference', 'ui', 'item-Item.html'), 'utf8');
   const refLabels = extractLabels(refHtml);
 
   it('captured the item form at all', () => {

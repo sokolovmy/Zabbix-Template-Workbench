@@ -5,9 +5,9 @@ import type {
   Diagnostic as ContractDiagnostic,
   Rule,
   ValidateContext,
-} from '../../docs/contracts/diagnostics';
-import type { AstDocumentNode, AstEntryNode, AstNode } from '../../docs/contracts/ast';
-import { XML } from '../../docs/contracts/diagnostics';
+} from '../contracts/diagnostics';
+import type { AstDocumentNode, AstEntryNode, AstNode } from '../contracts/ast';
+import { XML } from '../contracts/diagnostics';
 import { validateRules } from '../core/rules/engine';
 import { unsetLegacyScreens } from '../core/rules/prepare';
 import { valueFromAst } from '../core/rules/ast';

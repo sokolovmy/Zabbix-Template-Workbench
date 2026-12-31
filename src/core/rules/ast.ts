@@ -4,8 +4,8 @@ import type {
   AstNode,
   AstRange,
   AstSequenceNode,
-} from '../../../docs/contracts/ast';
-import type { ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
+} from '../../contracts/ast';
+import type { ValueMapNode, ValueNode } from '../../contracts/diagnostics';
 
 /**
  * AST (контракт P1) -> ValueNode (контракт V1) для движка правил.

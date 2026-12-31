@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FormValue } from '../../docs/contracts/view';
+import type { FormValue } from '../../src/contracts/view';
 import { addRow, moveRow, recordAt, removeRow, setCell } from '../../src/core/form/tableEdit';
 import { layoutRows } from '../../src/core/form/locate';
 import { layoutForKind } from '../../src/core/form/layouts';

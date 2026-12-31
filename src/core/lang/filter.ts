@@ -7,7 +7,7 @@
  * PHP `break 3` (switch char(1), switch state(2), while(3)) и `break 2`
  * (switch state(1), while(2)) выходят из цикла с `p` на текущем символе.
  */
-import type { FilterToken } from '../../../docs/contracts/lang';
+import type { FilterToken } from '../../contracts/lang';
 import { isSpace, parseQuotedString } from './php';
 import { parseSet } from './set';
 import {

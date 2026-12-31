@@ -1,5 +1,5 @@
 /**
- * S2: проверка UUID – порт `validateUuid` (UUIDv4) и проверки уникальности
+ * Проверка UUID – порт `validateUuid` (UUIDv4) и проверки уникальности
  * (`validateObjectsUniqueness`) из `CApiInputValidator.php` (коммит
  * `zabbix.lock`).
  *
@@ -8,7 +8,7 @@
  * (`CUuidV7Validator`, 36 символов с дефисами) в экспортах шаблонов не
  * встречается – все `uuid` полей имеют формат v4.
  */
-import type { Diagnostic } from '../../../docs/contracts/diagnostics';
+import type { Diagnostic } from '../../contracts/diagnostics';
 import type { UuidEntry } from './types';
 
 export interface UuidFormatResult {

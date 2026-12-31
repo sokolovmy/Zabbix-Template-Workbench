@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { build } from 'esbuild';
 import { JSDOM } from 'jsdom';
-import type { FormKind, FormValue } from '../../docs/contracts/view';
+import type { FormKind, FormValue } from '../../src/contracts/view';
 import { layoutForKind } from '../../src/core/form/layouts';
 
 const root = path.resolve(__dirname, '../..');
@@ -840,7 +840,7 @@ describe('отправка набранного текста', () => {
     key.focus();
     for (const value of ['n', 'ne', 'new']) {
       key.value = value;
-      key.dispatchEvent(new (h.doc.defaultView!.Event)('input', { bubbles: true }));
+      key.dispatchEvent(new h.doc.defaultView!.Event('input', { bubbles: true }));
     }
     expect(edits()).toHaveLength(0);
     key.blur();

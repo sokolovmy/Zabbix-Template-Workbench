@@ -1,27 +1,22 @@
 /**
- * Ядро правок (контракт W1): минимальные текстовые правки YAML-документа.
+ * Ядро правок: минимальные текстовые правки YAML-документа.
  *
  * Правка – хирургическая замена диапазона исходного текста: отступы, кавычки,
  * комментарии и порядок ключей везде, кроме затронутых строк, сохраняются.
  * Стиль исходного скаляра (кавычки, блочный заголовок) сохраняется, если новое
  * значение в этом стиле представимо; новый ключ встаёт в порядок экспорта
  * Zabbix (порядок `rules` в `schemas/<версия>.json`); дефолт схемы при
- * отсутствующем теге не записывается. XML/JSON – W2 (`xml.ts`, `json.ts`).
+ * отсутствующем теге не записывается. XML и JSON – в `xml.ts`, `json.ts`.
  */
-import type {
-  AstEntryNode,
-  AstMappingNode,
-  AstNode,
-  AstScalarNode,
-} from '../../../docs/contracts/ast';
+import type { AstEntryNode, AstMappingNode, AstNode, AstScalarNode } from '../../contracts/ast';
 import type {
   EditOp,
   EditOptions,
   EditReplacement,
   EditResult,
   EditValue,
-} from '../../../docs/contracts/edit';
-import type { FormScalar } from '../../../docs/contracts/view';
+} from '../../contracts/edit';
+import type { FormScalar } from '../../contracts/view';
 import { parseYaml } from '../parse/yaml';
 import { detectVersion, isSupportedVersion } from '../versions';
 import {
@@ -712,7 +707,7 @@ function computeOp(text: string, root: AstNode, op: EditOp, ctx: OpContext): OpO
 /* ---------------------------------------------------------------- вход */
 
 /**
- * `applyEdits`: единственный вход ядра правок YAML (контракт W1). Операции
+ * `applyEdits`: единственный вход ядра правок YAML. Операции
  * применяются в порядке следования; диапазоны каждой – относительно исходного
  * текста; входы не мутируются.
  */

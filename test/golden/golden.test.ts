@@ -10,6 +10,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { planDeletion } from '../../src/core/delete';
 import { fieldOps, formOps } from '../../src/core/form/ops';
+import { missingReferences } from '../../src/core/semantic';
 import { planRenameUpdates } from '../../src/core/rename/apply';
 import { validateDocumentCore } from '../../src/extension/diagnostics';
 import { locateObjects } from '../../src/core/form/locate';
@@ -32,7 +33,10 @@ const versions = fs
 /** Сообщение Zabbix об ошибке или `null`, если файл принят. */
 function zabbixError(text: string): string | null {
   if (!process.env['ZBX']) return null;
-  const file = path.join(os.tmpdir(), `golden-${process.pid}.${text.startsWith('<') ? 'xml' : 'yaml'}`);
+  const file = path.join(
+    os.tmpdir(),
+    `golden-${process.pid}.${text.startsWith('<') ? 'xml' : 'yaml'}`,
+  );
   fs.writeFileSync(file, text);
   try {
     execFileSync('php', [path.join(__dirname, 'validate.php'), file], { encoding: 'utf8' });
@@ -107,16 +111,16 @@ function newRow(
   const full = '{Golden template:golden.key[0_0].last()}=3';
   const references: Record<string, Record<string, unknown>> = {
     // Существующие объекты эталона, ещё не упомянутые в таблице.
-    dependencies: {
+    'dependencies': {
       name: 'Golden extra',
       expression: Number(version) >= 5.4 ? 'last(/Golden template/golden.key[0_0])=3' : full,
     },
-    templates: { name: 'Golden extra' },
-    group_links: { group: { name: 'Templates/Extra' } },
-    group_prototypes: { name: '{#GOLDEN}_added' },
+    'templates': { name: 'Golden extra' },
+    'group_links': { group: { name: 'Templates/Extra' } },
+    'group_prototypes': { name: '{#GOLDEN}_added' },
     'query.columns': { column: 'ServiceName' },
     'query.aggregated_columns': { function: 'COUNT', alias: 'added' },
-    mappings: { value: '99', newvalue: 'added' },
+    'mappings': { value: '99', newvalue: 'added' },
   };
   if (references[field]) return references[field];
   if (field === 'groups') return { name: 'Templates/Added' };
@@ -165,8 +169,13 @@ function changes(text: string, version: string, format: Format): string[] {
   const errors = new Set(
     validateDocumentCore(text, schemasDir, format).diagnostics.map((d) => d.message),
   );
+  const dangling = (t: string): string[] => missingReferences(t, version).map((d) => d.message);
+  const before = new Set(dangling(text));
   const verify = (what: string, out: string): void => {
     dump(label, what, out);
+    for (const m of dangling(out)) {
+      if (!before.has(m)) problems.push(`${what}: висячая ссылка – ${m}`);
+    }
     if (out === text) problems.push(`${what}: файл не изменился`);
     for (const d of validateDocumentCore(out, schemasDir, format).diagnostics) {
       if (d.severity === 'error' && !errors.has(d.message)) problems.push(`${what}: ${d.message}`);
@@ -202,7 +211,10 @@ function changes(text: string, version: string, format: Format): string[] {
       const list = values[field] as { name: string }[] | undefined;
       if (list?.length && once(`rename ${kind}.${field}`)) {
         const next = [{ ...list[0]!, name: 'Renamed' }, ...list.slice(1)] as never;
-        verify(`rename-${kind}.${field}`, save(text, target, { ...values, [field]: next }, version));
+        verify(
+          `rename-${kind}.${field}`,
+          save(text, target, { ...values, [field]: next }, version),
+        );
       }
     }
     if (once(`delete ${type}`)) {
@@ -248,8 +260,7 @@ describe.each(versions.filter((_, i) => inShard(i)))('эталон %s: каск�
     const full = fs.readFileSync(path.join(__dirname, version, 'template.xml'), 'utf8');
     // От мастера должны зависеть все правила: тогда снимается весь список вместе с вложенным.
     const others = locateObjects(full).filter(
-      (o) =>
-        o.kind === 'lld' && (o.value as Record<string, unknown>)['type'] !== 'DEPENDENT',
+      (o) => o.kind === 'lld' && (o.value as Record<string, unknown>)['type'] !== 'DEPENDENT',
     );
     const reduced = applyEdits(
       full,

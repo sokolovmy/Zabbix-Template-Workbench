@@ -139,7 +139,7 @@ describe('webview окна свойств с настоящим API VS Code', ()
     expect(fields).toBeGreaterThan(5);
   });
 
-  // Y5: smoke-тест открывает форму каждого нового вида (карточки F1/Y5).
+  // Y5: smoke-тест открывает форму каждого нового вида (карточки/Y5).
   const KINDS: { nodeKind: string; tabs: string[] }[] = [
     { nodeKind: 'template', tabs: ['Template', 'Tags', 'Macros', 'Value mapping'] },
     { nodeKind: 'trigger', tabs: ['Trigger', 'Tags', 'Dependencies'] },

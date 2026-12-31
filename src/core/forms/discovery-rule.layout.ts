@@ -1,5 +1,5 @@
 /**
- * Раскладка формы Discovery rule / Discovery prototype (карточка F1, сессия Y5):
+ * Раскладка формы Discovery rule / Discovery prototype:
  * только данные.
  *
  * Порядок строк – ровно как в PHP-форме `ui/app/views/lldrule.edit.php`
@@ -20,7 +20,7 @@
  *
  * Строки, которых нет в файле шаблона (Parent discovery rules, Discovered by,
  * Custom intervals, Host interface, кнопки), перечислены в
- * `docs/forms/discovery-rule.md`; здесь их нет. Один `path` может стоять в
+ * `test/reference/forms/discovery-rule.md`; здесь их нет. Один `path` может стоять в
  * нескольких строках (params, authtype, username, password) – показывает строго
  * одна (см. `visibleIf`).
  */
@@ -30,7 +30,7 @@ import type {
   FormRow,
   TableColumn,
   VisibleCondition,
-} from '../../../docs/contracts/view';
+} from '../../contracts/view';
 import { ERROR_HANDLER_OPTIONS, PREPROCESSING_TYPE_OPTIONS } from './item.layout';
 import {
   telemetryAggregatedColumns,

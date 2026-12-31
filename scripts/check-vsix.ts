@@ -1,5 +1,5 @@
 /**
- * Проверка выпуска (карточка R1): упаковка расширения через vsce и проверка
+ * Проверка выпуска: упаковка расширения через vsce и проверка
  * состава `.vsix` без Electron.
  *
  * 1. `vsce package` → `<name>-<version>.vsix`.
@@ -63,7 +63,7 @@ const FORBIDDEN = [
 ];
 
 function main(): void {
-  execFileSync('npx', ['vsce', 'package', '--out', vsixPath], {
+  execFileSync('npx', ['vsce', 'package', '--readme-path', 'README.marketplace.md', '--out', vsixPath], {
     cwd: root,
     stdio: 'inherit',
   });

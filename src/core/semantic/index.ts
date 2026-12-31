@@ -1,7 +1,7 @@
 /**
- * S2: публичный API семантического прохода – индекс ссылок и проверки
- * (UUID + разрешение ссылок). Контракт – `docs/contracts/refs.ts`. Вход –
- * текст шаблона; S2 сам выполняет `parseYaml` (P1) + `valueFromAst` (V1).
+ * Публичный API семантического прохода – индекс ссылок и проверки
+ * (UUID + разрешение ссылок). Контракт – `src/contracts/refs.ts`. Вход –
+ * текст шаблона; `core/semantic` сам выполняет `parseYaml` + `valueFromAst`.
  * Текст нужен для точных позиций ссылок в многострочных block-скалярах.
  * Модуль не зависит от vscode API и не мутирует вход.
  */
@@ -10,8 +10,8 @@ import type {
   BuildReferenceIndex,
   ReferenceIndex,
   SemanticResult,
-} from '../../../docs/contracts/refs';
-import type { Diagnostic } from '../../../docs/contracts/diagnostics';
+} from '../../contracts/refs';
+import type { Diagnostic } from '../../contracts/diagnostics';
 import { parseDocument } from '../document';
 import { valueFromAst } from '../rules/ast';
 import { collect } from './collect';

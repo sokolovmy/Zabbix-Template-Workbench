@@ -1,5 +1,5 @@
 /**
- * VS Code completion provider для Zabbix-шаблонов (карточки E2, X2b).
+ * VS Code completion provider для Zabbix-шаблонов (карточки, X2b).
  * Использует ядро `src/core/complete/` и схемы из `schemas/`; контекст
  * находится по AST (форматы yaml/xml/json), вставки – по формату.
  */
@@ -10,15 +10,15 @@ import * as path from 'node:path';
 import type {
   CompletionContext,
   CompletionItem as ContractCompletionItem,
-} from '../../docs/contracts/complete';
-import type { AstDocumentNode, AstMappingNode, AstNode } from '../../docs/contracts/ast';
-import type { Rule, ValueMapNode, ValueNode } from '../../docs/contracts/diagnostics';
+} from '../contracts/complete';
+import type { AstDocumentNode, AstMappingNode, AstNode } from '../contracts/ast';
+import type { Rule, ValueMapNode, ValueNode } from '../contracts/diagnostics';
 import { escapeValue, templateValues } from './templateComplete';
 import { completeAt } from '../core/complete';
 import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
 import type { DocumentInfo } from '../core/document';
 import { valueFromAst } from '../core/rules/ast';
-import { XML } from '../../docs/contracts/diagnostics';
+import { XML } from '../contracts/diagnostics';
 
 const schemaCache = new Map<string, Rule>();
 
@@ -321,7 +321,8 @@ export function createCompletionProvider(
       const found = templateValues(text, offset, language, _context?.triggerKind === 0);
       // `{` и `#` вызывают только подсказку макросов, не ключи схемы.
       const trigger = _context?.triggerCharacter;
-      if ((trigger === '{' || trigger === '#' || trigger === '$') && !found?.typed.startsWith('{')) return [];
+      if ((trigger === '{' || trigger === '#' || trigger === '$') && !found?.typed.startsWith('{'))
+        return [];
       if (trigger === '/' && !found?.values.some((v) => v.startsWith('/'))) return [];
       if (found && found.values.length > 0) {
         const range = new vscode.Range(position.translate(0, -found.typed.length), position);

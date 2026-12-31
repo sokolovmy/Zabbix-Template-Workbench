@@ -1,21 +1,20 @@
 /**
- * Панель «Свойства» (карточка F2): WebviewView формы, синхронизированной с
+ * Панель «Свойства»: WebviewView формы, синхронизированной с
  * текстом. Изменение текста обновляет дерево и форму; курсор выделяет узел.
- * «Применить»/«Отменить» – команды в view/title, активные при несохранённом
- * черновике (context key). «Применить» выполняет один `WorkspaceEdit`.
+ * Правка формы сразу записывается в документ одним `WorkspaceEdit` (отмена –
+ * обычный Ctrl+Z); правки выполняются по очереди. При смене ключа, имени или
+ * шаблона ссылки на них обновляются в той же правке.
  *
- * Черновик (контракт `src/core/form/draft.ts`) помнит ID узла, версию и
- * исходные значения; при переключении узлов черновики сохраняются. Если те же
- * поля изменились в тексте – диалог «Взять из документа» / «Оставить моё».
- * При правке с изменённым ключом/именем/шаблоном ссылки из индекса (S2)
- * обновляются в том же `WorkspaceEdit` (карточка F3).
+ * Черновик (`core/form/draft.ts`) остаётся только для того, что есть в форме,
+ * но ещё не в файле (например, пустая добавленная строка таблицы). Если
+ * документ изменён не формой, черновики сбрасываются: прав текст.
  */
 import { scopedMacros } from '../core/complete/scope';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type * as vscodeNs from 'vscode';
-import type { FormKind, FormValue, OptionSource, WebviewMessage } from '../../docs/contracts/view';
-import type { EditOp, EditPath, EditReplacement } from '../../docs/contracts/edit';
+import type { FormKind, FormValue, OptionSource, WebviewMessage } from '../contracts/view';
+import type { EditOp, EditPath, EditReplacement } from '../contracts/edit';
 import { applyEdits } from '../core/edit';
 import { relocateTrigger } from '../core/edit/relocate';
 import { buildModel } from '../core/model/model';
@@ -140,7 +139,7 @@ export function createPropertiesProvider(
   }
 
   function layoutFor(nodeId: string): {
-    layout: import('../../docs/contracts/view').FormLayout;
+    layout: import('../contracts/view').FormLayout;
     values: Record<string, FormValue>;
   } | null {
     const located = locateNode(currentText(), nodeId, currentVersion());
@@ -206,7 +205,7 @@ export function createPropertiesProvider(
   function pushDiagnostics(): void {
     if (!webview || selectedNode === null) return;
     // Диагностик по путям пока нет (привязка пути к AST – известная проблема
-    // T1/D1): форма получает пустой список. Значки в дереве – аналогично.
+    //): форма получает пустой список. Значки в дереве – аналогично.
     void webview.webview.postMessage({ type: 'diagnostics', entries: [] });
   }
 
@@ -360,7 +359,7 @@ export function createPropertiesProvider(
       edit.replace(doc.uri, range, rep.newText);
     }
 
-    // F3: ссылки из индекса – в тот же WorkspaceEdit (один Ctrl+Z откатывает
+    // Ссылки из индекса – в тот же WorkspaceEdit (один Ctrl+Z откатывает
     // и правки полей, и обновления ссылок).
     const plan = planRenameUpdates(currentText(), located, ops, result.replacements);
     for (const u of plan.updates) {
@@ -511,7 +510,7 @@ export function createPropertiesProvider(
     const base = webview.asWebviewUri(vscode.Uri.file(path.join(extensionPath, 'dist', 'webview')));
     const css = (name: string): string =>
       `<link rel="stylesheet" href="${webview.asWebviewUri(vscode.Uri.file(path.join(extensionPath, 'src', 'webview', 'styles', name)))}" />`;
-    // H2: строгий CSP – стили только по nonce (CodeMirror монтирует свои
+    // Строгий CSP – стили только по nonce (CodeMirror монтирует свои
     // style-теги с этим nonce, `EditorView.cspNonce`; webview читает его из
     // meta и передаёт редакторам).
     return `<!doctype html>

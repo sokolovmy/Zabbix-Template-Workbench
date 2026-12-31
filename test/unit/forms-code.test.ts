@@ -1,8 +1,8 @@
 /**
- * H2: подсветка в форме – юнит-тесты.
+ * Подсветка в форме – юнит-тесты.
  *
- * Язык поля (`codeLang.ts`): те же поля, что подсвечивает H1. Токены
- * выражений/формулы (`exprTokens.ts`): маппинг на классы как у H1, ошибки
+ * Язык поля (`codeLang.ts`): те же поля, что подсвечивает `core/highlight`. Токены
+ * выражений/формулы (`exprTokens.ts`): маппинг на классы как у `core/highlight`, ошибки
  * разбора – подчёркивание. Правка пользователя (`editors.ts`): уведомление
  * только при аннотации `userEvent` – значение не меняется без правки
  * пользователя. Markup плейсхолдеров (`render.ts`): `.zbx-code-field` +
@@ -20,7 +20,7 @@ import { exprHighlightTokens } from '../../src/webview/form/exprTokens';
 import { isUserTransaction } from '../../src/webview/form/editors';
 import { renderFormHtml, visibleRowIds } from '../../src/webview/form/render';
 import { itemLayout } from '../../src/core/forms/item.layout';
-import type { FormRow } from '../../docs/contracts/view';
+import type { FormRow } from '../../src/contracts/view';
 import type { ViewUpdate } from '@codemirror/view';
 
 const row = (over: Partial<FormRow>): FormRow => ({

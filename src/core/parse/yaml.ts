@@ -1,6 +1,6 @@
 /**
  * Порт Parser.php из Symfony YAML v5.1.3 (.zabbix/ui/vendor/symfony/yaml) с
- * построением AST (docs/contracts/ast.ts) вместо PHP-массива и с восстановлением
+ * построением AST (src/contracts/ast.ts) вместо PHP-массива и с восстановлением
  * частичного дерева на недописанном тексте. Типизация скаляров и правила свёртки
  * строк – как Symfony; значения строк пост-обработаны по
  * CYamlImportReader::trimEmptyLine() (один завершающий "\n" убран).
@@ -13,7 +13,7 @@ import type {
   AstSequenceNode,
   ScalarValue,
   YamlParseResult,
-} from '../../../docs/contracts/ast';
+} from '../../contracts/ast';
 import {
   concatSource,
   evaluateBinaryScalar,
@@ -1153,7 +1153,7 @@ function finishBlockMap(entries: AstEntryNode[]): AstMappingNode | null {
 }
 
 /** Пост-обработка значений как CYamlImportReader::trimEmptyLine(). */
-function applyReaderTrim(node: import('../../../docs/contracts/ast').AstNode | null): void {
+function applyReaderTrim(node: import('../../contracts/ast').AstNode | null): void {
   if (!node) return;
   if (node.kind === 'scalar') {
     if (typeof node.value === 'string') node.value = readerTrim(node.value);

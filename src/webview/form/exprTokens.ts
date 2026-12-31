@@ -1,15 +1,15 @@
 /**
- * H2: подсветка выражений и формул в редакторе формы – токены на лексерах
- * S1 (`core/lang`: `parseExpression` / `parseLegacyExpression`, контракт
- * `docs/contracts/lang.ts`). Маппинг токенов – как у H1
+ * Подсветка выражений и формул в редакторе формы – токены на лексерах
+ * `core/lang` ( `parseExpression` / `parseLegacyExpression`, контракт
+ * `src/contracts/lang.ts`). Маппинг токенов – как у `core/highlight`
  * (`src/core/highlight/index.ts`): операторы, числа, строки, макросы, имена
  * функций и host/item; ошибки разбора – подчёркиванием (восстановление
- * парсеров S1 инкрементальное, токены не скрываются).
+ * парсеров `core/lang` инкрементальное, токены не скрываются).
  *
  * Позиции – смещения UTF-16 текста поля (CodeMirror работает в тех же
  * координатах). Чистая функция: без DOM и vscode API.
  */
-import type { ExprToken, LegacyToken, LangError } from '../../../docs/contracts/lang';
+import type { ExprToken, LegacyToken, LangError } from '../../contracts/lang';
 import { parseExpression, parseLegacyExpression } from '../../core/lang';
 
 /** CSS-класс токена (цвета – в `zbx-form.css`, только `var(--vscode-*)`). */
@@ -62,7 +62,7 @@ function mapExprTokens(tokens: ExprToken[], out: ExprHighlightToken[]): void {
         break;
       case 'hist_function': {
         if (t.data?.type !== 'hist_function') break;
-        // имя функции; кавыченные параметры – строки (как H1)
+        // имя функции; кавыченные параметры – строки (как `core/highlight`)
         push(out, t.range.start, t.range.start + t.data.name.length, 'zbx-tok-function');
         for (const param of t.data.parameters) {
           if (param.type === 'quoted') {
@@ -169,7 +169,9 @@ export function exprHighlightTokens(
   if (opts.legacy) {
     const res = parseLegacyExpression(
       text,
-      opts.calculated ? { calculated: true, allowFuncOnly: true } : { lldmacros: true, allowFuncOnly: true },
+      opts.calculated
+        ? { calculated: true, allowFuncOnly: true }
+        : { lldmacros: true, allowFuncOnly: true },
     );
     mapLegacyTokens(res.tokens, out);
     pushErrors(res.errors, text, out);

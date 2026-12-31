@@ -1,5 +1,5 @@
 /**
- * Раскладка формы Item prototype (карточка F1, сессия Y5): только данные.
+ * Раскладка формы Item prototype: только данные.
  *
  * Порядок строк – ровно как в PHP-форме `ui/app/views/item.prototype.edit.php`
  * (партиалы `item.edit.item.tab.php`, `configuration.tags.tab.php`,
@@ -15,7 +15,7 @@
  * `source !== 'item'`). Подпись `status` у прототипа — «Create enabled».
  * `trigger_prototypes.*` — отдельная форма (EXCLUDED_SUBTREES в тесте).
  */
-import type { FormLayout, FormRow } from '../../../docs/contracts/view';
+import type { FormLayout, FormRow } from '../../contracts/view';
 import { itemTabRows, preprocessingTabRows, tagsTabRows } from './item.layout';
 
 const discoverRow: FormRow = {

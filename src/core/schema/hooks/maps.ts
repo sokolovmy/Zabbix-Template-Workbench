@@ -2,13 +2,8 @@
  * Порт хуков карт C50ImportValidator (`requiredMapElement`, `validateMapElements`,
  * `getMapElementsExtendedRules`): selement.elements из схем 5.0–8.2.
  */
-import type {
-  HookApi,
-  Rule,
-  ValueMapNode,
-  ValueNode,
-} from '../../../../docs/contracts/diagnostics';
-import { XML } from '../../../../docs/contracts/diagnostics';
+import type { HookApi, Rule, ValueMapNode, ValueNode } from '../../../contracts/diagnostics';
+import { XML } from '../../../contracts/diagnostics';
 import { SYSMAP_ELEMENT_TYPE } from './constants';
 import { emptyMap, eq, scalarAt, zbxIsInt } from './php';
 

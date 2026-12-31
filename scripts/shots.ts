@@ -1,22 +1,22 @@
 /**
- * D1a/D1b: скриншоты формы через Playwright (npm run shots).
+ * Скриншоты формы через Playwright (npm run shots).
  *
  * Галерея примитивов: src/webview/gallery/gallery.html (file://), три темы
  * (кнопки тем на странице) → полностраничные PNG
- * docs/shots/gallery-primitives-<тема>.png. Форма Item (D1b):
+ * .shots/gallery-primitives-<тема>.png. Форма Item:
  * src/webview/form/item-preview.html, вкладка за вкладкой →
- * docs/shots/item-<вкладка>-<тема>.png (эталон сверки –
- * docs/ui-reference/item-<вкладка>.png; глазами смотрит человек).
+ * .shots/item-<вкладка>-<тема>.png (эталон сверки –
+ * test/reference/ui/item-<вкладка>.png; глазами смотрит человек).
  *
- * D1c: сценарий `?scenario=d1c` того же предпросмотра (Dependent item с
+ * Сценарий `?scenario=d1c` того же предпросмотра (Dependent item с
  * master item, value maps и двумя шагами препроцессинга) →
- * docs/shots/item-d1c-<вкладка>-<тема>.png: на вкладке Item раскрыт список
+ * .shots/item-d1c-<вкладка>-<тема>.png: на вкладке Item раскрыт список
  * multiselect master item, на Preprocessing – карточки шагов с раскрытым
  * блоком Custom on fail у второго шага.
  *
- * H2: сценарий `?scenario=code` (вычисляемый айтем: формула в `params` и
+ * Сценарий `?scenario=code` (вычисляемый айтем: формула в `params` и
  * шаг JAVASCRIPT) при строгом CSP страницы →
- * docs/shots/item-code-<вкладка>-<тема>.png: редакторы кода с подсветкой.
+ * .shots/item-code-<вкладка>-<тема>.png: редакторы кода с подсветкой.
  *
  * Запуск: npm run shots (собирает и запускает скрипт).
  */
@@ -24,7 +24,7 @@ import { chromium, type Browser, type LaunchOptions } from 'playwright';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-const OUT_DIR = path.resolve(process.cwd(), 'docs', 'shots');
+const OUT_DIR = path.resolve(process.cwd(), '.shots');
 const GALLERY_URL =
   'file://' + path.resolve(process.cwd(), 'src', 'webview', 'gallery', 'gallery.html');
 const FORM_URL =
@@ -32,18 +32,18 @@ const FORM_URL =
 const FORM_D1C_URL = FORM_URL + '?scenario=d1c';
 const FORM_CODE_URL = FORM_URL + '?scenario=code';
 const THEMES = ['light', 'dark', 'hc-dark'] as const;
-/** Вкладки формы Item (D1b): id панели → имя вкладки для PNG. */
+/** Вкладки формы Item: id панели → имя вкладки для PNG. */
 const FORM_TABS: [string, string][] = [
   ['item-tab', 'Item'],
   ['tags-tab', 'Tags'],
   ['processing-tab', 'Preprocessing'],
 ];
-/** D1c: вкладки сценария с вложенными блоками. */
+/** Вкладки сценария с вложенными блоками. */
 const FORM_D1C_TABS: [string, string][] = [
   ['item-tab', 'Item'],
   ['processing-tab', 'Preprocessing'],
 ];
-/** H2: вкладки сценария с полями кода. */
+/** Вкладки сценария с полями кода. */
 const FORM_CODE_TABS: [string, string][] = [
   ['item-tab', 'Item'],
   ['processing-tab', 'Preprocessing'],
@@ -87,7 +87,7 @@ async function main(): Promise<void> {
       console.log(`gallery/primitives/${theme} -> ${path.relative(process.cwd(), out)}`);
     }
 
-    // D1b: форма Item – каждая вкладка в каждой теме.
+    // Форма Item – каждая вкладка в каждой теме.
     await page.goto(FORM_URL);
     await page.waitForLoadState('load');
     for (const theme of THEMES) {
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
       await page.click('a[href="#item-tab"]');
     }
 
-    // D1c: сценарий с вложенными блоками – Item (раскрытый список master
+    // Сценарий с вложенными блоками – Item (раскрытый список master
     // item) и Preprocessing (карточки шагов, Custom on fail раскрыт).
     await page.goto(FORM_D1C_URL);
     await page.waitForLoadState('load');
@@ -124,7 +124,7 @@ async function main(): Promise<void> {
       await page.click('a[href="#item-tab"]');
     }
 
-    // H2: сценарий с полями кода – формула (Item) и шаг JAVASCRIPT
+    // Сценарий с полями кода – формула (Item) и шаг JAVASCRIPT
     // (Preprocessing); строгий CSP страницы (nonce).
     await page.goto(FORM_CODE_URL);
     await page.waitForLoadState('load');

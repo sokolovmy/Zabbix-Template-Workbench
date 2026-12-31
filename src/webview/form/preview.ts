@@ -1,17 +1,17 @@
 /// <reference lib="dom" />
 /**
- * D1b: точка входа страницы предпросмотра формы Item (`item-preview.html`).
- * D1c: сценарий `?scenario=d1c` – мок с вложенными блоками (`item.mock-d1c.ts`):
+ * Точка входа страницы предпросмотра формы Item (`item-preview.html`).
+ * Сценарий `?scenario=d1c` – мок с вложенными блоками (`item.mock-d1c.ts`):
  * multiselect'ы с поиском и шаги препроцессинга.
- * H2: сценарий `?scenario=code` – вычисляемый айтем (`item.mock-code.ts`):
+ * Сценарий `?scenario=code` – вычисляемый айтем (`item.mock-code.ts`):
  * редакторы кода (формула + шаг JAVASCRIPT) при строгом CSP страницы.
  *
  * Рендерит `itemLayout` с моками через `renderFormHtml` и включает кнопки тем,
- * переключение вкладок (как галерея D1a), поведение D1c: поиск в списках
- * multiselect и раскрытие строк таблиц по кнопке; H2: монтаж редакторов кода
+ * переключение вкладок (как галерея), поведение формы: поиск в списках
+ * multiselect и раскрытие строк таблиц по кнопке; монтаж редакторов кода
  * (`editors.ts`, nonce из `<meta name="zbx-csp-nonce">`). Бандл собирается
  * `npm run preview:build` в `dist/form-preview.js` (file://).
- * Данные – только моки; значения из файла подставит webview (F2) через
+ * Данные – только моки; значения из файла подставит webview через
  * сообщение `state` (контракт `view.ts`).
  */
 import { itemLayout } from '../../core/forms/item.layout';
@@ -22,11 +22,11 @@ import { renderFormHtml, scalarOf } from './render';
 import { bindEnlargeButtons, mountCodeEditors } from './editors';
 
 /**
- * D1c: multiselect с поиском – фильтр списка `.multiselect-available` по
+ * Multiselect с поиском – фильтр списка `.multiselect-available` по
  * тексту поля, выбор опции записывает значение в скрытый input (путь в схеме)
  * и подпись в видимое поле. Как в Zabbix: при фокусе список показывает все
  * опции (текст поля выделяется, ввод его заменяет), при потере фокуса без
- * выбора – восстанавливает подпись выбранного. В webview (F2) тот же контрол
+ * выбора – восстанавливает подпись выбранного. В webview тот же контрол
  * сообщает изменение сообщением `edit` (контракт `view.ts`).
  */
 function initPickers(root: HTMLElement): void {
@@ -93,7 +93,7 @@ function initPickers(root: HTMLElement): void {
   });
 }
 
-/** D1c: раскрытие строки таблицы (карточка override) по кнопке-значку. */
+/** Раскрытие строки таблицы (карточка override) по кнопке-значку. */
 function initRowToggles(root: HTMLElement): void {
   root.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
@@ -158,7 +158,7 @@ function main(): void {
   initPickers(root);
   initRowToggles(root);
 
-  // H2: редакторы кода при строгом CSP страницы (nonce из meta). vscode API
+  // Редакторы кода при строгом CSP страницы (nonce из meta). vscode API
   // нет – правки никуда не отправляются, документ меняется только локально.
   const nonce =
     document.querySelector<HTMLMetaElement>('meta[name="zbx-csp-nonce"]')?.content ?? '';

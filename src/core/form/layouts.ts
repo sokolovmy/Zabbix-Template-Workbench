@@ -1,9 +1,9 @@
 /**
- * Реестр раскладок форм (карточка F2): вид узла модели → раскладка (контракт
- * F1). Реализованы все виды (F1 сессия 1 – item; Y5 – trigger, template,
+ * Реестр раскладок форм: вид узла модели → раскладка (см.
+ * `contracts/view.ts`). Реализованы все виды (item, trigger, template,
  * discovery rule и прототипы).
  */
-import type { FormKind, FormLayout } from '../../../docs/contracts/view';
+import type { FormKind, FormLayout } from '../../contracts/view';
 import { itemLayout } from '../forms/item.layout';
 import { itemPrototypeLayout } from '../forms/item-prototype.layout';
 import { triggerLayout, triggerPrototypeLayout } from '../forms/trigger.layout';
@@ -12,7 +12,7 @@ import { discoveryRuleLayout, discoveryPrototypeLayout } from '../forms/discover
 import { valuemapLayout, valuemapsLayout } from '../forms/valuemap.layout';
 import { hostPrototypeLayout } from '../forms/host-prototype.layout';
 
-/** Вид узла модели (контракт T1) → вид формы (контракт F1). */
+/** Вид узла модели (контракт T1) → вид формы. */
 export function formKindForNodeKind(nodeKind: string): FormKind | null {
   switch (nodeKind) {
     case 'item':

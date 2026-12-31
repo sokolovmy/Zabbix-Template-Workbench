@@ -69,7 +69,8 @@ export function check(
     const kind = formKindForNodeKind(node.kind);
     const count = seen.get(node.kind) ?? 0;
     // `lld` – раздел дерева, а не объект.
-    if (kind === null || node.kind === 'lld' || node.kind.endsWith('root') || count >= PER_KIND) continue;
+    if (kind === null || node.kind === 'lld' || node.kind.endsWith('root') || count >= PER_KIND)
+      continue;
     seen.set(node.kind, count + 1);
 
     const located = locateNode(text, node.id, version);
@@ -135,7 +136,8 @@ export function check(
     else {
       const result = applyEdits(text, plan.ops, { schemasDir, version });
       const next = patch(text, result);
-      if (result.skipped.length > 0 || next === text) fail(`${node.kind}: удаление ничего не удаляет`);
+      if (result.skipped.length > 0 || next === text)
+        fail(`${node.kind}: удаление ничего не удаляет`);
       added(next, `${node.kind}: после удаления`);
     }
   }

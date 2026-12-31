@@ -2,13 +2,8 @@
  * Порт хуков C50ImportValidator: `transformZero2Array` (preprocessor) и
  * `validateHttpPosts` (ex_validate `posts` у шагов HTTP-тестов).
  */
-import type {
-  HookApi,
-  Rule,
-  ValueMapNode,
-  ValueNode,
-} from '../../../../docs/contracts/diagnostics';
-import { XML } from '../../../../docs/contracts/diagnostics';
+import type { HookApi, Rule, ValueMapNode, ValueNode } from '../../../contracts/diagnostics';
+import { XML } from '../../../contracts/diagnostics';
 import { emptyArrayNode } from './php';
 
 /**

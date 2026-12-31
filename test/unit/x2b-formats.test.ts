@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AstDocumentNode, AstNode, AstScalarNode } from '../../docs/contracts/ast';
+import type { AstDocumentNode, AstNode, AstScalarNode } from '../../src/contracts/ast';
 import { parseXml } from '../../src/core/parse/xml';
 import { parseJson } from '../../src/core/parse/json';
 import { parseDocument } from '../../src/core/document';

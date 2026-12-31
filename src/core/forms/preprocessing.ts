@@ -1,6 +1,6 @@
 /**
  * Шаги препроцессинга: типы по группам и поля параметров каждого типа –
- * как в Zabbix 8.2 (эталон `docs/ui-reference/item-Preprocessing.html`:
+ * как в Zabbix 8.2 (эталон `test/reference/ui/item-Preprocessing.html`:
  * `preprocessing-steps-parameters-*-tmpl`, группы списка типов, схема
  * 8.2 для `parameters`/`error_handler`).
  *
@@ -8,7 +8,7 @@
  * определяет тип шага. У типов без параметров ключа `parameters` быть не
  * должно (схема), у части типов нет и «Custom on fail».
  */
-import type { FormOption } from '../../../docs/contracts/view';
+import type { FormOption } from '../../contracts/view';
 
 /** Какое поле рисовать. */
 export type StepFieldKind = 'text' | 'select' | 'checkbox' | 'code';

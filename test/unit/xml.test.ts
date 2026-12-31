@@ -5,7 +5,7 @@ import type {
   AstMappingNode,
   AstNode,
   AstScalarNode,
-} from '../../docs/contracts/ast';
+} from '../../src/contracts/ast';
 import { parseXml } from '../../src/core/parse/xml';
 
 function doc(text: string): AstDocumentNode {

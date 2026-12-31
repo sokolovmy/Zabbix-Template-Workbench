@@ -1,10 +1,10 @@
 /**
- * S1: юнит-тесты парсеров `core/lang` – ключи айтемов, выражения (новый и
+ * Юнит-тесты парсеров `core/lang` – ключи айтемов, выражения (новый и
  * старый синтаксис), формулы, макросы. Ожидаемые результаты выведены из PHP
  * -кода Zabbix (коммит `zabbix.lock`); см. комментарии в портах.
  */
 import { describe, expect, it } from 'vitest';
-import type { LangRange } from '../../docs/contracts/lang';
+import type { LangRange } from '../../src/contracts/lang';
 import {
   parseExpression,
   parseItemKey,

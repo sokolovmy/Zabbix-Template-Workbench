@@ -15,7 +15,7 @@ import type {
   LegacyExpressionParseResult,
   LegacyToken,
   LegacyTokenData,
-} from '../../../docs/contracts/lang';
+} from '../../contracts/lang';
 import {
   errorAt,
   errorChunk,

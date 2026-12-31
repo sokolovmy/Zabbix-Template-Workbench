@@ -2,13 +2,8 @@
  * Telemetry query (8.0): наборы колонок, операторы и приведение значений формы к
  * правилам Zabbix (`CTelemetryHelper`, `CItemTypeTelemetryQuery`).
  */
-import type {
-  FormOption,
-  FormValue,
-  TableColumn,
-  VisibleCondition,
-} from '../../../docs/contracts/view';
-import type { EditOp } from '../../../docs/contracts/edit';
+import type { FormOption, FormValue, TableColumn, VisibleCondition } from '../../contracts/view';
+import type { EditOp } from '../../contracts/edit';
 
 const words = (s: string): string[] => s.split(' ');
 

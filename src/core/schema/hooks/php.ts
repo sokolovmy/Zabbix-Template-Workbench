@@ -3,7 +3,7 @@
  * на коммит `zabbix.lock`). Валидатор всегда видит данные до конвертации
  * имён констант, поэтому сравнения наследуют нестрогий `==` из switch/if.
  */
-import type { ValueMapNode, ValueNode, ValueScalar } from '../../../../docs/contracts/diagnostics';
+import type { ValueMapNode, ValueNode, ValueScalar } from '../../../contracts/diagnostics';
 
 /** `(string)$value` по правилам PHP (см. `phpStr` в движке). */
 export function phpStr(value: ValueScalar): string {

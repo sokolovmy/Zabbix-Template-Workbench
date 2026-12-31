@@ -1,15 +1,15 @@
 /**
- * S2: извлечение ссылок на айтемы из выражений триггеров и формул
- * вычисляемых айтемов через API `core/lang` (S1). Новый синтаксис –
+ * Извлечение ссылок на айтемы из выражений триггеров и формул
+ * вычисляемых айтемов через API `core/lang`. Новый синтаксис –
  * history-функции с запросом `/host/key` (в т.ч. внутри math-функций);
  * старый (≤5.2) – `{host:key.func()}` и функция формулы `last(host:key)`.
  *
- * Позиции в результатах – координаты документа: диапазоны S1 сдвинуты на
+ * Позиции в результатах – координаты документа: диапазоны `core/lang` сдвинуты на
  * начало значения поля. Пустой хост формулы (`//key`) – текущий шаблон;
  * хост-макрос (`{HOST.HOST}`) – не ссылка на файл (пропуск).
  */
 import type { ExpressionItemRef } from './types';
-import type { ExprToken, HistParam, LegacyToken, QueryInfo } from '../../../docs/contracts/lang';
+import type { ExprToken, HistParam, LegacyToken, QueryInfo } from '../../contracts/lang';
 import { parseExpression, parseLegacyExpression } from '../lang';
 
 export interface ExpressionRefOptions {

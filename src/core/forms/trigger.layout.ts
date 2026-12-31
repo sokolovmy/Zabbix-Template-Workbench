@@ -1,5 +1,5 @@
 /**
- * Раскладка формы Trigger (карточка F1, сессия trigger): только данные.
+ * Раскладка формы Trigger: только данные.
  *
  * Порядок строк – ровно как в PHP-форме `ui/app/views/trigger.edit.php`
  * (партиалы `trigger.edit.trigger.tab.php`, `configuration.tags.tab.php`,
@@ -10,7 +10,7 @@
  * big → full).
  *
  * Строки, которых нет в файле шаблона (Parent triggers, Discovered by,
- * Create enabled/Enabled, кнопки), перечислены в `docs/forms/trigger.md`;
+ * Create enabled/Enabled, кнопки), перечислены в `test/reference/forms/trigger.md`;
  * здесь их нет. Один `path` может стоять в нескольких строках — показывает
  * строго одна (см. `visibleIf`).
  */
@@ -21,7 +21,7 @@ import type {
   FormTab,
   TableColumn,
   VisibleCondition,
-} from '../../../docs/contracts/view';
+} from '../../contracts/view';
 
 const RECOVERY_MODE_OPTIONS: FormOption[] = [
   { value: 'EXPRESSION', label: 'Expression' },

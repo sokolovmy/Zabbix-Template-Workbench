@@ -1,5 +1,5 @@
 /**
- * Ядро правок (контракт W1; XML – W2): минимальные текстовые правки XML-документа.
+ * Ядро правок (контракт): минимальные текстовые правки XML-документа.
  *
  * Правка – хирургическая замена диапазона исходного текста: всё вне затронутых
  * диапазонов (пролог, комментарии, отступы, сущности) сохраняется байт в байт.
@@ -16,15 +16,10 @@
  *   дефолт схемы при отсутствующем теге не записывается.
  */
 import { xmlItemName } from '../form/locate';
-import type {
-  AstEntryNode,
-  AstMappingNode,
-  AstNode,
-  AstScalarNode,
-} from '../../../docs/contracts/ast';
-import type { EditOp, EditOptions, EditResult, EditValue } from '../../../docs/contracts/edit';
-import type { Rule } from '../../../docs/contracts/diagnostics';
-import { XML as XMLFlags } from '../../../docs/contracts/diagnostics';
+import type { AstEntryNode, AstMappingNode, AstNode, AstScalarNode } from '../../contracts/ast';
+import type { EditOp, EditOptions, EditResult, EditValue } from '../../contracts/edit';
+import type { Rule } from '../../contracts/diagnostics';
+import { XML as XMLFlags } from '../../contracts/diagnostics';
 import { parseXml } from '../parse/xml';
 import { isSupportedVersion } from '../versions';
 import {

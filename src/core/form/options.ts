@@ -1,12 +1,12 @@
 /**
- * Динамические опции форм (карточка F2): разрешение `optionSource` (контракт
- * F1) по данным документа. Чистая функция: текст → опции.
+ * Динамические опции форм: разрешение `optionSource` (см.
+ * `contracts/view.ts`) по данным документа. Чистая функция: текст → опции.
  *
  * Источники, которые берутся из файла: items, valuemaps, templates,
  * host-groups, triggers. Перечисления (inventory-fields, telemetry-columns) –
  * статические списки Zabbix.
  */
-import type { FormOption, OptionSource } from '../../../docs/contracts/view';
+import type { FormOption, OptionSource } from '../../contracts/view';
 import { parseDocument } from '../document';
 import { locateObjects } from './locate';
 

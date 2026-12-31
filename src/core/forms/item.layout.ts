@@ -1,5 +1,5 @@
 /**
- * Раскладка формы Item (карточка F1, первая сессия): только данные.
+ * Раскладка формы Item (карточка, первая сессия): только данные.
  *
  * Порядок строк – ровно как в PHP-форме `ui/app/views/item.edit.php`
  * (партиалы `item.edit.item.tab.php`, `configuration.tags.tab.php`,
@@ -9,7 +9,7 @@
  * и ширины – как в Zabbix (tiny/small → small, big → full).
  *
  * Строки, которых нет в файле шаблона (delay_flex, show_inherited_tags и
- * прочие runtime-строки), перечислены в `docs/forms/item.md`; здесь их нет.
+ * прочие runtime-строки), перечислены в `test/reference/forms/item.md`; здесь их нет.
  * Один `path` может стоять в нескольких строках (params, authtype, username,
  * password) – показывает строго одна (см. `visibleIf`).
  */
@@ -19,7 +19,7 @@ import type {
   FormRow,
   TableColumn,
   VisibleCondition,
-} from '../../../docs/contracts/view';
+} from '../../contracts/view';
 import {
   telemetryAggregatedColumns,
   telemetryConditionColumns,

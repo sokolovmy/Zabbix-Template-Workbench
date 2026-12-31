@@ -1,7 +1,7 @@
 /**
- * F4: каскадное удаление объектов шаблона (контракт `docs/contracts/delete.ts`).
+ * Каскадное удаление объектов шаблона (контракт `src/contracts/delete.ts`).
  *
- * План строится обходом документа (P1/V1) и индексами ссылок в духе S2:
+ * План строится обходом документа и индексами ссылок в духе `core/semantic`:
  * объект удаляется, только если без удалённого он невозможен (`master_item`,
  * `parent_discovery_rule`, выражения триггеров, графи без элементов); иначе
  * снимается сама ссылка (`dependencies`, `valuemap`, элементы графиков и осей,
@@ -21,10 +21,10 @@ import type {
   DeletePlanFormula,
   DeletePlanModification,
   DeleteTarget,
-} from '../../../docs/contracts/delete';
-import type { EditOp, EditPath } from '../../../docs/contracts/edit';
-import type { RefRange } from '../../../docs/contracts/refs';
-import type { ValueMapNode, ValueNode } from '../../../docs/contracts/diagnostics';
+} from '../../contracts/delete';
+import type { EditOp, EditPath } from '../../contracts/edit';
+import type { RefRange } from '../../contracts/refs';
+import type { ValueMapNode, ValueNode } from '../../contracts/diagnostics';
 import { fullExpression } from '../form/dependencies';
 import { parseDocument } from '../document';
 import { valueFromAst } from '../rules/ast';
@@ -239,7 +239,7 @@ class Walker {
     return entries;
   }
 
-  /** Ссылки на айтемы из поля-выражения/формулы (как S2: исходный контент). */
+  /** Ссылки на айтемы из поля-выражения/формулы (как `core/semantic`: исходный контент). */
   private exprRefs(
     map: ValueMapNode,
     field: string,
@@ -1182,8 +1182,11 @@ export function planDeletion(text: string, version: string, target: DeleteTarget
         for (const o of table.byParent.get(ref) ?? []) {
           addDeleted(o);
         }
+        // Триггер внутри удаляемого узла исчезает вместе с ним, даже без ссылки на
+        // ключ (≤5.2: `{last()}`), и зависимости на него тоже надо снять.
+        const nested = (path: EditPath): boolean => obj.editPath.every((seg, i) => seg === path[i]);
         for (const t of table.triggers) {
-          if (!deleted.has(t.id) && t.itemRefs !== undefined && t.itemRefs.has(ref)) {
+          if (!deleted.has(t.id) && (t.itemRefs?.has(ref) === true || nested(t.editPath))) {
             addDeleted(t);
           }
         }

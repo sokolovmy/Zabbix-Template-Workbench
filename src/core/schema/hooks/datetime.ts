@@ -2,7 +2,7 @@
  * Порт `validateDateTime@30cd2fc6` (C50, карточка V3): формат тега `date`
  * (`YYYY-MM-DDThh:mm:ssZ`); схемы 5.0–6.2 (в 6.4 тег `date` удалён).
  */
-import type { HookApi, ValueMapNode, ValueNode } from '../../../../docs/contracts/diagnostics';
+import type { HookApi, ValueMapNode, ValueNode } from '../../../contracts/diagnostics';
 
 const DATE_RE =
   /^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[01])T(2[0-3]|[01][0-9]):[0-5][0-9]:[0-5][0-9]Z$/;

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AstNode } from '../../docs/contracts/ast';
-import type { Rule, ValueMapNode } from '../../docs/contracts/diagnostics';
-import { XML } from '../../docs/contracts/diagnostics';
-import type { EditOp, EditPath, EditValue } from '../../docs/contracts/edit';
+import type { AstNode } from '../../src/contracts/ast';
+import type { Rule, ValueMapNode } from '../../src/contracts/diagnostics';
+import { XML } from '../../src/contracts/diagnostics';
+import type { EditOp, EditPath, EditValue } from '../../src/contracts/edit';
 import { applyEdits } from '../../src/core/edit';
 import { parseJson } from '../../src/core/parse/json';
 import { valueFromAst } from '../../src/core/rules/ast';

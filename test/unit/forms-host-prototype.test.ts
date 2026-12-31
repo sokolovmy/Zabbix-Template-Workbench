@@ -1,13 +1,13 @@
 /**
- * Тесты раскладки формы Host prototype (карточка F1, сессия Y5).
+ * Тесты раскладки формы Host prototype.
  *
  * Источники проверки:
  * - schemas/8.2.json – покрытие: каждое поле ветки host_prototype есть в
- *   раскладке или в явном списке исключений (docs/forms/host-prototype.md).
- * - docs/forms/host-prototype.md – соответствие порядка, подписей и атрибутов.
- * - R0 для host prototype не снимается (`docs/ui-reference/host-prototype-*.html`
- *   отсутствуют) – проверка подписей как подпоследовательности R0 не
- *   выполняется (см. docs/forms/host-prototype.md, «Строки формы, которых нет
+ *   раскладке или в явном списке исключений (test/reference/forms/host-prototype.md).
+ * - test/reference/forms/host-prototype.md – соответствие порядка, подписей и атрибутов.
+ * - Эталон интерфейса для host prototype не снимается (`test/reference/ui/host-prototype-*.html`
+ *   отсутствуют) – проверка подписей как подпоследовательности эталона не
+ *   выполняется (см. test/reference/forms/host-prototype.md, «Строки формы, которых нет
  *   в схеме» и комментарий в describe ниже).
  * - Видимость: переключатель `custom_interfaces` (условие `if` схемы для
  *   `interfaces`) + «не более одной видимой строки на путь на вкладку».
@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hostPrototypeLayout } from '../../src/core/forms/host-prototype.layout';
 import { evaluateVisible } from '../../src/core/forms/visibility';
-import type { FormRow, FormValue } from '../../docs/contracts/view';
+import type { FormRow, FormValue } from '../../src/contracts/view';
 
 const ROOT = process.cwd();
 
@@ -146,7 +146,7 @@ describe('host prototype layout — coverage of schema 8.2', () => {
 });
 
 function parseMdRowTables(): Map<string, string[][]> {
-  const md = readFileSync(join(ROOT, 'docs', 'forms', 'host-prototype.md'), 'utf8');
+  const md = readFileSync(join(ROOT, 'test', 'reference', 'forms', 'host-prototype.md'), 'utf8');
   const tables = new Map<string, string[][]>();
   let current: string | null = null;
   for (const line of md.split('\n')) {
@@ -170,7 +170,7 @@ function parseMdRowTables(): Map<string, string[][]> {
   return tables;
 }
 
-describe('host prototype layout — docs/forms/host-prototype.md conformance', () => {
+describe('host prototype layout — test/reference/forms/host-prototype.md conformance', () => {
   const tables = parseMdRowTables();
 
   it('documents the same tabs in the same order', () => {
@@ -200,10 +200,10 @@ describe('host prototype layout — docs/forms/host-prototype.md conformance', (
 });
 
 describe('host prototype layout — R0 reference labels', () => {
-  it.skip('label subsequence test is not applicable (no docs/ui-reference/host-prototype-*.html)', () => {
+  it.skip('label subsequence test is not applicable (no test/reference/ui/host-prototype-*.html)', () => {
     // R0-захват формы host prototype не снимается: эталона нет, проверка
-    // подписей как подпоследовательности R0 невозможна. Дубликаты подписей
-    // контролируются тестом соответствия docs/forms/host-prototype.md.
+    // подписей как подпоследовательности эталона невозможна. Дубликаты подписей
+    // контролируются тестом соответствия test/reference/forms/host-prototype.md.
   });
 });
 

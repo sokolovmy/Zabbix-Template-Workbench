@@ -1,4 +1,4 @@
-import type { EvaluateVisible, FormValue, VisibleCondition } from '../../../docs/contracts/view';
+import type { EvaluateVisible, FormValue, VisibleCondition } from '../../contracts/view';
 
 function scalar(value: FormValue | undefined): string | null {
   if (value === undefined || value === null) {

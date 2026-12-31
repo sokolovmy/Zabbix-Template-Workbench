@@ -6,8 +6,8 @@ import type {
   ValueMapNode,
   ValueNode,
   ValueScalar,
-} from '../../docs/contracts/diagnostics';
-import { XML } from '../../docs/contracts/diagnostics';
+} from '../../src/contracts/diagnostics';
+import { XML } from '../../src/contracts/diagnostics';
 import { validateRules } from '../../src/core/rules/engine';
 import { V2_VERSIONS, V3_VERSIONS, schemaHookIds, schemaHooks } from '../../src/core/schema/hooks';
 import { getMapElementsExtendedRules, requiredMapElement } from '../../src/core/schema/hooks/maps';

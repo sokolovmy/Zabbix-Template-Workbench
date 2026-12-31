@@ -1,7 +1,7 @@
 /**
- * F3: обновление ссылок при переименовании (контракт `docs/contracts/rename.ts`).
+ * Обновление ссылок при переименовании (контракт `src/contracts/rename.ts`).
  *
- * Индекс (S2) строится по исходному тексту – до правок полей; замены
+ * Индекс строится по исходному тексту – до правок полей; замены
  * возвращаются в его координатах UTF-16, поэтому extension layer добавляет их
  * в тот же `WorkspaceEdit`, что и `EditResult.replacements` (один Ctrl+Z).
  * В выражениях/формулах меняется только нужная часть по позициям парсера
@@ -9,16 +9,16 @@
  * шаблон, его переименование текст выражения не меняет. Модуль не зависит от
  * vscode API и не мутирует вход.
  */
-import type { AstNode } from '../../../docs/contracts/ast';
+import type { AstNode } from '../../contracts/ast';
 import { parseDocument } from '../document';
-import type { Reference, RefRange } from '../../../docs/contracts/refs';
+import type { Reference, RefRange } from '../../contracts/refs';
 import type {
   RenameChange,
   RenamePlan,
   RenamePlanOptions,
   RenameSkipped,
   RenameUpdate,
-} from '../../../docs/contracts/rename';
+} from '../../contracts/rename';
 import { buildReferenceIndex } from '../semantic';
 
 function intersects(a: RefRange, b: RefRange): boolean {
@@ -121,7 +121,7 @@ function updateFor(ref: Reference, change: RenameChange): RenameUpdate | 'no-pos
 }
 
 /**
- * Подобрать замены ссылок под переименования: индекс S2 по `text`, для каждой
+ * Подобрать замены ссылок под переименования: индекс `core/semantic` по `text`, для каждой
  * совпавшей ссылки – диапазон и новый текст. Пересекающиеся с `opts.occupied`
  * и уже подобранными замены – в `skipped: conflict`; совпавшие ссылки без
  * позиции меняемой части – `skipped: no-position`.

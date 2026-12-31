@@ -6,13 +6,8 @@
  * `validateAuthType`/`getAuthTypeExtendedRules`, `validateMasterItem`,
  * `itemFilterImport`.
  */
-import type {
-  HookApi,
-  Rule,
-  ValueMapNode,
-  ValueNode,
-} from '../../../../docs/contracts/diagnostics';
-import { XML } from '../../../../docs/contracts/diagnostics';
+import type { HookApi, Rule, ValueMapNode, ValueNode } from '../../../contracts/diagnostics';
+import { XML } from '../../../contracts/diagnostics';
 import { AUTH_NAME, AUTH_VALUE, ITEM_TYPE } from './constants';
 import { emptyMap, eq, hasKey, scalarAt, strAt } from './php';
 

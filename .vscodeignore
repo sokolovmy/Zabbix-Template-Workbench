@@ -11,7 +11,6 @@
 .vscode/
 .vscode-test/
 .zabbix/
-docs/
 scripts/
 test/
 node_modules/
@@ -40,3 +39,4 @@ vitest.host.config.mts
 .zabbix/**
 .zabbix-*/**
 zabbix-versions.json
+README.md

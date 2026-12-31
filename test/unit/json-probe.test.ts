@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AstNode, ScalarValue } from '../../docs/contracts/ast';
+import type { AstNode, ScalarValue } from '../../src/contracts/ast';
 import { parseJson } from '../../src/core/parse/json';
 
 type Comparable = [string, unknown];

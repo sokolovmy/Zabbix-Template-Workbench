@@ -1,5 +1,5 @@
 /**
- * Генерация выходов каскадных удалений для проверки эталоном (F4).
+ * Генерация выходов каскадных удалений для проверки эталоном.
  * Запуск: node dist/delete-oracle.js <outDir>
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';

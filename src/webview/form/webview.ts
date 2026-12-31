@@ -1,15 +1,16 @@
 /// <reference lib="dom" />
 /**
- * Webview панели «Свойства» (карточка F2): рендер формы по раскладке
- * (контракт F1, рендерер D1b) и обмен сообщениями с extension (контракт
+ * Webview панели «Свойства»: рендер формы по раскладке
+ * (контракт, рендерер формы) и обмен сообщениями с extension (контракт
  * `view.ts`).
  *
  * Изменения контролов отправляются сообщением `edit` (путь + значение);
- * extension ведёт черновик и применяет его в документ одним `WorkspaceEdit`.
+ * extension сразу записывает правку в документ. Набранное в текстовом поле
+ * уходит после выхода из поля (или Enter / Ctrl+S).
  * Webview не пишет в документ напрямую и не шлёт `edit` в ответ на `state`
  * (только перерисовка) – циклов синхронизации нет.
  *
- * H2: поля с вложенным кодом – редакторы CodeMirror (`editors.ts`).
+ * Поля с вложенным кодом – редакторы CodeMirror (`editors.ts`).
  * Сообщения `state` при том же узле, раскладке и наборе видимых строк
  * обрабатываются мягко: значения контролов и документы редакторов
  * обновляются на месте (программно, без `edit`); иначе – полная
@@ -48,7 +49,7 @@ import type {
   FormValue,
   OptionSource,
   WebviewMessage,
-} from '../../../docs/contracts/view';
+} from '../../contracts/view';
 import {
   bindEnlargeButtons,
   closeEnlargeOverlays,
@@ -82,7 +83,7 @@ let currentVersion: string | null = null;
 let rowsById: Map<string, FormRow> = new Map();
 let pendingOptions: Map<number, (opts: FormOption[]) => void> = new Map();
 let optionsSeq = 1;
-/** H2: редакторы кода по путям полей (мягкая синхронизация `state`). */
+/** Редакторы кода по путям полей (мягкая синхронизация `state`). */
 let codeEditors: Map<string, EditorView> = new Map();
 /** Выбранная вкладка: переживает перерисовки (нет в раскладке – первая). */
 let activeTab: string | null = null;
@@ -912,12 +913,12 @@ function tableShape(value: FormValue | undefined): string {
 const sameTableShape = (a: Record<string, FormValue>, b: Record<string, FormValue>): boolean =>
   tableShape(a) === tableShape(b);
 
-/** H2: одинаковый набор id строк (порядок – как в раскладке). */
+/** Одинаковый набор id строк (порядок – как в раскладке). */
 const sameIds = (a: string[], b: string[]): boolean =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
 /**
- * H2: мягкое обновление – если узел, раскладка и версия не изменились и
+ * Мягкое обновление – если узел, раскладка и версия не изменились и
  * набор видимых строк тот же, значения контролов и документы редакторов
  * обновляются на месте (программно, без `edit`); иначе – полная перерисовка
  * с монтажом редакторов заново.
@@ -1087,7 +1088,7 @@ const onFailChecked = (value: FormValue | undefined): boolean => {
   return text !== '' && text !== '0' && text !== 'ORIGINAL_ERROR';
 };
 
-/** H2: обновление значений контролов на месте (мягкое обновление `state`). */
+/** Обновление значений контролов на месте (мягкое обновление `state`). */
 function applyValuesInPlace(root: HTMLElement, values: Record<string, FormValue>): void {
   passCache = { rows: new Map(), locs: new Map() };
   try {
@@ -1208,7 +1209,7 @@ function applyOptionsResult(msg: Extract<ExtensionMessage, { type: 'options-resu
 function applyDiagnostics(msg: Extract<ExtensionMessage, { type: 'diagnostics' }>): void {
   if (!root) return;
   const byPath = new Map(msg.entries.map((e) => [e.path, e]));
-  // H2: у полей-редакторов значение носит textarea-фолбэк (скрыт), поэтому
+  // У полей-редакторов значение носит textarea-фолбэк (скрыт), поэтому
   // класс ошибки получаем и на контейнере `.zbx-code-field` (видимая рамка).
   root.querySelectorAll<HTMLElement>('[name], .zbx-code-field[data-path]').forEach((el) => {
     if (tableOf(el) !== null) return; // `name` ячеек относительный – не путь поля
@@ -1315,7 +1316,7 @@ if (root) {
     if (target.closest('[data-blank]')) return; // пустая строка пишется по change
     handleChange(e);
   });
-  // H2: «Открыть крупно» – оверлей с большим редактором того же поля
+  // «Открыть крупно» – оверлей с большим редактором того же поля
   // (слушатель на корне живёт между перерисовками, вешается один раз).
   bindEnlargeButtons(root, () => ({
     nonce: cspNonce(),

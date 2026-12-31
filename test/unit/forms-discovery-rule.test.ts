@@ -1,14 +1,14 @@
 /**
- * Тесты раскладки формы Discovery rule / Discovery prototype (карточка F1,
+ * Тесты раскладки формы Discovery rule / Discovery prototype (карточка,
  * сессия Y5).
  *
  * Источники проверки:
  * - schemas/8.2.json – покрытие: каждое поле схемы есть в раскладке или в
- *   явном списке исключений (docs/forms/discovery-rule.md, раздел «Поля схемы
+ *   явном списке исключений (test/reference/forms/discovery-rule.md, раздел «Поля схемы
  *   без строки»). Пути – относительные корня объекта правила обнаружения.
- * - docs/forms/discovery-rule.md – соответствие порядка, подписей и атрибутов
+ * - test/reference/forms/discovery-rule.md – соответствие порядка, подписей и атрибутов
  *   строк (все вкладки базового вида; прототип – отдельная секция md).
- * - docs/ui-reference/discovery-rule.html (R0) – подписи строк как
+ * - test/reference/ui/discovery-rule.html – подписи строк как
  *   подпоследовательность (только для базового вида; для прототипа эталона нет).
  * - CItemData::fieldSwitchingConfiguration(['is_discovery_rule' => true]) (PHP)
  *   и условия `if` схемы 8.2 – матрица видимости по типам.
@@ -21,7 +21,7 @@ import {
   discoveryPrototypeLayout,
 } from '../../src/core/forms/discovery-rule.layout';
 import { evaluateVisible } from '../../src/core/forms/visibility';
-import type { FormLayout, FormRow, FormValue, TableColumn } from '../../docs/contracts/view';
+import type { FormLayout, FormRow, FormValue, TableColumn } from '../../src/contracts/view';
 
 const ROOT = process.cwd();
 
@@ -105,7 +105,7 @@ function layoutCoveragePaths(layout: FormLayout): Set<string> {
   return covered;
 }
 
-// Явный список исключений из docs/forms/discovery-rule.md («Поля схемы без
+// Явный список исключений из test/reference/forms/discovery-rule.md («Поля схемы без
 // строки»). `discover` исключается только у базового вида: чекбокс «Discover»
 // в PHP только у прототипа (lldrule.edit.prototype.tab.php), а в схеме поле
 // есть лишь при parent_discovery_rule.
@@ -183,7 +183,7 @@ describe('discovery-prototype layout — coverage of schema 8.2', () => {
 });
 
 function parseMdRowTables(): Map<string, string[][]> {
-  const md = readFileSync(join(ROOT, 'docs', 'forms', 'discovery-rule.md'), 'utf8');
+  const md = readFileSync(join(ROOT, 'test', 'reference', 'forms', 'discovery-rule.md'), 'utf8');
   const tables = new Map<string, string[][]>();
   let current: string | null = null;
   for (const line of md.split('\n')) {
@@ -207,7 +207,7 @@ function parseMdRowTables(): Map<string, string[][]> {
   return tables;
 }
 
-describe('discovery-rule layout — docs/forms/discovery-rule.md conformance', () => {
+describe('discovery-rule layout — test/reference/forms/discovery-rule.md conformance', () => {
   const tables = parseMdRowTables();
 
   it('documents the same tabs in the same order', () => {
@@ -264,7 +264,7 @@ describe('discovery-prototype layout — structure and docs', () => {
   });
 
   it('documents the discover row in the prototype section of the md', () => {
-    const md = readFileSync(join(ROOT, 'docs', 'forms', 'discovery-rule.md'), 'utf8');
+    const md = readFileSync(join(ROOT, 'test', 'reference', 'forms', 'discovery-rule.md'), 'utf8');
     const section = md.split('## Discovery prototype')[1] ?? '';
     const row = section
       .split('\n')
@@ -298,7 +298,10 @@ function extractLabels(html: string): string[] {
 }
 
 describe('discovery-rule layout — R0 reference labels', () => {
-  const refHtml = readFileSync(join(ROOT, 'docs', 'ui-reference', 'discovery-rule.html'), 'utf8');
+  const refHtml = readFileSync(
+    join(ROOT, 'test', 'reference', 'ui', 'discovery-rule.html'),
+    'utf8',
+  );
   const refLabels = extractLabels(refHtml);
 
   it('captured the discovery rule form at all', () => {

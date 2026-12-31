@@ -1,8 +1,8 @@
 /**
- * S2: внутренние типы прохода – ссылка до проставления пути и запись об
+ * Внутренние типы прохода – ссылка до проставления пути и запись об
  * поле `uuid` (значение, позиция, namespace для проверки дубликатов).
  */
-import type { ReferenceKind, ReferenceTarget, RefRange } from '../../../docs/contracts/refs';
+import type { ReferenceKind, ReferenceTarget, RefRange } from '../../contracts/refs';
 
 /** Ссылка без пути (путь проставляет обход в `collect.ts`). */
 export interface PendingReference {

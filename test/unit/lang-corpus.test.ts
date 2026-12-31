@@ -1,5 +1,5 @@
 /**
- * S1, критерий готовности: «на официальных шаблонах нет ни одной ошибки
+ * Требование: «на официальных шаблонах нет ни одной ошибки
  * разбора». Корпус `test/fixtures/corpus/<версия>/src/` – оригинальные
  * шаблоны Zabbix 6.0–8.2 (новый синтаксис выражений). Из каждого файла
  * извлекаются ключи айтемов, выражения/выражения восстановления триггеров
@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AstNode } from '../../docs/contracts/ast';
+import type { AstNode } from '../../src/contracts/ast';
 import { parseYaml } from '../../src/core/parse/yaml';
 import { parseExpression, parseItemKey } from '../../src/core/lang';
 

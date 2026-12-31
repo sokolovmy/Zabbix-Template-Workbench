@@ -1,14 +1,14 @@
 /**
- * D1b: моки значений формы Item для предпросмотра и структурного теста.
+ * Моки значений формы Item для предпросмотра и структурного теста.
  *
- * Данные – ровно как в эталоне `docs/ui-reference/item-*.html` (capture
+ * Данные – ровно как в эталоне `test/reference/ui/item-*.html` (capture
  * Zabbix 8.2.0alpha1): айтем «Available memory», ключ
  * `vm.memory.size[available]`, тип Zabbix agent (ZABBIX_PASSIVE),
  * `value_type` UNSIGNED, тег component=memory, без preprocessing-шагов и без
  * выбранной value map. Структурный тест (`test/forms/structure.spec.ts`)
  * сравнивает отрендеренную форму с эталоном для этих же значений.
  */
-import type { FormOption, FormValue } from '../../../docs/contracts/view';
+import type { FormOption, FormValue } from '../../contracts/view';
 
 /** Значения по путям схемы (относительно корня айтема). */
 export const itemMock: Record<string, FormValue> = {

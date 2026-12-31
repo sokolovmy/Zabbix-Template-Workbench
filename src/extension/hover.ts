@@ -1,10 +1,10 @@
 /**
- * VS Code hover provider для Zabbix-шаблонов (карточка E2).
+ * VS Code hover provider для Zabbix-шаблонов.
  * Показывает метаданные полей из `metadata/fields.json`.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { FieldMetadata, LoadFieldMetadata } from '../../docs/contracts/complete';
+import type { FieldMetadata, LoadFieldMetadata } from '../contracts/complete';
 import { loadFieldMetadata } from '../core/complete';
 import { parseDocument, DOCUMENT_SELECTOR } from '../core/document';
 

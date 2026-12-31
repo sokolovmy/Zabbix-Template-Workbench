@@ -8,7 +8,7 @@
  * одним сообщением `edit` (путь `top`), так что в документ уходит вся
  * таблица целиком, как и в остальной модели черновика.
  */
-import type { FormValue } from '../../../docs/contracts/view';
+import type { FormValue } from '../../contracts/view';
 
 type Obj = { [key: string]: FormValue };
 

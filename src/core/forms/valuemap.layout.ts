@@ -1,5 +1,5 @@
 /** Формы глобальных value maps (Zabbix 5.0/5.2). */
-import type { FormLayout, FormRow, TableColumn } from '../../../docs/contracts/view';
+import type { FormLayout, FormRow, TableColumn } from '../../contracts/view';
 
 const name: TableColumn = { label: 'Name', path: 'name', control: 'text', required: true };
 const mappings: TableColumn = {

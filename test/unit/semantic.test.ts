@@ -1,13 +1,13 @@
 /**
- * S2: юнит-тесты семантического прохода `core/semantic` – индекс ссылок,
+ * Юнит-тесты семантического прохода `core/semantic` – индекс ссылок,
  * разрешение в пределах файла, формат и уникальность UUID. Синтетические
  * шаблоны (корпус 6.0+ покрыт в `semantic-corpus.test.ts`).
  */
 import { describe, expect, it } from 'vitest';
 import { parseYaml } from '../../src/core/parse/yaml';
 import { analyzeSemantics, buildReferenceIndex } from '../../src/core/semantic';
-import type { Reference } from '../../docs/contracts/refs';
-import type { Diagnostic } from '../../docs/contracts/diagnostics';
+import type { Reference } from '../../src/contracts/refs';
+import type { Diagnostic } from '../../src/contracts/diagnostics';
 
 /**
  * Валидный UUIDv4: 32 hex, символ 12 – «4» (версия), символ 16 – «8» (вариант).

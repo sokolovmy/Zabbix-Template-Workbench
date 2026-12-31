@@ -36,7 +36,7 @@ const testsConfig = {
   external: ['vscode', 'mocha', '@vscode/test-electron'],
 };
 
-// F2: бандл webview панели «Свойства» (рендерер D1b + обмен сообщениями).
+// Бандл webview панели «Свойства» (рендерер формы + обмен сообщениями).
 const webviewConfig = {
   bundle: true,
   platform: 'browser',

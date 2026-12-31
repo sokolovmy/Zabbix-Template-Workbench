@@ -1,5 +1,5 @@
 /**
- * D1c: мок сценария предпросмотра – Dependent item с вложенными блоками
+ * Мок сценария предпросмотра – Dependent item с вложенными блоками
  * вместо диалогов: master item (multiselect с поиском), два шага
  * препроцессинга (первый без Custom on fail – блок свёрнут, второй с
  * CUSTOM_ERROR – блок раскрыт на месте).
@@ -13,7 +13,7 @@
  * «Linux::Interface protocol types»). Значения `error_handler` – имена
  * констант схемы 8.2 (ORIGINAL_ERROR/DISCARD_VALUE/CUSTOM_VALUE/CUSTOM_ERROR).
  */
-import type { FormOption, FormValue } from '../../../docs/contracts/view';
+import type { FormOption, FormValue } from '../../contracts/view';
 
 /** Значения по путям схемы (относительно корня айтема). */
 export const itemMockD1c: Record<string, FormValue> = {
@@ -44,7 +44,7 @@ export const itemMockD1c: Record<string, FormValue> = {
 };
 
 /**
- * Опции для `optionSource`-строк сценария D1c: ключи айтемов и имена value
+ * Опции для `optionSource`-строк сценария предпросмотра: ключи айтемов и имена value
  * maps того же шаблона (в настоящем webview список приходит сообщением
  * `options-result`, контракт `view.ts`).
  */

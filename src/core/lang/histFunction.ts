@@ -7,7 +7,7 @@
  * функция целиком не разбирается; восстановление после ошибок делает
  * внешний парсер выражения.
  */
-import type { HistParam, MacroResult } from '../../../docs/contracts/lang';
+import type { HistParam, MacroResult } from '../../contracts/lang';
 import { strtrPairs } from './php';
 import { parseNumber } from './number';
 import { parsePeriod } from './interval';

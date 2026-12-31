@@ -1,5 +1,5 @@
 /**
- * F4: юнит-тесты каскадного удаления (`core/delete`).
+ * Юнит-тесты каскадного удаления (`core/delete`).
  * Критерий карточки: после любого удаления файл проходит эталон
  * (схема V1 – `validateDocumentCore`) и не содержит висячих ссылок
  * (повторный семантический проход – ноль `reference-unresolved`, кроме
@@ -14,8 +14,8 @@ import { planDeletion } from '../../src/core/delete';
 import { analyzeSemantics } from '../../src/core/semantic';
 import { validateDocumentCore } from '../../src/extension/diagnostics';
 import { buildModel } from '../../src/core/model/model';
-import type { EditResult } from '../../docs/contracts/edit';
-import type { DeletePlan } from '../../docs/contracts/delete';
+import type { EditResult } from '../../src/contracts/edit';
+import type { DeletePlan } from '../../src/contracts/delete';
 
 const SCHEMAS = join(process.cwd(), 'schemas');
 const CORPUS = join(process.cwd(), 'test', 'fixtures', 'corpus');
@@ -152,7 +152,7 @@ describe('planDeletion: айтем', () => {
 
   it('leaves no dangling references except computed formulas', () => {
     const { text } = expectClean(ITEM_FIXTURE, '8.2', v4(4));
-    // формула вычисляемого айтема – единственная висячая ссылка (карточка F4:
+    // формула вычисляемого айтема – единственная висячая ссылка (карточка:
     // только перечисляется, импорт не ломает)
     expect(unresolved(text, '8.2')).toEqual(['Cannot find item "used.item" on "T".']);
   });
@@ -598,7 +598,7 @@ describe('planDeletion: value map', () => {
         - value: '1'
           newvalue: Up
 `;
-    // S2 не индексирует глобальные value_maps и группы 5.0 – известные пробелы;
+    // `core/semantic` не индексирует глобальные value_maps и группы 5.0 – известные пробелы;
     // сверяем «до/после»: предупреждений о valuemap после удаления нет
     const before = unresolved(yaml, '5.0');
     const { plan, text } = expectClean(yaml, '5.0', 'valuemap::VM');

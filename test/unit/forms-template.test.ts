@@ -1,12 +1,12 @@
 /**
- * Тесты раскладки формы Template (карточка F1, сессия Y5).
+ * Тесты раскладки формы Template.
  *
  * Источники проверки:
  * - schemas/8.2.json – покрытие: каждое поле схемы есть в раскладке или в
- *   явном списке исключений (docs/forms/template.md, раздел «Поля схемы без
+ *   явном списке исключений (test/reference/forms/template.md, раздел «Поля схемы без
  *   строки»). Пути – относительные корня объекта шаблона (как в item-тесте).
- * - docs/forms/template.md – соответствие порядка, подписей и атрибутов строк.
- * - docs/ui-reference/template-Template.html (R0) – подписи строк как
+ * - test/reference/forms/template.md – соответствие порядка, подписей и атрибутов строк.
+ * - test/reference/ui/template-Template.html – подписи строк как
  *   подпоследовательность (захват содержит всю форму: все вкладки).
  * - PHP-форма template.edit.php не имеет переключателей видимости; сценарий
  *   один (все строки видимы), проверяется «не более одной строки на path».
@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { templateLayout } from '../../src/core/forms/template.layout';
 import { evaluateVisible } from '../../src/core/forms/visibility';
-import type { FormRow, FormValue, TableColumn } from '../../docs/contracts/view';
+import type { FormRow, FormValue, TableColumn } from '../../src/contracts/view';
 
 const ROOT = process.cwd();
 
@@ -90,7 +90,7 @@ function layoutCoveragePaths(): Set<string> {
   return covered;
 }
 
-// Явный список исключений из docs/forms/template.md («Поля схемы без строки»).
+// Явный список исключений из test/reference/forms/template.md («Поля схемы без строки»).
 const EXCLUDED_LEAVES = [
   'uuid',
   'wizard_ready',
@@ -136,7 +136,7 @@ describe('template layout — coverage of schema 8.2', () => {
 });
 
 function parseMdRowTables(): Map<string, string[][]> {
-  const md = readFileSync(join(ROOT, 'docs', 'forms', 'template.md'), 'utf8');
+  const md = readFileSync(join(ROOT, 'test', 'reference', 'forms', 'template.md'), 'utf8');
   const tables = new Map<string, string[][]>();
   let current: string | null = null;
   for (const line of md.split('\n')) {
@@ -160,7 +160,7 @@ function parseMdRowTables(): Map<string, string[][]> {
   return tables;
 }
 
-describe('template layout — docs/forms/template.md conformance', () => {
+describe('template layout — test/reference/forms/template.md conformance', () => {
   const tables = parseMdRowTables();
 
   it('documents the same tabs in the same order', () => {
@@ -201,7 +201,7 @@ function extractLabels(html: string): string[] {
 describe('template layout — R0 reference labels', () => {
   // Захват template-Template.html содержит всю форму (все вкладки).
   const refHtml = readFileSync(
-    join(ROOT, 'docs', 'ui-reference', 'template-Template.html'),
+    join(ROOT, 'test', 'reference', 'ui', 'template-Template.html'),
     'utf8',
   );
   const refLabels = extractLabels(refHtml);

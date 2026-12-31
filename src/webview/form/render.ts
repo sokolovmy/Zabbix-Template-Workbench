@@ -1,12 +1,12 @@
 /**
- * D1b: отрисовка раскладки формы (контракт `view.ts`) в HTML примитивами D1a.
- * D1c: вложенные блоки вместо диалогов Zabbix – выбор объекта с поиском
+ * Отрисовка раскладки формы (контракт `view.ts`) в HTML примитивами D1a.
+ * Вложенные блоки вместо диалогов Zabbix – выбор объекта с поиском
  * (multiselect), шаги препроцессинга строками, раскрывающимися на месте,
  * вложенные колонки `TableColumn.columns` и раскрывающиеся строки таблиц
  * (карточки overrides).
  *
  * Чистая функция: `FormLayout` + значения по путям → HTML-строка. Имена
- * классов – как в эталоне `docs/ui-reference/` (`.form-grid`,
+ * классов – как в эталоне `test/reference/ui/` (`.form-grid`,
  * `.form-field`, `.ui-tabs-nav`, `.table-forms-separator`,
  * `.element-table-add/remove`, `.preprocessing-list-item`,
  * `.multiselect-control`…), оформление – только `zbx-form.css`.
@@ -14,15 +14,10 @@
  * Видимость строки: `visibleIf` через `evaluateVisible` и `since` (строка
  * скрыта, если версия файла старьше). Строки без `path` – подпись без поля.
  * Все значения и подписи экранируются, поэтому результат безопасен для
- * вставки в webview (правило D1: никакого `innerHTML` с данными файла –
+ * вставки в webview (никакого `innerHTML` с данными файла –
  * рендерер не подставляет данные без экранирования).
  *
- * Не часть D1c (записано в `docs/handoff/D1c.md`): опции select'ов берутся
- * только из раскладки/`opts.options` (пустые опции – запрос в
- * `docs/handoff/D1-requests.md`); подключение раскрывающихся карточек
- * overrides ждёт раскладку discovery-rule (F1).
- *
- * H2: поля с вложенным кодом (`control: code`, `posts` при `post_type:
+ * Поля с вложенным кодом (`control: code`, `posts` при `post_type:
  * JSON`, `parameters` шагов JAVASCRIPT) рисуются плейсхолдером
  * `.zbx-code-field` (textarea-фолбэк + контейнер редактора + кнопка
  * «Открыть крупно»); CodeMirror монтируется в webview (`editors.ts`),
@@ -37,7 +32,7 @@ import type {
   FormValue,
   OptionSource,
   TableColumn,
-} from '../../../docs/contracts/view';
+} from '../../contracts/view';
 import { evaluateVisible } from '../../core/forms/visibility';
 import { formulaPreview, nextLabel } from '../../core/forms/overrides';
 import { codeLanguageFor, stepCodeLanguage, type CodeLanguage } from './codeLang';
@@ -60,9 +55,9 @@ export interface RenderOptions {
 }
 
 /**
- * H2: ширины полей – классами, а не инлайн-стилями: строгий CSP
+ * Ширины полей – классами, а не инлайн-стилями: строгий CSP
  * (properties.ts) блокирует атрибуты `style`. Ширины те же, что в Zabbix
- * (`ZBX_TEXTAREA_*_WIDTH`, решение D1a) – значения в `zbx-form.css`.
+ * (`ZBX_TEXTAREA_*_WIDTH`, решение по ширинам) – значения в `zbx-form.css`.
  */
 const widthClass = (row: FormRow): string =>
   row.width === undefined ? '' : ` zbx-width-${row.width}`;
@@ -72,10 +67,10 @@ const widthAttr = (row: FormRow): string =>
   row.width === undefined ? '' : ` class="zbx-width-${row.width}"`;
 
 /**
- * D1c: `optionSource`-строки, которые Zabbix рисует multiselect'ом с поиском
+ * `optionSource`-строки, которые Zabbix рисует multiselect'ом с поиском
  * (master item, value map, группа, шаблон, триггер). Остальные виды
  * (inventory-fields, telemetry-columns, macros) – нативный select, как z-select
- * в эталоне. Типы расходятся в `docs/forms/item.diff.md`.
+ * в эталоне. Типы расходятся в `test/reference/forms/item.diff.md`.
  */
 const OBJECT_OPTION_KINDS: ReadonlySet<OptionSource['kind']> = new Set([
   'items',
@@ -86,11 +81,11 @@ const OBJECT_OPTION_KINDS: ReadonlySet<OptionSource['kind']> = new Set([
 ]);
 
 /**
- * D1c: таблицы, которые Zabbix рисует списком шагов
+ * Таблицы, которые Zabbix рисует списком шагов
  * (`ui/app/partials/item.edit.preprocessing.tab.php`:
  * `ul.preprocessing-list` с карточками, раскрывающимися на месте).
- * Идентификатор строки в раскладках F1 стабилен (`preprocessing` у item и
- * item-prototype); решение – `docs/DECISIONS.md` (раздел D1c).
+ * Идентификатор строки в раскладках форм стабилен (`preprocessing` у item и
+ * item-prototype).
  */
 const STEP_LIST_ROW_IDS: ReadonlySet<string> = new Set(['preprocessing']);
 
@@ -252,13 +247,13 @@ const optionsOf = (row: FormRow, opts: RenderOptions): FormOption[] =>
   row.options ?? opts.options?.[row.id] ?? [];
 
 /**
- * D1c: выбор объекта с поиском – повторение multiselect Zabbix
+ * Выбор объекта с поиском – повторение multiselect Zabbix
  * (`.multiselect-control` > `.multiselect[data-field-type=multiselect]` +
  * выпадающий список `.multiselect-available`, эталон: master item и value
- * map в `docs/ui-reference/item-Item.html`). Выбранное значение – в скрытом
+ * map в `test/reference/ui/item-Item.html`). Выбранное значение – в скрытом
  * input по `path`, подпись – в видимом поле; список фильтрует JS webview
  * (предпросмотр: `preview.ts`). Кнопка Select и токен выбранного значения –
- * без расхождений см. `docs/forms/item.diff.md`.
+ * без расхождений см. `test/reference/forms/item.diff.md`.
  */
 function renderPicker(
   row: FormRow,
@@ -679,14 +674,14 @@ function renderTable(row: FormRow, values: Record<string, FormValue>): string {
 }
 
 /**
- * D1c: шаги препроцессинга – повторение `ul.preprocessing-list` из
+ * Шаги препроцессинга – повторение `ul.preprocessing-list` из
  * `ui/app/partials/item.edit.preprocessing.tab.php`: карточка шага
  * (`.preprocessing-step`: drag, `.step-name` select типа, `.step-parameters`,
  * `.step-on-fail` чекбокс, `.step-action` Remove) + блок `.on-fail-options`
  * (Custom on fail select + параметры), который раскрывается на месте по
  * чекбоксу (CSS `:has()`, без диалога). Кнопки Test/Test all steps не
- * показываются (правило D1). Шапка списка скрыта при 0 шагов, Add disabled –
- * как в эталоне `docs/ui-reference/item-Preprocessing.html`.
+ * показываются. Шапка списка скрыта при 0 шагов, Add disabled –
+ * как в эталоне `test/reference/ui/item-Preprocessing.html`.
  */
 /** Имя контрола параметра шага: `parameters[N]` (webview пишет в `parameters[N]` записи). */
 const paramName = (index: number): string => `parameters[${index}]`;
@@ -830,7 +825,7 @@ function renderStepList(
 }
 
 /**
- * H2: плейсхолдер редактора кода (webview монтирует CodeMirror в
+ * Плейсхолдер редактора кода (webview монтирует CodeMirror в
  * `.zbx-code-editor`, `editors.ts`). textarea – фолбэк без JS и носитель
  * значения для рендерера; кнопка «Открыть крупно» – оверлей с большим
  * редактором того же поля. Ширина – как у остальных полей строки.
@@ -856,7 +851,7 @@ function renderCodeField(
   );
 }
 
-/** H2: плейсхолдер редактора в ячейке шага препроцессинга (без кнопки). */
+/** Плейсхолдер редактора в ячейке шага препроцессинга (без кнопки). */
 function renderStepCellCode(
   column: TableColumn,
   record: Record<string, FormValue>,
@@ -1060,7 +1055,7 @@ function renderRow(
 }
 
 /**
- * H2: id видимых строк (те же условия, что у `renderFormHtml`) – webview
+ * Id видимых строк (те же условия, что у `renderFormHtml`) – webview
  * сравнивает их между сообщениями `state`: совпал набор – мягкое обновление
  * значений на месте, иначе полная перерисовка.
  */
@@ -1085,7 +1080,7 @@ export function visibleRowIds(
  * HTML формы: контейнер вкладок (`.table-forms-container` → `.ui-tabs-nav` +
  * `.ui-tabs-panel` → `.form-grid`), строки в порядке раскладки, видимые по
  * `visibleIf`/`since`. Секции без подписи (все текущие раскладки); подписи
- * секций (`FormSection.label !== null`) не рендерятся – в раскладках F1 их нет.
+ * секций (`FormSection.label !== null`) не рендерятся – в раскладках форм их нет.
  */
 export function renderFormHtml(
   layout: FormLayout,

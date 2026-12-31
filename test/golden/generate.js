@@ -16,7 +16,9 @@ const LIST = 4;
 const MAP = 2;
 
 const NEEDED = new Set(
-  'name key uuid host template macro expression type value item items graph_items groups group params color tag url steps step newvalue formulaid group_links group_link group'.split(' '),
+  'name key uuid host template macro expression type value item items graph_items groups group params color tag url steps step newvalue formulaid group_links group_link group'.split(
+    ' ',
+  ),
 );
 /** `authtype` элемента зависит от типа, в схеме это условие. */
 const AUTHTYPE = { HTTP_AGENT: ['NONE', 'BASIC', 'NTLM'], SSH: ['PASSWORD', 'PUBLIC_KEY'] };
@@ -36,9 +38,11 @@ const ONLY = {
   privatekey: ['SSH'],
   allowed_hosts: ['TRAP', 'HTTP_AGENT'],
   ...Object.fromEntries(
-    ('url query_fields posts status_codes follow_redirects post_type http_proxy headers timeout ' +
+    (
+      'url query_fields posts status_codes follow_redirects post_type http_proxy headers timeout ' +
       'retrieve_mode request_method output_format verify_peer verify_host ssl_cert_file ' +
-      'ssl_key_file ssl_key_password allow_traps')
+      'ssl_key_file ssl_key_password allow_traps'
+    )
       .split(' ')
       .map((f) => [f, f === 'timeout' ? ['HTTP_AGENT', 'SCRIPT', 'BROWSER'] : HTTP]),
   ),
@@ -58,7 +62,16 @@ const QUERY = [
   ['columns', [['column', [['column', 'MetricName']]]]],
   [
     'aggregated_columns',
-    [['aggregated_column', [['function', 'MAX'], ['column', 'Value'], ['alias', 'max_value']]]],
+    [
+      [
+        'aggregated_column',
+        [
+          ['function', 'MAX'],
+          ['column', 'Value'],
+          ['alias', 'max_value'],
+        ],
+      ],
+    ],
   ],
   [
     'filter',
@@ -66,7 +79,16 @@ const QUERY = [
       ['evaltype', 'AND_OR'],
       [
         'conditions',
-        [['condition', [['column', 'MetricName'], ['value', 'golden'], ['operator', 'EQUAL']]]],
+        [
+          [
+            'condition',
+            [
+              ['column', 'MetricName'],
+              ['value', 'golden'],
+              ['operator', 'EQUAL'],
+            ],
+          ],
+        ],
       ],
     ],
   ],
@@ -75,12 +97,27 @@ const NO_DELAY = ['TRAP', 'SNMP_TRAP', 'DEPENDENT'];
 
 /** Параметры шагов препроцессинга 5.0 (строки через `\n`). */
 const PARAMS = {
-  MULTIPLIER: '10', RTRIM: 'x', LTRIM: 'x', TRIM: 'x', REGEX: 'a(.)\n\\1',
-  XMLPATH: '/a', JSONPATH: '$.a', IN_RANGE: '1\n10', MATCHES_REGEX: 'a', NOT_MATCHES_REGEX: 'b',
-  CHECK_JSON_ERROR: '$.error', CHECK_XML_ERROR: '/error', CHECK_REGEX_ERROR: 'err(.)\n\\1',
-  DISCARD_UNCHANGED_HEARTBEAT: '1h', JAVASCRIPT: 'return value;', PROMETHEUS_PATTERN: 'up\n',
-  CSV_TO_JSON: ',\n"\n1', STR_REPLACE: 'a\nb',
-  SNMP_WALK_VALUE: '1.3.6.1\n0', SNMP_WALK_TO_JSON: 'name\n1.3.6.1\n0', SNMP_GET_VALUE: '1',
+  MULTIPLIER: '10',
+  RTRIM: 'x',
+  LTRIM: 'x',
+  TRIM: 'x',
+  REGEX: 'a(.)\n\\1',
+  XMLPATH: '/a',
+  JSONPATH: '$.a',
+  IN_RANGE: '1\n10',
+  MATCHES_REGEX: 'a',
+  NOT_MATCHES_REGEX: 'b',
+  CHECK_JSON_ERROR: '$.error',
+  CHECK_XML_ERROR: '/error',
+  CHECK_REGEX_ERROR: 'err(.)\n\\1',
+  DISCARD_UNCHANGED_HEARTBEAT: '1h',
+  JAVASCRIPT: 'return value;',
+  PROMETHEUS_PATTERN: 'up\n',
+  CSV_TO_JSON: ',\n"\n1',
+  STR_REPLACE: 'a\nb',
+  SNMP_WALK_VALUE: '1.3.6.1\n0',
+  SNMP_WALK_TO_JSON: 'name\n1.3.6.1\n0',
+  SNMP_GET_VALUE: '1',
 };
 /** Шаги, которых в одном элементе не может быть вместе: второй – в следующий. */
 const EXCLUSIVE = [
@@ -118,7 +155,8 @@ function preprocessing(types, second) {
 
 /** До 5.4 – `{host:key.last()}`, дальше – `last(/host/key)`. */
 const NEW_SYNTAX = Number(version) >= 5.4;
-const expr = (key, n) => (NEW_SYNTAX ? `last(/${HOST}/${key})=${n}` : `{${HOST}:${key}.last()}=${n}`);
+const expr = (key, n) =>
+  NEW_SYNTAX ? `last(/${HOST}/${key})=${n}` : `{${HOST}:${key}.last()}=${n}`;
 
 /** В схемах 7.0+ часть узлов описана кратко: структуру и значения берём из 6.0. */
 function enrich(rule, older) {
@@ -168,24 +206,34 @@ function sample(name, at, id) {
   }
   // `KEY` – у первого элемента шаблона и в ссылках на него.
   const first = /items\/item\/key$/.test(at) && id.endsWith('_0');
-  if (name === 'key') return first || /(master_item|graph_item\/item)\/key$/.test(at) ? KEY : `golden.${/discovery_rule\/key$/.test(at) ? 'lld' : 'key'}[${id}]`;
+  if (name === 'key')
+    return first || /(master_item|graph_item\/item)\/key$/.test(at)
+      ? KEY
+      : `golden.${/discovery_rule\/key$/.test(at) ? 'lld' : 'key'}[${id}]`;
   if (/expression$/.test(name)) return expr(KEY, 0);
-  if (name === 'step' && at.includes('/overrides/')) return String(Number(id.split('_').at(-1)) + 1);
+  if (name === 'step' && at.includes('/overrides/'))
+    return String(Number(id.split('_').at(-1)) + 1);
   if (name === 'formulaid') return String.fromCharCode(65 + Number(id.split('_').at(-1)));
   if (name === 'macro') return at.includes('/conditions/') ? '{#GOLDEN}' : `{$GOLDEN_${id}}`;
   if (name === 'lld_macro') return `{#GOLDEN_${id}}`;
   if (name === 'path') return '$.golden';
   if (name === 'delay') return '1m';
-  if (/^(history|trends|lifetime|enabled_lifetime)$/.test(name)) return name === 'enabled_lifetime' ? '1d' : '7d';
+  if (/^(history|trends|lifetime|enabled_lifetime)$/.test(name))
+    return name === 'enabled_lifetime' ? '1d' : '7d';
   if (name === 'timeout') return '3s';
   if (name === 'url') return 'http://localhost/';
   if (name === 'color') return '1A7C11';
-  if (/^(port|step|width|height|sortorder|sorder)$/.test(name)) return /width|height/.test(name) ? '500' : '1';
+  if (/^(port|step|width|height|sortorder|sorder)$/.test(name))
+    return /width|height/.test(name) ? '500' : '1';
   return `${name} ${id}`;
 }
 
 function build(rule, name, at, id, full, index) {
-  if (/^y(min|max)_item_1$/.test(name)) return [['host', HOST], ['key', KEY]];
+  if (/^y(min|max)_item_1$/.test(name))
+    return [
+      ['host', HOST],
+      ['key', KEY],
+    ];
   if (rule.type & LIST) {
     const child = rule.prefix ?? Object.keys(rule.rules)[0];
     const item = rule.rules[child];
@@ -225,7 +273,8 @@ function prune(node, seen = {}, isPrototype = false) {
   // Обязательные спутники типа: мастер у зависимого, авторизация у HTTP и SSH.
   if (node.some(([k]) => k === 'key')) {
     const has = (name) => node.some(([k]) => k === name);
-    if (type === 'DEPENDENT' && !has('master_item')) node = [...node, ['master_item', [['key', KEY]]]];
+    if (type === 'DEPENDENT' && !has('master_item'))
+      node = [...node, ['master_item', [['key', KEY]]]];
     if (AUTHTYPE[type] && !has('authtype')) node = [...node, ['authtype', '']];
   }
   if (node.some(([k]) => k === 'key') && node.some(([k]) => k === 'name')) {
@@ -237,7 +286,8 @@ function prune(node, seen = {}, isPrototype = false) {
     const key = node.find(([k]) => k === 'key')[1];
     const id = key.match(/\[(.*)\]/)?.[1] ?? '0';
     // У правила обнаружения и элемента ключи не должны совпасть.
-    if (KEYS[kind] && key !== KEY) set('key', KEYS[kind](key.startsWith('golden.lld') ? `lld${id}` : id));
+    if (KEYS[kind] && key !== KEY)
+      set('key', KEYS[kind](key.startsWith('golden.lld') ? `lld${id}` : id));
     if (NO_DELAY.includes(kind)) set('delay', '0');
     if (kind === 'CALCULATED') set('params', NEW_SYNTAX ? `last(//${KEY})` : `last("${KEY}",0)`);
     else if (kind === 'SCRIPT' || kind === 'BROWSER') set('params', 'return 1;');
@@ -280,27 +330,34 @@ function prune(node, seen = {}, isPrototype = false) {
   const mode = (name) => node.find(([k]) => k === name)?.[1];
   if (mode('recovery_mode') !== 'RECOVERY_EXPRESSION') {
     node = node.filter(([k]) => k !== 'recovery_expression');
-  }
-  else if (mode('recovery_expression') === undefined) {
+  } else if (mode('recovery_expression') === undefined) {
     node = [...node, ['recovery_expression', expr(KEY, 1)]];
   }
   if (mode('correlation_mode') === 'TAG_VALUE' && mode('correlation_tag') === undefined) {
     node = [...node, ['correlation_tag', 'golden']];
   }
-  if (mode('correlation_mode') !== 'TAG_VALUE') node = node.filter(([k]) => k !== 'correlation_tag');
-  return node
-    .filter(([k]) => !(k === 'master_item' && typeof type === 'string' && type !== 'DEPENDENT'))
-    .filter(([k]) => !(k === 'inventory_link' && isPrototype))
-    // Предел оси от элемента – только при `ITEM`.
-    .filter(([k]) => !/^y(min|max)_item_1$/.test(k) || node.some(([n, v]) => n === k.replace('item', 'type') && v === 'ITEM'))
-    .flatMap(([k, v]) => {
-      if (k !== 'authtype' || typeof type !== 'string') return [[k, prune(v, seen, isPrototype || k === 'item_prototype')]];
-      const list = AUTHTYPE[type];
-      if (!list) return [];
-      // Повторные элементы того же типа перебирают следующие варианты.
-      seen[type] = (seen[type] ?? -1) + 1;
-      return [[k, list[seen[type] % list.length]]];
-    });
+  if (mode('correlation_mode') !== 'TAG_VALUE')
+    node = node.filter(([k]) => k !== 'correlation_tag');
+  return (
+    node
+      .filter(([k]) => !(k === 'master_item' && typeof type === 'string' && type !== 'DEPENDENT'))
+      .filter(([k]) => !(k === 'inventory_link' && isPrototype))
+      // Предел оси от элемента – только при `ITEM`.
+      .filter(
+        ([k]) =>
+          !/^y(min|max)_item_1$/.test(k) ||
+          node.some(([n, v]) => n === k.replace('item', 'type') && v === 'ITEM'),
+      )
+      .flatMap(([k, v]) => {
+        if (k !== 'authtype' || typeof type !== 'string')
+          return [[k, prune(v, seen, isPrototype || k === 'item_prototype')]];
+        const list = AUTHTYPE[type];
+        if (!list) return [];
+        // Повторные элементы того же типа перебирают следующие варианты.
+        seen[type] = (seen[type] ?? -1) + 1;
+        return [[k, list[seen[type] % list.length]]];
+      })
+  );
 }
 
 // Краткие узлы новых схем достраиваются по цепочке 6.0 → 7.0 → версия.
@@ -309,10 +366,10 @@ const root =
   Number(version) > 6.0 && Number(version) < 7.0
     ? enrich(schema, require('../../schemas/6.0.json')).rules
     : Number(version) > 7.0
-    ? enrich(schema, base).rules
-    : Number(version) === 7.0
-      ? base.rules
-      : schema.rules;
+      ? enrich(schema, base).rules
+      : Number(version) === 7.0
+        ? base.rules
+        : schema.rules;
 // Плагин работает с метриками и триггерами: графики, экраны, дашборды и веб-сценарии не нужны.
 const SKIP = /^(graphs|graph_prototypes|screens|dashboards|httptests)$/;
 const wanted = ['groups', 'host_groups', 'template_groups', 'templates', 'triggers', 'value_maps'];
@@ -324,15 +381,34 @@ for (const field of wanted) {
   if (field === 'templates') {
     node.length = 1;
     // Шаблон, на который ссылается основной.
-    node.push(['template', [...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'linked', '0')]] : []), ['template', 'Golden linked'], ['name', 'Golden linked'], ['groups', [['group', [['name', 'Templates/Golden']]]]]]]);
-    node.push(['template', [...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'extra', '0')]] : []), ['template', 'Golden extra'], ['name', 'Golden extra'], ['groups', [['group', [['name', 'Templates/Golden']]]]]]]);
+    node.push([
+      'template',
+      [
+        ...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'linked', '0')]] : []),
+        ['template', 'Golden linked'],
+        ['name', 'Golden linked'],
+        ['groups', [['group', [['name', 'Templates/Golden']]]]],
+      ],
+    ]);
+    node.push([
+      'template',
+      [
+        ...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'extra', '0')]] : []),
+        ['template', 'Golden extra'],
+        ['name', 'Golden extra'],
+        ['groups', [['group', [['name', 'Templates/Golden']]]]],
+      ],
+    ]);
   }
   if (field === 'value_maps') node.length = 1;
   doc.push([field, prune(node)]);
 }
 
 // Зависимости должны указывать на существующий триггер (name + expression).
-const BASE = [['name', 'Golden base'], ['expression', expr(KEY, 2)]];
+const BASE = [
+  ['name', 'Golden base'],
+  ['expression', expr(KEY, 2)],
+];
 const link = (node) => {
   if (!Array.isArray(node)) return node;
   return node.map(([k, v]) => [k, k === 'dependencies' ? [['dependency', BASE]] : link(v)]);
@@ -377,7 +453,18 @@ const OPERATIONS = [
     ['status', 'DISABLED'],
     ['discover', 'NO_DISCOVER'],
     ['severity', 'HIGH'],
-    ['tags', [['tag', [['tag', 'golden'], ['value', 'yes']]]]],
+    [
+      'tags',
+      [
+        [
+          'tag',
+          [
+            ['tag', 'golden'],
+            ['value', 'yes'],
+          ],
+        ],
+      ],
+    ],
   ),
   operation(
     'HOST_PROTOTYPE',
@@ -406,15 +493,21 @@ const prototypes = (node) => {
   const proto = get(get(get(node, 'item_prototypes'), 'item_prototype'), 'key');
   return node.map(([k, v]) => [
     k,
-    proto && (k === 'item_prototypes' || k === 'trigger_prototypes') ? retarget(v, proto) : prototypes(v),
+    proto && (k === 'item_prototypes' || k === 'trigger_prototypes')
+      ? retarget(v, proto)
+      : prototypes(v),
   ]);
 };
 for (const entry of doc) entry[1] = prototypes(entry[1]);
 
 // С 6.0 значение маппинга зависит от его типа; у DEFAULT значения нет.
 const MAPPINGS = [
-  [null, '1'], ['GREATER_OR_EQUAL', '10'], ['LESS_OR_EQUAL', '0'],
-  ['IN_RANGE', '2-5'], ['REGEXP', '^a'], ['DEFAULT', null],
+  [null, '1'],
+  ['GREATER_OR_EQUAL', '10'],
+  ['LESS_OR_EQUAL', '0'],
+  ['IN_RANGE', '2-5'],
+  ['REGEXP', '^a'],
+  ['DEFAULT', null],
 ].map(([type, value], i) => [
   'mapping',
   [...(type ? [['type', type]] : []), ...(value ? [['value', value]] : []), ['newvalue', `v${i}`]],
@@ -436,10 +529,15 @@ const without52 = (node) =>
 if (version === '5.2') for (const entry of doc) entry[1] = without52(entry[1]);
 
 // Запасные триггер и группа: тест добавления ссылается на существующие объекты.
-doc.find(([k]) => k === 'triggers')[1].push([
-  'trigger',
-  [['name', 'Golden extra'], ['expression', expr(KEY, 3)]],
-]);
+doc
+  .find(([k]) => k === 'triggers')[1]
+  .push([
+    'trigger',
+    [
+      ['name', 'Golden extra'],
+      ['expression', expr(KEY, 3)],
+    ],
+  ]);
 for (const [section, list] of doc) {
   if (!/groups$/.test(section)) continue;
   const [tag, group] = list[0];
@@ -466,7 +564,8 @@ const chain = (node) => {
     const dependent =
       k === 'discovery_rule' && v.some(([n, t]) => n === 'type' && t === 'DEPENDENT');
     if (!dependent) return [k, chain(v)];
-    const uuid = Number(version) >= 5.4 ? [['uuid', sample('uuid', 'chain', String(v.length))]] : [];
+    const uuid =
+      Number(version) >= 5.4 ? [['uuid', sample('uuid', 'chain', String(v.length))]] : [];
     const prototype = [
       ...uuid,
       ['name', 'Golden chain'],

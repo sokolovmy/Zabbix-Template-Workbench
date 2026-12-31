@@ -2,13 +2,8 @@
  * Порт `validateScreenItemResource@ad714ed7` (C50, карточка V3; схема только
  * 5.0): правила тега `resource` screen_item зависят от `resourcetype`/`style`.
  */
-import type {
-  HookApi,
-  Rule,
-  ValueMapNode,
-  ValueNode,
-} from '../../../../docs/contracts/diagnostics';
-import { XML } from '../../../../docs/contracts/diagnostics';
+import type { HookApi, Rule, ValueMapNode, ValueNode } from '../../../contracts/diagnostics';
+import { XML } from '../../../contracts/diagnostics';
 import { SCREEN_RESOURCE_TYPE, TIME_TYPE } from './constants';
 import { eq, scalarAt, zbxIsInt } from './php';
 

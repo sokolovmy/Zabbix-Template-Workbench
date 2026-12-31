@@ -1,15 +1,15 @@
 /**
- * Команда «Удалить объект» (карточка F4): план каскадного удаления →
+ * Команда «Удалить объект»: план каскадного удаления →
  * подтверждение → один `WorkspaceEdit` (один Ctrl+Z откатывает всё).
  *
- * План строится ядром (`core/delete`, контракт F4) по тексту документа. Если
+ * План строится ядром (`core/delete`, контракт) по тексту документа. Если
  * план шире выбранного объекта – модальное окно с группами «Will be deleted» и
  * «Will be modified» (количество и имена) плюс формулы вычисляемых айтемов,
  * которые перестанут работать; без подтверждения ничего не меняется.
  */
 import * as path from 'node:path';
 import type * as vscodeNs from 'vscode';
-import type { DeletePlan } from '../../docs/contracts/delete';
+import type { DeletePlan } from '../contracts/delete';
 import { planDeletion } from '../core/delete';
 import { applyEdits } from '../core/edit';
 import { nodeAtOffset } from '../core/form/locate';

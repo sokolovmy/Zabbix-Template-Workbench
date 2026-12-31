@@ -1,8 +1,8 @@
 /**
- * Ядро формы (карточка F2): связь узла модели с текстом.
+ * Ядро формы: связь узла модели с текстом.
  *
  * Текст – единственная модель данных: форма читает значения объекта по пути в
- * документе (`EditPath`, контракт W1), а «Применить» превращает правки формы в
+ * документе (`EditPath`, контракт), а правки формы превращаются в
  * операции `applyEdits`. Модуль не зависит от vscode API.
  *
  * `locateObjects` повторяет обход структуры `buildModel` (контракт T1) и для
@@ -16,9 +16,9 @@ import type {
   AstNode,
   AstScalarNode,
   AstSequenceNode,
-} from '../../../docs/contracts/ast';
-import type { EditOp, EditPath } from '../../../docs/contracts/edit';
-import type { FormLayout, FormRow, FormValue } from '../../../docs/contracts/view';
+} from '../../contracts/ast';
+import type { EditOp, EditPath } from '../../contracts/edit';
+import type { FormLayout, FormRow, FormValue } from '../../contracts/view';
 import { parseDocument } from '../document';
 
 function isMapping(node: AstNode): node is AstMappingNode {
@@ -351,7 +351,7 @@ export function valueAtPath(obj: FormValue, path: string): FormValue | undefined
 
 /**
  * Значения для формы: по каждому `path` раскладки (все вкладки) читается
- * значение объекта. Отсутствующий путь не записывается (как в контракте F1:
+ * значение объекта. Отсутствующий путь не записывается (как в контракте раскладок:
  * «отсутствующий путь – нет тега»).
  */
 export function buildValues(layout: FormLayout, objectValue: FormValue): Record<string, FormValue> {

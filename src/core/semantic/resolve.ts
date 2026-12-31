@@ -1,12 +1,12 @@
 /**
- * S2: разрешение ссылок в пределах файла – порт `CImportReferencer::find*`
+ * Разрешение ссылок в пределах файла – порт `CImportReferencer::find*`
  * (коммит `zabbix.lock`). Неразрешённая ссылка – предупреждение
  * `reference-unresolved` (в Zabbix импорта – ошибка «Cannot find …»; в
  * редакторе ссылка может указывать на объект из другого файла/БД, поэтому
  * предупреждение). Текст – в стиле Zabbix с доступным контекстом.
  */
-import type { Diagnostic } from '../../../docs/contracts/diagnostics';
-import type { Reference, ReferenceTarget, RefObject } from '../../../docs/contracts/refs';
+import type { Diagnostic } from '../../contracts/diagnostics';
+import type { Reference, ReferenceTarget, RefObject } from '../../contracts/refs';
 
 function itemKey(host: string, key: string): string {
   return `${host}\u0000${key}`;

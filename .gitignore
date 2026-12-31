@@ -8,3 +8,5 @@ coverage/
 .docker-tmp/
 .zabbix
 .zabbix-*
+.shots/
+scripts/reference/.env

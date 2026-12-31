@@ -6,6 +6,5 @@ schemas
 test/fixtures
 .kilo
 package-lock.json
-docs/Инструкция агенту расширение VS Code для шаблонов Zabbix.md
-docs/ui-reference
+test/reference/ui
 .vscode-test/

@@ -3,9 +3,9 @@
  *
  * Позиции – UTF-16-смещения в JS-строке; PHP-код оперирует байтами, для
  * ASCII-синтаксисов Zabbix это совпадает (не-BMP символы в полях шаблонов
- * не встречаются – см. docs/handoff/S1.md).
+ * не встречаются).
  */
-import type { LangError, LangRange } from '../../../docs/contracts/lang';
+import type { LangError, LangRange } from '../../contracts/lang';
 
 /** `isset($source[$p])` из PHP. */
 export function at(source: string, p: number): string | undefined {

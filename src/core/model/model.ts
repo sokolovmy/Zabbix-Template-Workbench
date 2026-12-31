@@ -16,7 +16,7 @@ import type {
   AstNode,
   AstSequenceNode,
   AstScalarNode,
-} from '../../../docs/contracts/ast';
+} from '../../contracts/ast';
 import type {
   BuildModel,
   FindNode,
@@ -25,7 +25,7 @@ import type {
   ModelRange,
   RevealRange,
   TemplateModel,
-} from '../../../docs/contracts/model';
+} from '../../contracts/model';
 import { parseDocument } from '../document';
 
 /** Ссылка на AST-узел с его охватом в тексте. */

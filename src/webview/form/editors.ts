@@ -1,10 +1,10 @@
 /// <reference lib="dom" />
 /**
- * H2: редакторы CodeMirror 6 для полей с вложенным кодом в форме
- * (карточки D1b/D1c – `control: code` сейчас textarea). Режимы: готовые
+ * Редакторы CodeMirror 6 для полей с вложенным кодом в форме
+ *. Режимы: готовые
  * JavaScript и JSON (`@codemirror/lang-javascript`, `@codemirror/lang-json`),
- * свои для выражений и формул – подсветка на лексерах S1 (`core/lang`,
- * `exprTokens.ts`). Язык поля – `codeLang.ts` (те же поля, что H1).
+ * свои для выражений и формул – подсветка на лексерах `core/lang` (
+ * `exprTokens.ts`). Язык поля – `codeLang.ts` (те же поля, что `core/highlight`).
  *
  * Строгий CSP: стили редактора монтируются CodeMirror'ом через
  * `EditorView.cspNonce` (nonce из `<meta name="zbx-csp-nonce">` – его
@@ -32,7 +32,7 @@ import { javascript } from '@codemirror/lang-javascript';
 import { json } from '@codemirror/lang-json';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
-import type { FormValue } from '../../../docs/contracts/view';
+import type { FormValue } from '../../contracts/view';
 import { type CodeLanguage, usesLegacySyntax } from './codeLang';
 import { type ExprHighlightOptions, exprHighlightTokens } from './exprTokens';
 
@@ -90,7 +90,7 @@ function buildExprDecorations(text: string, opts: ExprHighlightOptions): Decorat
   return Decoration.set(ranges, true);
 }
 
-/** Подсветка выражения/формулы: ViewPlugin поверх лексеров S1. */
+/** Подсветка выражения/формулы: ViewPlugin поверх лексеров `core/lang`. */
 function exprHighlightExtension(opts: ExprHighlightOptions): Extension {
   class ExprHighlight {
     decorations: DecorationSet;

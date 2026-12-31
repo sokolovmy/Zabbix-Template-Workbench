@@ -1,5 +1,5 @@
 /**
- * Ядро правок (контракт W1; JSON – W2): минимальные текстовые правки JSON-документа.
+ * Ядро правок (контракт): минимальные текстовые правки JSON-документа.
  *
  * Правка – хирургическая замена диапазона исходного текста: всё вне затронутых
  * диапазонов (отступы, порядок ключей, экранирование соседей) сохраняется байт
@@ -21,9 +21,9 @@ import type {
   AstNode,
   AstScalarNode,
   AstSequenceNode,
-} from '../../../docs/contracts/ast';
-import type { EditOp, EditOptions, EditResult, EditValue } from '../../../docs/contracts/edit';
-import type { FormScalar } from '../../../docs/contracts/view';
+} from '../../contracts/ast';
+import type { EditOp, EditOptions, EditResult, EditValue } from '../../contracts/edit';
+import type { FormScalar } from '../../contracts/view';
 import { parseJson } from '../parse/json';
 import { isSupportedVersion } from '../versions';
 import {

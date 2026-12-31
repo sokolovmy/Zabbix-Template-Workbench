@@ -1,5 +1,5 @@
 /**
- * Раскладка формы Host prototype (карточка F1, сессия Y5): только данные.
+ * Раскладка формы Host prototype: только данные.
  *
  * Порядок строк – ровно как в PHP-форме `ui/app/views/host.prototype.edit.php`
  * (коммит `zabbix.lock`). Пути – в схеме 8.2 (`schemas/8.2.json`, ветка
@@ -10,7 +10,7 @@
  * Вкладки IPMI и Encryption формы содержат только поля родительского хоста
  * (`ipmi_*`, `tls_*` – readonly, из `parent_host`), которых нет в ветке схемы
  * host_prototype: в раскладку они не попадают (это были бы «в invented paths»),
- * они перечислены в `docs/forms/host-prototype.md` («Строки формы, которых нет
+ * они перечислены в `test/reference/forms/host-prototype.md` («Строки формы, которых нет
  * в схеме»). То же для `show_inherited_macros` (фильтр отображения) и runtime-
  * строк «Discovered by»/«Parent discovery rules»/«Monitored by»/proxy.
  */
@@ -20,7 +20,7 @@ import type {
   FormRow,
   TableColumn,
   VisibleCondition,
-} from '../../../docs/contracts/view';
+} from '../../contracts/view';
 
 const INTERFACE_TYPE_OPTIONS: FormOption[] = [
   { value: 'ZABBIX', label: 'Agent' },

@@ -12,7 +12,7 @@ import type {
   ItemKeyParseResult,
   LangError,
   LangRange,
-} from '../../../docs/contracts/lang';
+} from '../../contracts/lang';
 import { errorAt, syntaxNear } from './php';
 import { parseUserMacro } from './macro';
 import { unquoteParam } from './function10';
