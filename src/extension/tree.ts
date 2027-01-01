@@ -4,7 +4,14 @@
  * поиск по имени, значки ошибок, переход к тексту и обратно.
  */
 import * as path from 'node:path';
-import { EventEmitter, Range, ThemeColor, ThemeIcon, TreeItem, TreeItemCollapsibleState } from 'vscode';
+import {
+  EventEmitter,
+  Range,
+  ThemeColor,
+  ThemeIcon,
+  TreeItem,
+  TreeItemCollapsibleState,
+} from 'vscode';
 import type * as vscodeNs from 'vscode';
 import type { ModelNode, TemplateModel } from '../contracts/model';
 import { buildModel, attachDiagnostics } from '../core/model/model';
@@ -251,9 +258,11 @@ export function createTreeProvider(
       lastCursorNode = id;
       // Клик по узлу сам переводит курсор на него – узел уже выделен.
       if (tree.selection?.[0]?.id === id) return;
-      Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: false })).catch(() => {
-        lastCursorNode = null;
-      });
+      Promise.resolve(tree.reveal(node, { select: true, focus: false, expand: false })).catch(
+        () => {
+          lastCursorNode = null;
+        },
+      );
     }, 120);
   }
 

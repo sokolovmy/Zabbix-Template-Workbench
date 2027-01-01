@@ -232,13 +232,7 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
         add(itemsId, 'items', 'Items', keyRangeOf(tplRef.node, 'items'), tplId);
         for (const itemRef of itemsRefs) {
           const itemId = objectId('item', tplId, itemRef);
-          add(
-            itemId,
-            'item',
-            objectName(itemRef) || '<unnamed>',
-            revealRangeFor(itemRef),
-            itemsId,
-          );
+          add(itemId, 'item', objectName(itemRef) || '<unnamed>', revealRangeFor(itemRef), itemsId);
           if (!isMapping(itemRef.node)) continue;
         }
       }
@@ -254,7 +248,14 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
         for (const trigRef of tplTriggers) {
           const trigId = objectId('trigger', tplId, trigRef);
           if (nodes.has(trigId)) continue;
-          add(trigId, 'trigger', objectName(trigRef) || '<unnamed>', revealRangeFor(trigRef), tplTrigId, severityOf(trigRef));
+          add(
+            trigId,
+            'trigger',
+            objectName(trigRef) || '<unnamed>',
+            revealRangeFor(trigRef),
+            tplTrigId,
+            severityOf(trigRef),
+          );
         }
       }
 
@@ -285,7 +286,10 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
           trigId,
           'trigger',
           objectName(trigRef) || '<unnamed>',
-          revealRangeFor(trigRef), tplTrigId, severityOf(trigRef));
+          revealRangeFor(trigRef),
+          tplTrigId,
+          severityOf(trigRef),
+        );
       } else {
         const unlinkedId = `${trigId}:unlinked`;
         add(
@@ -302,7 +306,10 @@ function buildFromAst(document: AstDocumentNode, version: string | null): Templa
           trigId,
           'trigger',
           objectName(trigRef) || '<unnamed>',
-          revealRangeFor(trigRef), unlinkedId, severityOf(trigRef));
+          revealRangeFor(trigRef),
+          unlinkedId,
+          severityOf(trigRef),
+        );
       }
     }
   }

@@ -65,7 +65,8 @@ describe('zbx-form.css: только --vscode-* цвета', () => {
       /^\d+(\.\d+)?(px|em|rem)?\s+(solid|dashed|dotted|double|groove|ridge|inset|outset|none|hidden)$/i;
     const bad: string[] = [];
     for (const m of PRIMITIVES_CSS.matchAll(COLOR_PROPS)) {
-      const value = m[3].trim();
+      // Prettier может перенести `var(…)` на несколько строк.
+      const value = m[3].trim().replace(/\(\s+/g, '(');
       if (ALLOWED.test(value) || WIDTH_STYLE_ONLY.test(value)) continue;
       if (!value.includes('var(--vscode-')) bad.push(`${m[2]}: ${value}`);
     }
@@ -259,8 +260,8 @@ describe('item: структура совпадает с эталоном', () =
   /** Тип контрола по маркерам (эталон и наша разметка – одни классы). */
   const classifyControl = (window: string): string => {
     // Timeout/History/Trends: переключатель режима + текстовое поле.
-  if (/zbx-mode-field/.test(window)) return 'text';
-  if (/radio-list-control|data-field-type="radio-list"/.test(window)) return 'radio';
+    if (/zbx-mode-field/.test(window)) return 'text';
+    if (/radio-list-control|data-field-type="radio-list"/.test(window)) return 'radio';
     if (/class="checkbox-radio"/.test(window)) return 'checkbox';
     if (/multiselect/.test(window)) return 'multiselect';
     if (/<table|data-field-type="set"/.test(window)) return 'table';

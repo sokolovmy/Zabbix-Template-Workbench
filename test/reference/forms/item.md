@@ -112,9 +112,9 @@ small, medium → medium, standard → standard, big → full.
 
 ## Вкладка Preprocessing
 
-| #   | id                       | Label               | path          | control | width    | required | since | visibility |
-| --- | ------------------------ | ------------------- | ------------- | ------- | -------- | -------- | ----- | ---------- |
-| 1   | preprocessing            | Preprocessing steps | preprocessing | table   | full     |          | 5.0   | —          |
+| #   | id            | Label               | path          | control | width | required | since | visibility |
+| --- | ------------- | ------------------- | ------------- | ------- | ----- | -------- | ----- | ---------- |
+| 1   | preprocessing | Preprocessing steps | preprocessing | table   | full  |          | 5.0   | —          |
 
 Колонки preprocessing: Type (`type`), Parameters (`parameters`, зависят от
 `type`), Custom on fail (`error_handler`), Custom on fail parameters

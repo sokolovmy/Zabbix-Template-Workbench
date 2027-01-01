@@ -1,10 +1,8 @@
-#!/usr/bin/env node
 // Запускает набор vitest в нескольких процессах: по числу ядер или TEST_SHARDS=n.
-//   node scripts/parallel.js <config> [аргументы vitest]
-'use strict';
-const { spawn } = require('node:child_process');
-const os = require('node:os');
-const path = require('node:path');
+//   tsx scripts/parallel.ts <config> [аргументы vitest]
+import { spawn } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
 
 const [config, ...args] = process.argv.slice(2);
 const count = Number(process.env.TEST_SHARDS) || os.availableParallelism?.() || os.cpus().length;

@@ -15,7 +15,10 @@ export function completeScript(
     .flatMap((d) => [...d.getText().matchAll(/^\s*(?:- )?key: ['"]?(.+?)['"]?\s*$/gm)])
     .map((m) => m[1]!);
   const macros = [
-    ...new Set([...(scriptMacros.get(document.uri.toString()) ?? []), ...lldMacros(document.getText())]),
+    ...new Set([
+      ...(scriptMacros.get(document.uri.toString()) ?? []),
+      ...lldMacros(document.getText()),
+    ]),
   ];
   const before = document.lineAt(position.line).text.slice(0, position.character);
   const language = document.uri.path.endsWith('.js') ? 'javascript' : 'formula';

@@ -18,14 +18,25 @@ describe.each(FORMATS)('%s: как в YAML', (format) => {
   it('список из одной записи читается списком, параметры пишутся и читаются', () => {
     const item = locateObjects(source).find((o) => o.kind === 'item')!;
     const steps = [{ type: 'TRIM', parameters: ['q', 'w'] }];
-    const out = applyEdits(source, [{ kind: 'set', path: [...item.editPath, 'preprocessing'], value: steps }], opts).text;
-    expect((locateObjects(out).find((o) => o.nodeId === item.nodeId)!.value as any).preprocessing).toEqual(steps);
+    const out = applyEdits(
+      source,
+      [{ kind: 'set', path: [...item.editPath, 'preprocessing'], value: steps }],
+      opts,
+    ).text;
+    expect(
+      (locateObjects(out).find((o) => o.nodeId === item.nodeId)!.value as any).preprocessing,
+    ).toEqual(steps);
     if (format === 'xml') expect(out).toContain('<parameter>q</parameter>');
   });
 
   it('переименование ключа с кавычками и & не ломает файл и выражения', () => {
     const key = 'new["a<b&c"]';
-    const out = rename(source, { kind: 'item_key', host: 'T', oldValue: 'item.one', newValue: key });
+    const out = rename(source, {
+      kind: 'item_key',
+      host: 'T',
+      oldValue: 'item.one',
+      newValue: key,
+    });
     expect(parseDocument(out, format).errors).toEqual([]);
     expect((trigger(out).value as any).expression).toContain(`/T/${key})`);
   });

@@ -2,7 +2,7 @@
   "name": "zabbix-template-workbench",
   "displayName": "Zabbix Template Workbench",
   "description": "Validation, completion, object tree and property form for Zabbix templates 5.0-8.2 in YAML, XML and JSON.",
-  "version": "0.0.1",
+  "version": "0.1.2",
   "publisher": "holse",
   "license": "AGPL-3.0-only",
   "repository": {
@@ -10,7 +10,8 @@
     "url": "https://github.com/sokolovmy/Zabbix-Template-Workbench.git"
   },
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.85.0",
+    "node": ">=22.22.2"
   },
   "categories": [
     "Programming Languages"
@@ -23,11 +24,6 @@
   ],
   "contributes": {
     "commands": [
-      {
-        "command": "zabbix-template-workbench.hello",
-        "title": "Hello",
-        "category": "ZTW"
-      },
       {
         "command": "zabbix-template-workbench.tree.refresh",
         "title": "Refresh tree",
@@ -230,26 +226,26 @@
     ]
   },
   "scripts": {
-    "build": "node scripts/build.js",
-    "build:prod": "node scripts/build.js --production",
-    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-    "vscode:prepublish": "npm run clean && npm run build:prod",
-    "watch": "node scripts/build.js --watch",
+    "build": "tsx scripts/build.ts",
+    "build:prod": "tsx scripts/build.ts --production",
+    "clean": "tsx scripts/clean.ts",
+    "vscode:prepublish": "tsx scripts/clean.ts dist && npm run build:prod",
+    "watch": "tsx scripts/build.ts --watch",
     "typecheck": "tsc",
     "test:unit": "vitest run",
     "test:integration": "npm run build && node dist/test/runTest.js",
     "test": "npm run test:unit && npm run test:host && npm run test:integration",
-    "schemas": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/dump.php",
-    "fixtures": "node scripts/fixtures.js",
-    "oracle": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/oracle.php --corpus test/fixtures/corpus",
-    "oracle:yaml": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/yaml-dump.php --corpus test/fixtures/corpus",
-    "oracle:probe": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/yaml-probe.php",
-    "oracle:xml": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/xml-dump.php --corpus test/fixtures/xml",
-    "oracle:xmlprobe": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/xml-probe.php",
-    "oracle:xmlvalidate": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/oracle.php --corpus test/fixtures/xml",
-    "oracle:json": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/json-dump.php --corpus test/fixtures/json",
-    "oracle:jsonprobe": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/json-probe.php",
-    "oracle:jsonvalidate": "ZBX=\"${ZBX:-.zabbix}\" php scripts/php/oracle.php --corpus test/fixtures/json",
+    "schemas": "tsx scripts/with-zabbix.ts php scripts/php/dump.php",
+    "fixtures": "tsx scripts/fixtures.ts",
+    "oracle": "tsx scripts/with-zabbix.ts php scripts/php/oracle.php --corpus test/fixtures/corpus",
+    "oracle:yaml": "tsx scripts/with-zabbix.ts php scripts/php/yaml-dump.php --corpus test/fixtures/corpus",
+    "oracle:probe": "tsx scripts/with-zabbix.ts php scripts/php/yaml-probe.php",
+    "oracle:xml": "tsx scripts/with-zabbix.ts php scripts/php/xml-dump.php --corpus test/fixtures/xml",
+    "oracle:xmlprobe": "tsx scripts/with-zabbix.ts php scripts/php/xml-probe.php",
+    "oracle:xmlvalidate": "tsx scripts/with-zabbix.ts php scripts/php/oracle.php --corpus test/fixtures/xml",
+    "oracle:json": "tsx scripts/with-zabbix.ts php scripts/php/json-dump.php --corpus test/fixtures/json",
+    "oracle:jsonprobe": "tsx scripts/with-zabbix.ts php scripts/php/json-probe.php",
+    "oracle:jsonvalidate": "tsx scripts/with-zabbix.ts php scripts/php/oracle.php --corpus test/fixtures/json",
     "delete:oracle:build": "npx esbuild scripts/delete-oracle.ts --bundle --platform=node --format=cjs --outfile=dist/delete-oracle.js",
     "delete:oracle": "node dist/delete-oracle.js",
     "format": "prettier --write .",
@@ -264,31 +260,34 @@
     "package": "vsce package --readme-path README.marketplace.md",
     "check:vsix": "npm run check:vsix:build && node dist/check-vsix.js",
     "check:vsix:build": "npx esbuild scripts/check-vsix.ts --bundle --platform=node --format=cjs --outfile=dist/check-vsix.js",
-    "zabbix-updates": "node scripts/zabbix-updates.js",
+    "zabbix-updates": "tsx scripts/zabbix-updates.ts",
     "test:integration:docker": "docker compose -f compose.test.yaml run --rm --build vscode-test",
     "test:host": "vitest run -c vitest.host.config.mts",
-    "test:compat": "node scripts/parallel.js vitest.compat.config.ts",
-    "test:compat:full": "node scripts/parallel.js vitest.compat.config.ts --mode full",
+    "test:compat": "tsx scripts/parallel.ts vitest.compat.config.ts",
+    "test:compat:full": "tsx scripts/parallel.ts vitest.compat.config.ts --mode full",
     "compat:select": "vitest run -c vitest.compat.config.ts --mode select",
-    "test:compat:cover": "node scripts/parallel.js vitest.compat.config.ts --mode cover",
-    "test:golden": "node scripts/parallel.js vitest.golden.config.ts",
-    "golden:generate": "node test/golden/generate.js"
+    "test:compat:cover": "tsx scripts/parallel.ts vitest.compat.config.ts --mode cover",
+    "test:golden": "tsx scripts/parallel.ts vitest.golden.config.ts",
+    "golden:generate": "tsx test/golden/generate.ts",
+    "golden:roundtrip": "tsx test/golden/roundtrip.ts"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
     "@types/mocha": "^10.0.6",
-    "@types/node": "^18.19.0",
+    "@types/node": "^22.20.8",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^2.3.9",
     "@vscode/vsce": "^4.1.1",
     "electron": "^45.7.0",
-    "esbuild": "^0.24.0",
-    "jsdom": "^26.1.0",
-    "mocha": "^10.7.3",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "mocha": "^12.0.3",
     "playwright": "^1.66.0",
     "prettier": "^3.3.3",
+    "tsx": "^4.23.18",
     "typescript": "^5.6.3",
-    "vitest": "^2.1.8"
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
@@ -299,5 +298,10 @@
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
     "jsonc-parser": "^3.3.1"
-  }
+  },
+  "overrides": {
+    "minimatch": "11.0.25",
+    "glob": "15.0.14"
+  },
+  "icon": "media/icon-marketplace-256.png"
 }

@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as fake from './fake-vscode';
 import { activate } from '../../src/extension/extension';
-import { SCRIPT_APPLY_COMMAND, SCRIPT_DISCARD_COMMAND, changedSpan, scriptFileName } from '../../src/extension/scriptEditor';
+import {
+  SCRIPT_APPLY_COMMAND,
+  SCRIPT_DISCARD_COMMAND,
+  changedSpan,
+  scriptFileName,
+} from '../../src/extension/scriptEditor';
 import { TEMPLATE } from './template-3formats';
 
 /** Шаг JavaScript открывается в отдельной вкладке VS Code; Apply/Discard – кнопки её заголовка. */
@@ -69,9 +74,17 @@ describe('редактор скрипта в отдельной вкладке V
     doc.text = 'return value * 2;'; // пользователь правит буфер
     await command(SCRIPT_APPLY_COMMAND)(doc.uri);
     expect(results(view)).toEqual([
-      { type: 'script-result', requestId: 7, nodeId: 'n1', value: 'return value * 2;', final: true },
+      {
+        type: 'script-result',
+        requestId: 7,
+        nodeId: 'n1',
+        value: 'return value * 2;',
+        final: true,
+      },
     ]);
-    expect(fake.executed.some((e) => e.id === 'workbench.action.revertAndCloseActiveEditor')).toBe(true);
+    expect(fake.executed.some((e) => e.id === 'workbench.action.revertAndCloseActiveEditor')).toBe(
+      true,
+    );
   });
 
   it('Discard возвращает форме скрипт, бывший при открытии, и закрывает вкладку', async () => {
@@ -83,7 +96,9 @@ describe('редактор скрипта в отдельной вкладке V
     expect(results(view)).toEqual([
       { type: 'script-result', requestId: 3, nodeId: 'n1', value: 'original', final: true },
     ]);
-    expect(fake.executed.some((e) => e.id === 'workbench.action.revertAndCloseActiveEditor')).toBe(true);
+    expect(fake.executed.some((e) => e.id === 'workbench.action.revertAndCloseActiveEditor')).toBe(
+      true,
+    );
   });
 
   it('закрытие вкладки крестиком прекращает синхронизацию: Apply/Discard после этого ничего не делают', async () => {
@@ -114,7 +129,9 @@ describe('редактор скрипта в отдельной вкладке V
   it('быстрые клики подряд (до открытия вкладки) – одна вкладка, не несколько', async () => {
     const view = await start();
     // сообщения приходят без ожидания друг друга, как при серии кликов
-    await Promise.all([1, 2, 3, 4, 5].map((id) => view.messageHandler!(request({ requestId: id }))));
+    await Promise.all(
+      [1, 2, 3, 4, 5].map((id) => view.messageHandler!(request({ requestId: id }))),
+    );
     await wait(10);
     const docs = fake.documents.filter((d) => d.uri.scheme === 'zbx-script');
     expect(docs).toHaveLength(1);
@@ -148,7 +165,9 @@ describe('редактор скрипта в отдельной вкладке V
     const view = await start();
     await send(view, request({ requestId: 1, key: 'preprocessing/0', name: 'k-step-1' }));
     await send(view, request({ requestId: 2, key: 'preprocessing/1', name: 'k-step-2' }));
-    const names = fake.documents.filter((d) => d.uri.scheme === 'zbx-script').map((d) => d.uri.path);
+    const names = fake.documents
+      .filter((d) => d.uri.scheme === 'zbx-script')
+      .map((d) => d.uri.path);
     expect(names).toEqual(['/k-step-1.js', '/k-step-2.js']);
   });
 
@@ -172,7 +191,12 @@ describe('редактор скрипта в отдельной вкладке V
     it('правка в поле формы (script-sync) сразу меняет текст открытой вкладки, без эха обратно', async () => {
       const view = await start();
       await send(view, request());
-      await send(view, { type: 'script-sync', nodeId: 'n1', key: 'preprocessing/0', value: 'из формы' });
+      await send(view, {
+        type: 'script-sync',
+        nodeId: 'n1',
+        key: 'preprocessing/0',
+        value: 'из формы',
+      });
       expect(scriptDoc()!.getText()).toBe('из формы');
       await wait(200);
       expect(results(view)).toHaveLength(0); // своя же правка форме не возвращается
@@ -219,7 +243,12 @@ describe('редактор скрипта в отдельной вкладке V
       await send(view, { type: 'script-sync', nodeId: 'n1', key: 'preprocessing/0', value: 'one' });
       await edit(doc, 'two');
       await wait(250);
-      await send(view, { type: 'script-sync', nodeId: 'n1', key: 'preprocessing/0', value: 'three' });
+      await send(view, {
+        type: 'script-sync',
+        nodeId: 'n1',
+        key: 'preprocessing/0',
+        value: 'three',
+      });
       await wait(250);
       expect(doc.getText()).toBe('three');
       expect(live(view).map((m) => (m as { value: string }).value)).toEqual(['two']);
@@ -258,7 +287,11 @@ describe('редактор скрипта в отдельной вкладке V
     expect(changedSpan('xyz', '')).toEqual({ start: 0, endBefore: 3, endAfter: 0 });
     expect(changedSpan('aaa', 'aaaa')).toEqual({ start: 3, endBefore: 3, endAfter: 4 });
     // применение: подставив фрагмент, получаем новый текст
-    for (const [a, b] of [['hello world', 'hello brave world'], ['x😀y', 'x😃y'], ['aXb', 'ab']] as const) {
+    for (const [a, b] of [
+      ['hello world', 'hello brave world'],
+      ['x😀y', 'x😃y'],
+      ['aXb', 'ab'],
+    ] as const) {
       const { start, endBefore, endAfter } = changedSpan(a, b);
       expect(a.slice(0, start) + b.slice(start, endAfter) + a.slice(endBefore)).toBe(b);
     }

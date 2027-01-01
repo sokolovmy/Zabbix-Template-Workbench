@@ -1,11 +1,9 @@
 /**
  * Эталонные шаблоны «со всеми фичами»: чтение, формы, правка, удаление
  * (`compat/check`) и добавление строки в каждую таблицу.
- * С `ZBX=<каталог с ui/ той же версии>` результат добавления проверяет сам Zabbix.
+ * `GOLDEN_OUT=<каталог>` сохраняет результаты действий для импорта в Zabbix.
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { planDeletion } from '../../src/core/delete';
@@ -29,22 +27,6 @@ const versions = fs
   .readdirSync(__dirname, { withFileTypes: true })
   .filter((e) => e.isDirectory())
   .map((e) => e.name);
-
-/** Сообщение Zabbix об ошибке или `null`, если файл принят. */
-function zabbixError(text: string): string | null {
-  if (!process.env['ZBX']) return null;
-  const file = path.join(
-    os.tmpdir(),
-    `golden-${process.pid}.${text.startsWith('<') ? 'xml' : 'yaml'}`,
-  );
-  fs.writeFileSync(file, text);
-  try {
-    execFileSync('php', [path.join(__dirname, 'validate.php'), file], { encoding: 'utf8' });
-    return null;
-  } catch (error) {
-    return String((error as { stdout: string }).stdout).trim();
-  }
-}
 
 /** `GOLDEN_OUT=<каталог>`: сохранить результаты действий для импорта в Zabbix. */
 let dumped = 0;
@@ -150,8 +132,6 @@ function additions(text: string, version: string, format: Format): string[] {
       const out = save(text, target, next, version);
       dump(`${version}-${format}`, `add-${what}`, out);
       if (out === text) problems.push(`${what}: строка не добавляется`);
-      const error = zabbixError(out);
-      if (error !== null) problems.push(`${what}: ${error.slice(0, 200)}`);
     }
   }
   return problems;

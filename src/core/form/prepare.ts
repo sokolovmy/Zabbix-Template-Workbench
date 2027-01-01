@@ -7,12 +7,28 @@ import { locateObjects, valueAtPath } from './locate';
 import { resolveOptions } from './options';
 
 const DEFAULTS: Record<string, string> = {
-  delay: '1m', trends: '365d', timeout: '', status_codes: '200', follow_redirects: 'YES',
-  post_type: 'RAW', retrieve_mode: 'BODY', request_method: 'GET', output_format: 'RAW',
-  allow_traps: 'NO', verify_peer: 'NO', verify_host: 'NO', inventory_link: 'NONE',
-  value_type: 'UNSIGNED', status: 'ENABLED', discover: 'DISCOVER', priority: 'NOT_CLASSIFIED',
-  manual_close: 'NO', recovery_mode: 'EXPRESSION', correlation_mode: 'DISABLED',
-  'query.filter.evaltype': 'AND_OR', 'filter.evaltype': 'AND_OR',
+  'delay': '1m',
+  'trends': '365d',
+  'timeout': '',
+  'status_codes': '200',
+  'follow_redirects': 'YES',
+  'post_type': 'RAW',
+  'retrieve_mode': 'BODY',
+  'request_method': 'GET',
+  'output_format': 'RAW',
+  'allow_traps': 'NO',
+  'verify_peer': 'NO',
+  'verify_host': 'NO',
+  'inventory_link': 'NONE',
+  'value_type': 'UNSIGNED',
+  'status': 'ENABLED',
+  'discover': 'DISCOVER',
+  'priority': 'NOT_CLASSIFIED',
+  'manual_close': 'NO',
+  'recovery_mode': 'EXPRESSION',
+  'correlation_mode': 'DISABLED',
+  'query.filter.evaltype': 'AND_OR',
+  'filter.evaltype': 'AND_OR',
 };
 
 function defaultFor(row: FormRow, kind: string, version: string | null): string | undefined {
@@ -20,7 +36,8 @@ function defaultFor(row: FormRow, kind: string, version: string | null): string 
   const major = parseFloat(version ?? '8.2');
   if (path === 'history') return major < 5.4 ? '90d' : '31d';
   if (path === 'lifetime') return major < 7 ? '30d' : '7d';
-  if (path === 'authtype') return row.options?.some((o) => o.value === 'NONE') ? 'NONE' : 'PASSWORD';
+  if (path === 'authtype')
+    return row.options?.some((o) => o.value === 'NONE') ? 'NONE' : 'PASSWORD';
   if (path === 'type') return kind.startsWith('trigger') ? 'SINGLE' : row.defaultValue;
   return row.defaultValue ?? DEFAULTS[path];
 }
@@ -30,7 +47,10 @@ function objectOptions(text: string, nodeId: string, kind: string): FormOption[]
   const objects = locateObjects(text);
   const self = objects.find((o) => o.nodeId === nodeId);
   const template = objects.find(
-    (o) => o.kind === 'template' && self !== undefined && o.editPath.every((s, i) => self.editPath[i] === s),
+    (o) =>
+      o.kind === 'template' &&
+      self !== undefined &&
+      o.editPath.every((s, i) => self.editPath[i] === s),
   );
   if (self === undefined || template === undefined) return null;
   const inTemplate = (path: unknown[]): boolean => template.editPath.every((s, i) => path[i] === s);
@@ -47,7 +67,8 @@ function objectOptions(text: string, nodeId: string, kind: string): FormOption[]
   const rulePath = self.editPath.slice(0, -2);
   for (const o of objects) {
     const sibling =
-      o.kind === 'item-prototype' && self.kind === 'item-prototype' &&
+      o.kind === 'item-prototype' &&
+      self.kind === 'item-prototype' &&
       rulePath.every((s, i) => o.editPath[i] === s);
     if ((o.kind !== 'item' && !sibling) || o.nodeId === nodeId || !inTemplate(o.editPath)) continue;
     const key = valueAtPath(o.value, 'key');
@@ -102,7 +123,10 @@ export function prepareLayout(
     .filter((k): k is string => typeof k === 'string');
   return {
     ...layout,
-    completions: { macros: [...scopedMacros(text, nodeId), ...userMacros(text)], keys, hosts: templateHosts(text),
+    completions: {
+      macros: [...scopedMacros(text, nodeId), ...userMacros(text)],
+      keys,
+      hosts: templateHosts(text),
       triggers: locateObjects(text)
         .filter((o) => {
           if (!o.kind.startsWith('trigger') || o.nodeId === nodeId) return false;
@@ -115,7 +139,9 @@ export function prepareLayout(
             all.some(
               (r) =>
                 r.kind === 'lld' &&
-                [self, o].every((x) => x.range.start >= r.range.start && x.range.end <= r.range.end),
+                [self, o].every(
+                  (x) => x.range.start >= r.range.start && x.range.end <= r.range.end,
+                ),
             )
           );
         })
@@ -144,8 +170,10 @@ export function dropDefaults(
       for (const { path, defaultValue } of section.rows) {
         if (path === null || out[path] === original[path]) continue;
         const nested = path === 'valuemap.name' || path === 'master_item.key';
-        if ((defaultValue !== undefined && (out[path] === defaultValue || out[path] === '')) ||
-            (nested && out[path] === '')) {
+        if (
+          (defaultValue !== undefined && (out[path] === defaultValue || out[path] === '')) ||
+          (nested && out[path] === '')
+        ) {
           delete out[path];
         }
       }

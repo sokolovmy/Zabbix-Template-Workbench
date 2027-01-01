@@ -1,6 +1,3 @@
-#!/usr/bin/env node
-'use strict';
-
 /**
  * Еженедельная проверка новых функций в Zabbix.
  *
@@ -13,12 +10,12 @@
  * обновляет GitHub-задачу с меткой `zabbix-updates` (нужен GITHUB_TOKEN,
  * permissions: issues: write). Задача одна: тело заменяется, дубли не плодятся.
  *
- * Запуск: node scripts/zabbix-updates.js [--issue]
+ * Запуск: npx tsx scripts/zabbix-updates.ts [--issue]
  */
 
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const REPO = 'zabbix/zabbix';
 const ROOT = path.resolve(__dirname, '..');
@@ -30,13 +27,32 @@ const BOT_BRANCH = /^(dependabot|copilot|renovate)\//;
 // Каталог кода схем импорта: getSchema(), валидаторы, конвертеры, readers.
 const SCHEMA_PREFIX = 'ui/include/classes/import/';
 
-function readLock() {
+interface Ref {
+  sha: string;
+  ref: string;
+}
+interface Compare {
+  error?: string;
+  behindBy: number;
+  files: string[];
+  commits: { sha: string; message: string }[];
+}
+interface Report {
+  lock: string;
+  versions: string[];
+  newBranches: Ref[];
+  newTags: { version: string; tag: string }[];
+  compare: Compare;
+  findings: string[];
+}
+
+function readLock(): string {
   const lock = fs.readFileSync(path.join(ROOT, 'zabbix.lock'), 'utf8').trim();
   if (!/^[0-9a-f]{40}$/.test(lock)) throw new Error(`zabbix.lock: unexpected SHA: ${lock}`);
   return lock;
 }
 
-function knownVersions() {
+function knownVersions(): string[] {
   return fs
     .readdirSync(path.join(ROOT, 'schemas'))
     .filter((f) => /^\d+\.\d+\.json$/.test(f))
@@ -44,26 +60,28 @@ function knownVersions() {
     .sort();
 }
 
-function lsRemote(kind) {
+function lsRemote(kind: string): Ref[] {
   const out = execFileSync('git', ['ls-remote', kind, `https://github.com/${REPO}.git`], {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   });
-  const refs = [];
+  const refs: Ref[] = [];
   for (const line of out.split('\n')) {
     const m = line.match(/^([0-9a-f]{40})\trefs\/(?:heads|tags)\/(.+?)(\^\{\})?$/);
-    if (m && !m[3]) refs.push({ sha: m[1], ref: m[2] });
+    if (m && !m[3]) refs.push({ sha: m[1]!, ref: m[2]! });
   }
   return refs;
 }
 
-function firstLine(s) {
-  return String(s).split('\n')[0].slice(0, 100);
+function firstLine(s: unknown): string {
+  return String(s).split('\n')[0]!.slice(0, 100);
 }
 
-async function compareMaster(lock) {
+const failed = (error: string): Compare => ({ error, behindBy: 0, files: [], commits: [] });
+
+async function compareMaster(lock: string): Promise<Compare> {
   const url = `https://api.github.com/repos/${REPO}/compare/${lock}...master`;
-  const headers = {
+  const headers: Record<string, string> = {
     'Accept': 'application/vnd.github+json',
     'User-Agent': 'zabbix-template-workbench-check',
   };
@@ -71,8 +89,12 @@ async function compareMaster(lock) {
     headers['Authorization'] = `Bearer ${process.env['GITHUB_TOKEN']}`;
   }
   const res = await fetch(url, { headers });
-  if (!res.ok) return { error: `compare API: HTTP ${res.status}` };
-  const data = await res.json();
+  if (!res.ok) return failed(`compare API: HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    behind_by?: number;
+    files?: { filename: string }[];
+    commits?: { sha: string; commit?: { message?: string } }[];
+  };
   return {
     behindBy: data.behind_by ?? 0,
     files: (data.files ?? []).map((f) => f.filename),
@@ -83,7 +105,7 @@ async function compareMaster(lock) {
   };
 }
 
-function buildReport(ctx) {
+function buildReport(ctx: Report): string {
   const { lock, versions, newBranches, newTags, compare } = ctx;
   const date = new Date().toISOString().slice(0, 10);
   const lines = [`# Zabbix upstream – ${date}`, '', `zabbix.lock: \`${lock}\` (master)`, ''];
@@ -123,7 +145,7 @@ function buildReport(ctx) {
   }
   lines.push('');
 
-  const findings = [];
+  const findings: string[] = [];
   if (newBranches.length > 0) findings.push(`${newBranches.length} новых веток`);
   if (newTags.length > 0) findings.push(`${newTags.length} новых тегов`);
   if (!compare.error && schemaFiles.length > 0)
@@ -145,7 +167,7 @@ function buildReport(ctx) {
   return lines.join('\n');
 }
 
-async function api(method, url, body) {
+async function api(method: string, url: string, body?: unknown) {
   const res = await fetch(url, {
     method,
     headers: {
@@ -162,12 +184,18 @@ async function api(method, url, body) {
   return { ok: res.ok, status: res.status, data };
 }
 
-async function upsertIssue(report, findings) {
+async function upsertIssue(report: string, findings: string[]): Promise<void> {
   if (!process.env['GITHUB_TOKEN']) {
     console.error('--issue: GITHUB_TOKEN не задан – задача не создана.');
     return;
   }
-  const base = `https://api.github.com/repos/${REPO}`;
+  // Задача создаётся в репозитории плагина (в Actions), а не в upstream.
+  const own = process.env['GITHUB_REPOSITORY'];
+  if (!own) {
+    console.error('--issue: GITHUB_REPOSITORY не задан – задача не создана.');
+    return;
+  }
+  const base = `https://api.github.com/repos/${own}`;
   // Метка (422 – уже существует, это не ошибка).
   const labelRes = await api('POST', `${base}/labels`, {
     name: LABEL,
@@ -186,7 +214,7 @@ async function upsertIssue(report, findings) {
     return;
   }
   const title = `Zabbix upstream: ${findings.join(', ')}`;
-  const existing = search.data[0];
+  const existing = (search.data as { number: number; html_url: string }[])[0];
   if (existing) {
     const res = await api('PATCH', `${base}/issues/${existing.number}`, {
       title,
@@ -198,12 +226,14 @@ async function upsertIssue(report, findings) {
   } else {
     const res = await api('POST', `${base}/issues`, { title, body: report, labels: [LABEL] });
     console.log(
-      res.ok ? `Задача создана: ${res.data.html_url}` : `create issue: HTTP ${res.status}`,
+      res.ok
+        ? `Задача создана: ${(res.data as { html_url: string }).html_url}`
+        : `create issue: HTTP ${res.status}`,
     );
   }
 }
 
-async function main() {
+async function main(): Promise<void> {
   const lock = readLock();
   const versions = knownVersions();
   for (const v of versions) KNOWN_BRANCHES.add(`release/${v}`);
@@ -211,24 +241,24 @@ async function main() {
   const heads = lsRemote('--heads');
   const tags = lsRemote('--tags');
   const newBranches = heads.filter((r) => !KNOWN_BRANCHES.has(r.ref) && !BOT_BRANCH.test(r.ref));
-  const newTags = [];
-  const seen = new Set();
+  const newTags: Report['newTags'] = [];
+  const seen = new Set<string>();
   for (const t of tags) {
     const m = t.ref.match(/^(\d+\.\d+)\.\d+/);
     if (m && !versions.includes(m[1]) && !seen.has(m[1])) {
-      seen.add(m[1]);
-      newTags.push({ version: m[1], tag: t.ref });
+      seen.add(m[1]!);
+      newTags.push({ version: m[1]!, tag: t.ref });
     }
   }
 
-  let compare;
+  let compare: Compare;
   try {
     compare = await compareMaster(lock);
   } catch (e) {
-    compare = { error: `compare API: ${e instanceof Error ? e.message : String(e)}` };
+    compare = failed(`compare API: ${e instanceof Error ? e.message : String(e)}`);
   }
 
-  const ctx = { lock, versions, newBranches, newTags, compare, findings: [] };
+  const ctx: Report = { lock, versions, newBranches, newTags, compare, findings: [] };
   const report = buildReport(ctx);
   process.stdout.write(report + '\n');
   if (process.env['GITHUB_STEP_SUMMARY']) {

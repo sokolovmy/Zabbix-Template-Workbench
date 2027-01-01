@@ -912,7 +912,12 @@ const preprocessingTabRows: FormRow[] = [
     columns: [
       { label: 'Type', path: 'type', control: 'select', options: LLD_PREPROCESSING_OPTIONS },
       { label: 'Parameters', path: 'parameters' },
-      { label: 'Custom on fail', path: 'error_handler', control: 'select', options: ERROR_HANDLER_OPTIONS },
+      {
+        label: 'Custom on fail',
+        path: 'error_handler',
+        control: 'select',
+        options: ERROR_HANDLER_OPTIONS,
+      },
       { label: 'Custom on fail parameters', path: 'error_handler_params', control: 'text' },
     ],
   },

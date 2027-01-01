@@ -60,10 +60,7 @@ export function formatDeleteMessage(plan: DeletePlan): string {
   }
   if (plan.formulas.length > 0) {
     const f = plan.formulas.map((x) => `- ${x.name || '<unnamed>'}: ${x.detail}`);
-    parts.push(
-      `**Formulas that will stop working (${plan.formulas.length}):**`,
-      ...capNames(f),
-    );
+    parts.push(`**Formulas that will stop working (${plan.formulas.length}):**`, ...capNames(f));
   }
   return parts.join('\n');
 }

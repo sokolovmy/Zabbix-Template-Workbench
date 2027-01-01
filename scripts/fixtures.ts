@@ -1,13 +1,10 @@
-#!/usr/bin/env node
-'use strict';
-
-const { spawnSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Замороженные коммиты: refs релизных веток в клоне ZBX; 8.2 — HEAD клона (= zabbix.lock).
 // SHA записаны литералами, чтобы повторный запуск не дрейфовал вместе с ветками.
-const REFS = {
+const REFS: Record<string, string> = {
   '6.0': '9672220a481357f1107a9bdbc262d77ec51416fd',
   '7.0': '03ed4948ddfef57f2fe7571894f940e5f27765d4',
   '7.4': 'fb5179b6ea8280197f0e40ae4947526a4da04752',
@@ -25,7 +22,7 @@ const COMMON_SOURCES = [
 
 // По одному уникальному на ветку: в 6.0 — module/* (в 7.0+ удалён), в 7.0+ — docker (LLD-прототипы).
 // Ключи версий в кавычках: без них {7.0: …} — это числовой ключ "7".
-const SOURCES = {
+const SOURCES: Record<string, string[]> = {
   '6.0': [...COMMON_SOURCES, 'templates/module/linux/template_module_linux.yaml'],
   '7.0': [...COMMON_SOURCES, 'templates/app/docker/template_app_docker.yaml'],
   '7.4': [...COMMON_SOURCES, 'templates/app/docker/template_app_docker.yaml'],
@@ -33,7 +30,7 @@ const SOURCES = {
   '8.2': [...COMMON_SOURCES, 'templates/app/docker/template_app_docker.yaml'],
 };
 
-function firstMatch(text, re, file) {
+function firstMatch(text: string, re: RegExp, file: string): RegExpExecArray {
   const m = re.exec(text);
   if (!m) {
     throw new Error(`${file}: anchor not found: ${re}`);
@@ -42,7 +39,7 @@ function firstMatch(text, re, file) {
 }
 
 // bad-const: первая совпавшая цепочки; ключ переписывается недопустимой константой.
-const BAD_CONST_CHAIN = [
+const BAD_CONST_CHAIN: [RegExp, string][] = [
   [/^(\s+priority:) ?'?[A-Z][A-Z0-9_]*'?[ \t]*$/m, 'IMPOSSIBLE'],
   [/^(\s+manual_close:) ?'?[A-Z][A-Z0-9_]*'?[ \t]*$/m, 'MAYBE'],
   [/^(\s+value_type:) ?'?[A-Z][A-Z0-9_]*'?[ \t]*$/m, 'IMPOSSIBLE'],
@@ -50,7 +47,7 @@ const BAD_CONST_CHAIN = [
   [/^(\s+type:) ?'?[A-Z][A-Z0-9_]*'?[ \t]*$/m, 'IMPOSSIBLE'],
 ];
 
-function badConst(text, file) {
+function badConst(text: string, file: string): string {
   for (const [re, bad] of BAD_CONST_CHAIN) {
     const m = re.exec(text);
     if (m) {
@@ -62,12 +59,12 @@ function badConst(text, file) {
 
 // bad-type: скаляр под ключом заменяется вложенной map. В 7.0+ заголовка date: нет (только в 6.0),
 // дальше цепочка: uuid -> timeout -> name.
-function toMap(text, re) {
+function toMap(text: string, re: RegExp): string | null {
   const m = re.exec(text);
   if (!m) {
     return null;
   }
-  const key = m[1] + m[2] + ':';
+  const key = `${m[1]}${m[2]}:`;
   return (
     text.slice(0, m.index) +
     key +
@@ -85,9 +82,9 @@ const BAD_TYPE_ANCHORS = [
   /^([ \t]*)((?:- )?name):/,
 ];
 
-function badType(text, file) {
-  if (BAD_TYPE_ANCHORS[0].test(text)) {
-    const m = /^ {2}date:[^\r\n]*$/m.exec(text);
+function badType(text: string, file: string): string {
+  if (BAD_TYPE_ANCHORS[0]!.test(text)) {
+    const m = /^ {2}date:[^\r\n]*$/m.exec(text)!;
     return text.slice(0, m.index) + "  date:\n    y: '2026'" + text.slice(m.index + m[0].length);
   }
   for (const re of BAD_TYPE_ANCHORS.slice(1)) {
@@ -100,7 +97,7 @@ function badType(text, file) {
   throw new Error(`${file}: no bad-type anchor (date/uuid/timeout/name)`);
 }
 
-const MUTATIONS = [
+const MUTATIONS: [string, (text: string, file: string) => string][] = [
   [
     'no-version',
     (text, file) => {
@@ -123,12 +120,12 @@ const MUTATIONS = [
   ['bad-type', badType],
 ];
 
-function fail(message) {
+function fail(message: string): never {
   console.error(`fixtures: ${message}`);
   process.exit(1);
 }
 
-function git(zbx, args) {
+function git(zbx: string, args: string[]) {
   const res = spawnSync('git', args, {
     cwd: zbx,
     encoding: 'utf8',
@@ -162,15 +159,15 @@ function main() {
   const corpus = path.join(root, 'test', 'fixtures', 'corpus');
   fs.rmSync(corpus, { recursive: true, force: true });
 
-  const written = [];
-  const put = (file, text) => {
+  const written: string[] = [];
+  const put = (file: string, text: string): void => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
     written.push(path.relative(root, file));
   };
 
   for (const [ver, sha] of Object.entries(REFS)) {
-    for (const rel of SOURCES[ver]) {
+    for (const rel of SOURCES[ver]!) {
       const show = git(zbx, ['show', `${sha}:${rel}`]);
       if (show.status !== 0) {
         fail(`git show ${sha}:${rel}: ${(show.stderr || '').trim()}`);
@@ -178,11 +175,11 @@ function main() {
       const base = path.basename(rel, path.extname(rel));
       put(path.join(corpus, ver, 'src', `${base}.yaml`), show.stdout);
       for (const [name, mutate] of MUTATIONS) {
-        let mutated;
+        let mutated: string;
         try {
           mutated = mutate(show.stdout, rel);
         } catch (e) {
-          fail(e.message);
+          fail(e instanceof Error ? e.message : String(e));
         }
         put(path.join(corpus, ver, 'mut', `${base}.${name}.yaml`), mutated);
       }

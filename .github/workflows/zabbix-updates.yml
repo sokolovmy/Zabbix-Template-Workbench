@@ -22,6 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/zabbix-updates.js --issue
+      - run: npm ci
+      - run: npx tsx scripts/zabbix-updates.ts --issue
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

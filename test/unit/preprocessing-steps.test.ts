@@ -39,7 +39,9 @@ describe('список типов шага', () => {
   });
 
   it('все типы схемы 8.2 присутствуют в списке', () => {
-    const schema = JSON.parse(readFileSync(path.resolve(__dirname, '../../schemas/8.2.json'), 'utf8'));
+    const schema = JSON.parse(
+      readFileSync(path.resolve(__dirname, '../../schemas/8.2.json'), 'utf8'),
+    );
     const found: string[][] = [];
     const walk = (o: unknown, at: string): void => {
       if (o && typeof o === 'object') {
@@ -97,14 +99,18 @@ describe('поля параметров по типу', () => {
 
   it('IN_RANGE – min и max; STR_REPLACE – search string и replacement', () => {
     expect(html([{ type: 'IN_RANGE', parameters: ['1', '2'] }])).toContain('placeholder="max"');
-    expect(html([{ type: 'STR_REPLACE', parameters: ['a', 'b'] }])).toContain('placeholder="replacement"');
+    expect(html([{ type: 'STR_REPLACE', parameters: ['a', 'b'] }])).toContain(
+      'placeholder="replacement"',
+    );
   });
 
   it('CSV_TO_JSON – delimiter, qualifier и чекбокс With header row', () => {
     const out = html([{ type: 'CSV_TO_JSON', parameters: [',', '"', '1'] }]);
     expect(out).toContain('placeholder="delimiter"');
     expect(out).toContain('placeholder="qualifier"');
-    expect(out).toMatch(/name="parameters\[2\]" value="1" class="checkbox-radio" checked="checked"/);
+    expect(out).toMatch(
+      /name="parameters\[2\]" value="1" class="checkbox-radio" checked="checked"/,
+    );
     expect(out).toContain('With header row');
     expect(html([{ type: 'CSV_TO_JSON', parameters: [',', '"', '0'] }])).not.toMatch(
       /name="parameters\[2\]"[^>]*checked/,
@@ -130,7 +136,9 @@ describe('поля параметров по типу', () => {
   });
 
   it('SNMP walk value: OID и формат; SNMP walk to JSON – группы с Add/Remove', () => {
-    expect(html([{ type: 'SNMP_WALK_VALUE', parameters: ['.1.3', '0'] }])).toContain('UTF-8 from Hex-STRING');
+    expect(html([{ type: 'SNMP_WALK_VALUE', parameters: ['.1.3', '0'] }])).toContain(
+      'UTF-8 from Hex-STRING',
+    );
     const json = html([
       { type: 'SNMP_WALK_TO_JSON', parameters: ['a', '.1', '0', 'b', '.2', '1'] },
     ]);
@@ -156,10 +164,17 @@ describe('поля параметров по типу', () => {
   });
 
   it('при выбранном DISCARD_VALUE поля значения/ошибки нет, при CUSTOM_VALUE – есть', () => {
-    const discard = html([{ type: 'MULTIPLIER', parameters: ['1'], error_handler: 'DISCARD_VALUE' }]);
+    const discard = html([
+      { type: 'MULTIPLIER', parameters: ['1'], error_handler: 'DISCARD_VALUE' },
+    ]);
     expect(discard).not.toMatch(/name="error_handler_params"/);
     const custom = html([
-      { type: 'MULTIPLIER', parameters: ['1'], error_handler: 'CUSTOM_VALUE', error_handler_params: '0' },
+      {
+        type: 'MULTIPLIER',
+        parameters: ['1'],
+        error_handler: 'CUSTOM_VALUE',
+        error_handler_params: '0',
+      },
     ]);
     expect(custom).toMatch(/name="error_handler_params"/);
     expect(custom).not.toContain('value="ORIGINAL_ERROR"');
@@ -169,14 +184,22 @@ describe('поля параметров по типу', () => {
 describe('логика шага', () => {
   it('смена типа сбрасывает параметры на умолчания и убирает ненужное', () => {
     const next = changeStepType(
-      { type: 'JSONPATH', parameters: ['$.a'], error_handler: 'CUSTOM_ERROR', error_handler_params: 'x' },
+      {
+        type: 'JSONPATH',
+        parameters: ['$.a'],
+        error_handler: 'CUSTOM_ERROR',
+        error_handler_params: 'x',
+      },
       'TRIM',
     );
     expect(next).toEqual({ type: 'TRIM', parameters: [''] });
     expect(changeStepType({ type: 'REGEX', parameters: ['a', 'b'] }, 'SIMPLE_CHANGE')).toEqual({
       type: 'SIMPLE_CHANGE',
     });
-    expect(changeStepType({}, 'CSV_TO_JSON')).toEqual({ type: 'CSV_TO_JSON', parameters: [',', '', '1'] });
+    expect(changeStepType({}, 'CSV_TO_JSON')).toEqual({
+      type: 'CSV_TO_JSON',
+      parameters: [',', '', '1'],
+    });
   });
 
   it('defaultParameters: у типов без полей – undefined', () => {
@@ -186,7 +209,10 @@ describe('логика шага', () => {
   });
 
   it('setStepParam дополняет список', () => {
-    expect(setStepParam({ type: 'REGEX' }, 1, 'x')).toEqual({ type: 'REGEX', parameters: ['', 'x'] });
+    expect(setStepParam({ type: 'REGEX' }, 1, 'x')).toEqual({
+      type: 'REGEX',
+      parameters: ['', 'x'],
+    });
   });
 
   it('группы SNMP walk to JSON: add / remove', () => {
@@ -204,7 +230,10 @@ describe('логика шага', () => {
 });
 
 describe('липкие вкладки', () => {
-  const css = readFileSync(path.resolve(__dirname, '../../src/webview/styles/zbx-form.css'), 'utf8');
+  const css = readFileSync(
+    path.resolve(__dirname, '../../src/webview/styles/zbx-form.css'),
+    'utf8',
+  );
   it('строка вкладок position: sticky с непрозрачным фоном', () => {
     const rule = /\.zbx-form \.table-forms-container > \.ui-tabs-nav \{([^}]*)\}/.exec(css)![1]!;
     expect(rule).toContain('position: sticky');
@@ -214,9 +243,14 @@ describe('липкие вкладки', () => {
 });
 
 describe('высота полей кода', () => {
-  const css = readFileSync(path.resolve(__dirname, '../../src/webview/styles/zbx-form.css'), 'utf8');
+  const css = readFileSync(
+    path.resolve(__dirname, '../../src/webview/styles/zbx-form.css'),
+    'utf8',
+  );
   const rule = (selector: string): string => {
-    const m = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(css);
+    const m = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(
+      css,
+    );
     expect(m, `нет правила ${selector}`).not.toBeNull();
     return m![1]!;
   };
@@ -236,13 +270,17 @@ describe('высота полей кода', () => {
   });
 
   it('все редакторы кода рисуются одним полем .zbx-code-field (одна высота для всех)', () => {
-    const rows = (values: Record<string, unknown>, kind: Parameters<typeof layoutForKind>[0]): string =>
-      renderFormHtml(layoutForKind(kind)!, values as never, { version: '8.2' });
+    const rows = (
+      values: Record<string, unknown>,
+      kind: Parameters<typeof layoutForKind>[0],
+    ): string => renderFormHtml(layoutForKind(kind)!, values as never, { version: '8.2' });
     expect(rows({ type: 'SCRIPT' }, 'item')).toContain('data-row="script"');
     expect(rows({ type: 'BROWSER' }, 'item')).toContain('data-row="browser_script"');
     expect(rows({ type: 'CALCULATED' }, 'item')).toContain('data-lang="formula"');
     expect(rows({}, 'trigger')).toContain('data-lang="expression"');
-    expect(rows({ recovery_mode: 'RECOVERY_EXPRESSION' }, 'trigger')).toContain('recovery_expression');
+    expect(rows({ recovery_mode: 'RECOVERY_EXPRESSION' }, 'trigger')).toContain(
+      'recovery_expression',
+    );
     for (const out of [rows({ type: 'SCRIPT' }, 'item'), rows({}, 'trigger')]) {
       expect(out).toContain('class="zbx-code-field');
       expect(out).toContain('rows="5"');

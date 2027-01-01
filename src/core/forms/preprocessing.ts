@@ -50,9 +50,15 @@ const SNMP_FORMATS: FormOption[] = [
   { value: '3', label: 'Integer from BITS' },
 ];
 
-const PROMETHEUS_OUTPUTS: FormOption[] = ['value', 'label', 'sum', 'min', 'max', 'avg', 'count'].map(
-  (value) => ({ value, label: value }),
-);
+const PROMETHEUS_OUTPUTS: FormOption[] = [
+  'value',
+  'label',
+  'sum',
+  'min',
+  'max',
+  'avg',
+  'count',
+].map((value) => ({ value, label: value }));
 
 const NOT_SUPPORTED_MODES: FormOption[] = [
   { value: '-1', label: 'any error' },
@@ -108,7 +114,9 @@ export const STEP_SPECS: Record<string, StepSpec> = {
       { kind: 'checkbox', label: 'With header row', default: '1' },
     ],
   },
-  STR_REPLACE: { fields: [text('Search string', 'search string'), text('Replacement', 'replacement')] },
+  STR_REPLACE: {
+    fields: [text('Search string', 'search string'), text('Replacement', 'replacement')],
+  },
   SNMP_WALK_VALUE: {
     fields: [
       text('OID', 'OID'),

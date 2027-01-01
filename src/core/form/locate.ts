@@ -11,12 +11,7 @@
  * (объект как обычное JS-значение) и полный охват в тексте (для выбора узла по
  * курсору). Обход намеренно дублирует T1, чтобы не менять контракт модели.
  */
-import type {
-  AstMappingNode,
-  AstNode,
-  AstScalarNode,
-  AstSequenceNode,
-} from '../../contracts/ast';
+import type { AstMappingNode, AstNode, AstScalarNode, AstSequenceNode } from '../../contracts/ast';
 import type { EditOp, EditPath } from '../../contracts/edit';
 import type { FormLayout, FormRow, FormValue } from '../../contracts/view';
 import { parseDocument } from '../document';
@@ -116,13 +111,17 @@ export const xmlItemName = (key: string): string => XML_ITEM[key] ?? key.replace
 
 /** Списки, чей пустой XML-элемент (`<tags/>`) – пустой список, а не пустая строка. */
 const XML_LISTS = new Set(
-  'tags macros valuemaps mappings dependencies preprocessing headers query_fields conditions overrides operations templates groups'.split(' '),
+  'tags macros valuemaps mappings dependencies preprocessing headers query_fields conditions overrides operations templates groups'.split(
+    ' ',
+  ),
 );
 
 export function astToFormValue(node: AstNode, key = '', xml = false): FormValue {
   switch (node.kind) {
     case 'scalar':
-      return xml && XML_LISTS.has(key) && (node.value === '' || node.value === null) ? [] : node.value;
+      return xml && XML_LISTS.has(key) && (node.value === '' || node.value === null)
+        ? []
+        : node.value;
     case 'sequence':
       return node.items.map((item) => astToFormValue(item, '', xml));
     case 'mapping': {
@@ -136,7 +135,8 @@ export function astToFormValue(node: AstNode, key = '', xml = false): FormValue 
         return node.entries.map((e) => astToFormValue(e.value, '', xml));
       }
       const o: Record<string, FormValue> = {};
-      for (const e of node.entries) o[String(e.key.value)] = astToFormValue(e.value, String(e.key.value), xml);
+      for (const e of node.entries)
+        o[String(e.key.value)] = astToFormValue(e.value, String(e.key.value), xml);
       return o;
     }
     default:
@@ -430,7 +430,10 @@ export function createMissingParents(ops: EditOp[], object: FormValue): EditOp[]
   const blocks = new Map<string, { [key: string]: FormValue }>();
   for (const op of ops) {
     let depth = 1;
-    while (depth < op.path.length && valueAtPath(object, op.path.slice(0, depth).join('.')) !== undefined) {
+    while (
+      depth < op.path.length &&
+      valueAtPath(object, op.path.slice(0, depth).join('.')) !== undefined
+    ) {
       depth++;
     }
     if (depth === op.path.length) {
@@ -447,7 +450,8 @@ export function createMissingParents(ops: EditOp[], object: FormValue): EditOp[]
     }
     let target = block;
     const rest = op.path.slice(depth).map(String);
-    for (const key of rest.slice(0, -1)) target = (target[key] ??= {}) as { [key: string]: FormValue };
+    for (const key of rest.slice(0, -1))
+      target = (target[key] ??= {}) as { [key: string]: FormValue };
     target[rest.at(-1)!] = op.value;
   }
   return out;
@@ -486,7 +490,8 @@ export function fieldRange(
     if (isSequence(node)) next = index === null ? null : node.items[index];
     else if (isMapping(node)) {
       // XML: списки – mapping с ключами `tag`, `tag1`, …
-      next = findEntryValue(node, String(seg)) ?? (index === null ? null : node.entries[index]?.value);
+      next =
+        findEntryValue(node, String(seg)) ?? (index === null ? null : node.entries[index]?.value);
     }
     if (!next) {
       exact = false;

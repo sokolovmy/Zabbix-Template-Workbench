@@ -63,10 +63,14 @@ const FORBIDDEN = [
 ];
 
 function main(): void {
-  execFileSync('npx', ['vsce', 'package', '--readme-path', 'README.marketplace.md', '--out', vsixPath], {
-    cwd: root,
-    stdio: 'inherit',
-  });
+  execFileSync(
+    'npx',
+    ['vsce', 'package', '--readme-path', 'README.marketplace.md', '--out', vsixPath],
+    {
+      cwd: root,
+      stdio: 'inherit',
+    },
+  );
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vsix-check-'));
   try {

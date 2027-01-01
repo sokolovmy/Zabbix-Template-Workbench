@@ -39,7 +39,9 @@ const text = `zabbix_export:
 
 describe('у узлов-групп дерева есть диапазон в тексте', () => {
   it('Triggers из вложенных в item триггеров не ведёт курсор внутрь item', () => {
-    const group = [...buildModel(text, schemas, 'yaml').nodes.values()].find((n) => n.kind === 'triggers');
+    const group = [...buildModel(text, schemas, 'yaml').nodes.values()].find(
+      (n) => n.kind === 'triggers',
+    );
     expect(group?.range).toBeNull();
   });
 

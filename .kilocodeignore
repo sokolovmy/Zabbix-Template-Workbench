@@ -1,6 +1,0 @@
-.zabbix/**
-schemas/**
-test/fixtures/**
-.vscode-test/**
-dist/**
-out/**

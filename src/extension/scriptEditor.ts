@@ -236,7 +236,9 @@ export function createScriptEditor(
     if (found === null) return;
     const session = sessions.get(found.key)!;
     const doc = vscode.workspace.textDocuments.find((d) => d.uri.toString() === found.key);
-    const text = doc ? doc.getText() : decoder.decode(files.get(found.uri.path) ?? new Uint8Array());
+    const text = doc
+      ? doc.getText()
+      : decoder.decode(files.get(found.uri.path) ?? new Uint8Array());
     forget(found.uri);
     onResult(session.requestId, text, true);
     await closeEditor(found.uri);

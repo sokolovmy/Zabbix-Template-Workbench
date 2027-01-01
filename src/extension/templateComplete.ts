@@ -36,7 +36,9 @@ export function templateValues(
   if (macro !== undefined) {
     // Без недописанного макроса документ разбирается (иначе `{` ломает YAML).
     const clean = text.slice(0, offset - macro.length) + text.slice(offset);
-    const values = macro.startsWith('{$') ? userMacros(text) : macrosAt(clean, offset - macro.length);
+    const values = macro.startsWith('{$')
+      ? userMacros(text)
+      : macrosAt(clean, offset - macro.length);
     return { typed: macro, values: values.filter((v) => v.startsWith(macro)) };
   }
   const expr = EXPRESSION[language]?.exec(line)?.[1];

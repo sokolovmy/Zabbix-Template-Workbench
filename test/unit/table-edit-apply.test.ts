@@ -89,7 +89,9 @@ describe('шаги препроцессинга → текст YAML', () => {
                 - a
                 - b
 `;
-  const runItem = (mutate: (rec: Record<string, FormValue>) => Record<string, FormValue>): string => {
+  const runItem = (
+    mutate: (rec: Record<string, FormValue>) => Record<string, FormValue>,
+  ): string => {
     const located = locateObjects(itemYaml).find((o) => o.kind === 'item')!;
     const layout = layoutForKind('item')!;
     const original = buildValues(layout, located.value);

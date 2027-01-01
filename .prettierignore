@@ -4,7 +4,10 @@ dist
 coverage
 schemas
 test/fixtures
-.kilo
 package-lock.json
 test/reference/ui
 .vscode-test/
+
+# сгенерированные и эталонные данные
+test/golden/*/template.xml
+test/compat/quick.json

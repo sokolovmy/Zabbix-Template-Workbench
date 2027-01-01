@@ -157,7 +157,9 @@ describe('D1c: шаги препроцессинга – строки, раск�
   it('0 шагов: Add активен (иначе первый шаг не добавить), шапки нет', () => {
     const empty = renderFormHtml(itemLayout, itemMock, V82);
     expect(empty).not.toContain('preprocessing-list-head');
-    expect(empty).toContain('<button type="button" class="btn-link element-table-add">Add</button>');
+    expect(empty).toContain(
+      '<button type="button" class="btn-link element-table-add">Add</button>',
+    );
     expect(empty).not.toMatch(/element-table-add"[^>]*disabled/);
     expect(empty).not.toContain('preprocessing-list-item');
   });

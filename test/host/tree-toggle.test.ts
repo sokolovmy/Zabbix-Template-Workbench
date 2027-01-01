@@ -17,7 +17,8 @@ describe('клик по ветке дерева', () => {
       process.cwd(),
     );
     tree.handleOpen(doc as never);
-    const walk = (nodes: any[]): any[] => nodes.flatMap((n) => [n, ...walk(provider.getChildren(n))]);
+    const walk = (nodes: any[]): any[] =>
+      nodes.flatMap((n) => [n, ...walk(provider.getChildren(n))]);
     for (const node of walk(provider.getChildren())) {
       expect(provider.getTreeItem(node).command, node.label).toBeDefined();
     }

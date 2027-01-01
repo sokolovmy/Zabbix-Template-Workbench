@@ -5,7 +5,10 @@
 const XML: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const JSON_ESC: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' };
 
-export function decodeWithMap(raw: string, format: 'json' | 'xml'): { value: string; at: number[] } {
+export function decodeWithMap(
+  raw: string,
+  format: 'json' | 'xml',
+): { value: string; at: number[] } {
   const token =
     format === 'xml'
       ? /<!\[CDATA\[|\]\]>|&(#x[0-9a-fA-F]+|#\d+|\w+);|[^]/g

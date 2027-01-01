@@ -1,3 +1,15 @@
 {
-  "python.terminal.useEnvFile": true
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "files.eol": "\n",
+  "search.exclude": {
+    ".zabbix": true,
+    "dist": true,
+    "schemas": true
+  },
+  "files.watcherExclude": {
+    "**/.zabbix/**": true,
+    "**/.vscode-test/**": true
+  }
 }

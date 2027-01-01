@@ -12,6 +12,10 @@ export const ITEM_KEYS: Record<string, string[]> = {
     'agent.ping agent.version agent.hostname system.uptime system.uname system.cpu.util[<cpu>,<type>,<mode>] system.cpu.load[<cpu>,<mode>] vm.memory.size[<mode>] vfs.fs.size[fs,<mode>] vfs.fs.discovery vfs.file.contents[file] net.if.in[if,<mode>] net.if.out[if,<mode>] net.if.discovery proc.num[<name>] system.run[command]',
   ),
 };
-ITEM_KEYS['ZABBIX_ACTIVE'] = [...ITEM_KEYS['ZABBIX_PASSIVE']!, 'log[file,<regexp>]', 'eventlog[name]'];
+ITEM_KEYS['ZABBIX_ACTIVE'] = [
+  ...ITEM_KEYS['ZABBIX_PASSIVE']!,
+  'log[file,<regexp>]',
+  'eventlog[name]',
+];
 
 export const UNITS = words('B Bps bps % s ms uptime unixtime °C V W A Hz rpm packets !');

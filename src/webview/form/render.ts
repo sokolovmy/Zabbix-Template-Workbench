@@ -364,7 +364,15 @@ function renderTextLike(row: FormRow, values: Record<string, FormValue>, tag: st
 }
 
 /** Однострочные по смыслу поля, растущие вниз, если текст не помещается. */
-const GROWING = new Set(['macro', 'value', 'description', 'name', 'expression', 'recovery_expression', 'newvalue']);
+const GROWING = new Set([
+  'macro',
+  'value',
+  'description',
+  'name',
+  'expression',
+  'recovery_expression',
+  'newvalue',
+]);
 
 /** Контрол ячейки таблицы без обёртки `<td>` (используется и в шагах). */
 function renderCellControl(
@@ -375,7 +383,9 @@ function renderCellControl(
   version?: string,
 ): string {
   const raw = column.path === null ? undefined : lookup(record, column.path);
-  const value = Array.isArray(raw) ? raw.map((item) => scalarOf(item as FormValue)).join('\n') : scalarOf(raw);
+  const value = Array.isArray(raw)
+    ? raw.map((item) => scalarOf(item as FormValue)).join('\n')
+    : scalarOf(raw);
   // Список из нескольких значений (`parameters` шага) одним полем без потерь
   // не отредактировать – показываем только для чтения, правка – в тексте.
   const readonly =
@@ -393,7 +403,11 @@ function renderCellControl(
     }
     case 'select': {
       const current = value === '' ? (column.defaultValue ?? '') : value;
-      const options = optionsHtml(column.telemetry ? telemetryOptions(column, context) : (column.options ?? []), current, version);
+      const options = optionsHtml(
+        column.telemetry ? telemetryOptions(column, context) : (column.options ?? []),
+        current,
+        version,
+      );
       return `<select name="${esc(column.path ?? '')}"${idAttr}${required}>${options}</select>`;
     }
     case 'number':
@@ -461,7 +475,7 @@ function formulaInput(
   }
   return `<input type="text" name="${esc(path)}" value="${esc(value)}" placeholder="A or (B and C) ..." aria-label="Custom expression" data-formula-of="${esc(
     evaltypePath,
-)}" />`;
+  )}" />`;
 }
 
 /** Значения записи по путям колонок (с умолчаниями) – для `visibleIf`. */
@@ -505,7 +519,8 @@ function renderRecords(
     records.length === 0 && ((top && groups.length === 0) || name === 'filter.conditions');
   const arrows = flat.filter((column) => column.path === 'newvalue').length;
   const colspan = flat.length + arrows + (expandable ? 3 : 2);
-  const arrow = (column: TableColumn, html: string): string => (column.path === 'newvalue' ? html : '');
+  const arrow = (column: TableColumn, html: string): string =>
+    column.path === 'newvalue' ? html : '';
 
   if (name === 'operations' && columns.some((c) => c.path === 'operationobject' && c.options))
     return renderOperations(columns, records, idBase, parent);
@@ -568,7 +583,9 @@ function renderRecords(
       }><td colspan="${colspan}">${blocks}</td></tr>`;
     })
     .join('');
-  const head = flat.map((column) => `${arrow(column, '<th></th>')}<th>${esc(column.label)}</th>`).join('');
+  const head = flat
+    .map((column) => `${arrow(column, '<th></th>')}<th>${esc(column.label)}</th>`)
+    .join('');
   const cols = flat.map((column) => `${arrow(column, '<col />')}<col />`).join('');
   return `<div class="table-forms-separator"><table class="table-forms" data-field-type="set" data-field-name="${esc(
     name,
@@ -626,7 +643,8 @@ function renderOverride(
       { value: '0', label: 'Do not store' },
       { value: off ? OVERRIDE_DEFAULTS[path]! : value, label: 'Store up to' },
     ]);
-    if (!off) body += `<input type="text" name="${path}" value="${esc(value)}" aria-label="${esc(column.label)}" />`;
+    if (!off)
+      body += `<input type="text" name="${path}" value="${esc(value)}" aria-label="${esc(column.label)}" />`;
   } else {
     const { main, custom } = parseDelay(value);
     body = `<div data-interval-box=""><input type="hidden" name="delay" value="${esc(value)}" /><input type="text" data-int-main="" aria-label="Delay" value="${esc(main)}" /><div>Custom intervals</div><table class="zbx-intervals"><thead><tr><th>Type</th><th>Interval</th><th>Period</th><th>Action</th></tr></thead><tbody>${(custom.length > 0 ? custom : [BLANK_INTERVAL]).map(renderIntervalRow).join('')}</tbody></table><button type="button" class="btn-link js-int-add">Add</button></div>`;
@@ -738,7 +756,14 @@ function renderStepParams(
     return spec.fields
       .map((field, i) =>
         fieldVisible(field, params)
-          ? renderStepField(field, i, params[i] ?? '', record, `preprocessing_${step}_param_${i}`, version)
+          ? renderStepField(
+              field,
+              i,
+              params[i] ?? '',
+              record,
+              `preprocessing_${step}_param_${i}`,
+              version,
+            )
           : '',
       )
       .join('');
@@ -747,7 +772,8 @@ function renderStepParams(
   const groups = Math.max(1, Math.ceil(params.length / size));
   const rows = Array.from({ length: groups }, (_, k) => {
     const cells = spec.fields
-      .map((field, i) => renderStepField(
+      .map((field, i) =>
+        renderStepField(
           field,
           k * size + i,
           params[k * size + i] ?? '',
@@ -762,11 +788,7 @@ function renderStepParams(
   return `<div class="step-group-list">${rows}<button type="button" class="btn-link step-group-add">Add</button></div>`;
 }
 
-function renderStepList(
-  row: FormRow,
-  values: Record<string, FormValue>,
-  version?: string,
-): string {
+function renderStepList(row: FormRow, values: Record<string, FormValue>, version?: string): string {
   const records = recordsOf(row.path === null ? undefined : values[row.path]);
   const columns = row.columns ?? [];
   const byPath = (path: string): TableColumn | undefined =>
@@ -900,7 +922,13 @@ function renderModeField(row: FormRow, values: Record<string, FormValue>, path: 
 }
 
 /** Поля, открываемые в отдельном редакторе (кроме редакторов кода). */
-const EDITABLE_TEXT = new Set(['params', 'posts', 'expression', 'recovery_expression', 'query.filter.formula']);
+const EDITABLE_TEXT = new Set([
+  'params',
+  'posts',
+  'expression',
+  'recovery_expression',
+  'query.filter.formula',
+]);
 
 function renderTextarea(row: FormRow, values: Record<string, FormValue>): string {
   const html = renderTextLike(row, values, 'textarea');
@@ -927,9 +955,7 @@ function renderControl(
   switch (row.control) {
     case 'textarea': {
       const lang = codeLanguageFor(row, values);
-      return lang === null
-        ? renderTextarea(row, values)
-        : renderCodeField(row, values, lang);
+      return lang === null ? renderTextarea(row, values) : renderCodeField(row, values, lang);
     }
     case 'select':
       return renderSelect(row, values, opts);
@@ -940,12 +966,12 @@ function renderControl(
     case 'number':
       return renderTextLike(row, values, 'number');
     case 'table':
-      return isStepListRow(row) ? renderStepList(row, values, opts.version) : renderTable(row, values);
+      return isStepListRow(row)
+        ? renderStepList(row, values, opts.version)
+        : renderTable(row, values);
     case 'code': {
       const lang = codeLanguageFor(row, values);
-      return lang === null
-        ? renderTextarea(row, values)
-        : renderCodeField(row, values, lang);
+      return lang === null ? renderTextarea(row, values) : renderCodeField(row, values, lang);
     }
     default:
       return renderTextLike(row, values, 'text');
@@ -1089,7 +1115,8 @@ export function renderFormHtml(
 ): string {
   const inVersion = (row: FormRow): boolean =>
     opts.version === undefined ||
-    (row.since === undefined || versionAtLeast(row.since, opts.version));
+    row.since === undefined ||
+    versionAtLeast(row.since, opts.version);
   const tabs = layout.tabs.filter((tab) => tab.sections.some((sec) => sec.rows.some(inVersion)));
   // Вкладки переключаются в webview (`initTabs`); выбранная вкладка
   // переживает полную перерисовку через `opts.activeTab`.
@@ -1122,8 +1149,13 @@ export function renderFormHtml(
           row.joinPrevious
             ? ''
             : row.id === 'dependencies'
-            ? `<label>${esc(row.label)}</label><div class="form-field" id="${esc(row.id)}-field">${renderDependencies(row, values, layout.completions?.triggers)}</div>`
-            : renderRow(row, values, opts, visible[i + 1]?.joinPrevious ? visible[i + 1] : undefined),
+              ? `<label>${esc(row.label)}</label><div class="form-field" id="${esc(row.id)}-field">${renderDependencies(row, values, layout.completions?.triggers)}</div>`
+              : renderRow(
+                  row,
+                  values,
+                  opts,
+                  visible[i + 1]?.joinPrevious ? visible[i + 1] : undefined,
+                ),
         )
         .join('');
       return `<div id="${esc(

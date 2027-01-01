@@ -28,13 +28,7 @@ import {
   valueAtPath,
   type LocatedObject,
 } from '../core/form/locate';
-import {
-  clearDraft,
-  createDraft,
-  isDirty,
-  setFieldValue,
-  type Draft,
-} from '../core/form/draft';
+import { clearDraft, createDraft, isDirty, setFieldValue, type Draft } from '../core/form/draft';
 import { formKindForNodeKind, layoutForKind } from '../core/form/layouts';
 import { isLegacy, legacyLayout, locateNode } from '../core/form/legacy';
 import { assignUuids, fieldOps, formOps } from '../core/form/ops';
@@ -45,7 +39,6 @@ import { normalizeObjectFilters } from '../core/forms/overrides';
 import { normalizeTelemetry } from '../core/forms/telemetry';
 import { parseDocument, formatForLanguage } from '../core/document';
 import { createScriptEditor, type ScriptEditor } from './scriptEditor';
-
 
 interface PropertiesProvider {
   handleTreeSelection: (nodeId: string | null) => void;
@@ -209,8 +202,6 @@ export function createPropertiesProvider(
     void webview.webview.postMessage({ type: 'diagnostics', entries: [] });
   }
 
-
-
   /** Синхронизировать черновик выбранного узла с новым текстом. */
   function syncSelected(): void {
     if (selectedNode === null) return;
@@ -301,7 +292,8 @@ export function createPropertiesProvider(
     queue = queue
       .then(async () => {
         let id = nodeId;
-        while (!locateNode(currentText(), id, currentVersion()) && renamed.has(id)) id = renamed.get(id)!;
+        while (!locateNode(currentText(), id, currentVersion()) && renamed.has(id))
+          id = renamed.get(id)!;
         if (!locateNode(currentText(), id, currentVersion())) return;
         drafts.set(id, setFieldValue(drafts.get(id) ?? ensureDraft(id), field, value));
         await apply(id);
@@ -337,7 +329,11 @@ export function createPropertiesProvider(
       // Пустое или совпадавшее Visible name следует за именем шаблона.
       const before = draft.original['name'];
       const visible = current['name'];
-      if (visible === undefined || visible === '' || (visible === before && before === draft.original['template'])) {
+      if (
+        visible === undefined ||
+        visible === '' ||
+        (visible === before && before === draft.original['template'])
+      ) {
         if (before !== undefined) current['name'] = current['template']!;
       }
     }
@@ -376,7 +372,9 @@ export function createPropertiesProvider(
     );
     if (moved) {
       const source = currentText();
-      const changes = [...result.replacements, ...plan.updates].sort((x, y) => y.range.start - x.range.start);
+      const changes = [...result.replacements, ...plan.updates].sort(
+        (x, y) => y.range.start - x.range.start,
+      );
       const patched = changes.reduce(
         (text, c) => text.slice(0, c.range.start) + c.newText + text.slice(c.range.end),
         source,
@@ -384,7 +382,11 @@ export function createPropertiesProvider(
       const relocated = relocateTrigger(patched, nodeId);
       if (relocated !== patched) {
         final = new vscode.WorkspaceEdit();
-        final.replace(doc.uri, new vscode.Range(doc.positionAt(0), doc.positionAt(source.length)), relocated);
+        final.replace(
+          doc.uri,
+          new vscode.Range(doc.positionAt(0), doc.positionAt(source.length)),
+          relocated,
+        );
       }
     }
 

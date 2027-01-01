@@ -13,11 +13,7 @@ import { SCRIPT_APPLY_COMMAND, SCRIPT_DISCARD_COMMAND, SCRIPT_SCHEME } from './s
 const isScript = (doc: { uri: { scheme: string } }): boolean => doc.uri.scheme === SCRIPT_SCHEME;
 
 export function activate(context: vscode.ExtensionContext): void {
-  context.subscriptions.push(
-    vscode.commands.registerCommand('zabbix-template-workbench.hello', () => {
-      vscode.window.showInformationMessage('Zabbix Template Workbench is active.');
-    }),
-  );
+  context.subscriptions.push();
 
   const extensionPath = context.extensionUri.fsPath;
 
@@ -99,9 +95,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('zabbix-template-workbench.revealInEditor', (id: string) => {
       tree.revealToText(id);
     }),
-    vscode.commands.registerCommand('zabbix-template-workbench.goToText', (node: { id: string }) => {
-      tree.revealToText(node.id);
-    }),
+    vscode.commands.registerCommand(
+      'zabbix-template-workbench.goToText',
+      (node: { id: string }) => {
+        tree.revealToText(node.id);
+      },
+    ),
     vscode.commands.registerCommand('zabbix-template-workbench.tree.refresh', () => tree.refresh()),
     vscode.commands.registerCommand('zabbix-template-workbench.suggest', () =>
       properties.showSuggestions(),
@@ -135,17 +134,17 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const syncEditor = (editor: import('vscode').TextEditor | undefined): void => {
-      if (editor) {
-        tree.handleActiveEditor(editor.document);
-        properties.handleOpen(editor.document);
-      }
-      if (editor && editor.selection) {
-        const offset = editor.document.offsetAt(editor.selection.active);
-        if (!cursorMoved(editor.document, offset)) return;
-        properties.handleCursor(editor.document, offset);
-        tree.revealFromCursor(editor.document, offset);
-      }
-    };
+    if (editor) {
+      tree.handleActiveEditor(editor.document);
+      properties.handleOpen(editor.document);
+    }
+    if (editor && editor.selection) {
+      const offset = editor.document.offsetAt(editor.selection.active);
+      if (!cursorMoved(editor.document, offset)) return;
+      properties.handleCursor(editor.document, offset);
+      tree.revealFromCursor(editor.document, offset);
+    }
+  };
 
   // Выделение узла в дереве → форма; курсор в тексте → узел.
   tree.onDidSelect((nodeId) => properties.handleTreeSelection(nodeId));

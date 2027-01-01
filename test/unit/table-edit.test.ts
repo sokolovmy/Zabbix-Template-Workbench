@@ -23,7 +23,9 @@ describe('tableEdit', () => {
   });
 
   it('setCell: пустое значение необязательной колонки удаляет ключ', () => {
-    expect(setCell({ tags: [{ tag: 'a', value: '1' }] }, top, 0, 'value', '')).toEqual([{ tag: 'a' }]);
+    expect(setCell({ tags: [{ tag: 'a', value: '1' }] }, top, 0, 'value', '')).toEqual([
+      { tag: 'a' },
+    ]);
   });
 
   it('setCell: keepEmpty сохраняет пустую строку обязательной колонки', () => {
@@ -31,9 +33,21 @@ describe('tableEdit', () => {
   });
 
   it('setCell: список из одного значения остаётся списком, из нескольких не трогается', () => {
-    const one = setCell({ p: [{ parameters: ['1'] }] }, { top: 'p', steps: [] }, 0, 'parameters', '2');
+    const one = setCell(
+      { p: [{ parameters: ['1'] }] },
+      { top: 'p', steps: [] },
+      0,
+      'parameters',
+      '2',
+    );
     expect(one).toEqual([{ parameters: ['2'] }]);
-    const many = setCell({ p: [{ parameters: ['1', '2'] }] }, { top: 'p', steps: [] }, 0, 'parameters', 'x');
+    const many = setCell(
+      { p: [{ parameters: ['1', '2'] }] },
+      { top: 'p', steps: [] },
+      0,
+      'parameters',
+      'x',
+    );
     expect(many).toEqual([{ parameters: ['1', '2'] }]);
   });
 
@@ -55,7 +69,9 @@ describe('tableEdit', () => {
   it('вложенная таблица по вложенному пути (filter.conditions)', () => {
     const values: Record<string, FormValue> = { overrides: [{ filter: { conditions: [] } }] };
     const loc = { top: 'overrides', steps: [{ index: 0, field: 'filter.conditions' }] };
-    expect(addRow(values, loc, { macro: '' })).toEqual([{ filter: { conditions: [{ macro: '' }] } }]);
+    expect(addRow(values, loc, { macro: '' })).toEqual([
+      { filter: { conditions: [{ macro: '' }] } },
+    ]);
   });
 });
 
@@ -80,14 +96,34 @@ describe('moveRow', () => {
 describe('раскладки: опции и значения по умолчанию', () => {
   it('у всех колонок-select таблиц есть варианты', () => {
     const missing: string[] = [];
-    const walk = (cols: { path: string | null; control?: string; options?: unknown[]; optionSource?: unknown; columns?: any[] }[], at: string): void => {
+    const walk = (
+      cols: {
+        path: string | null;
+        control?: string;
+        options?: unknown[];
+        optionSource?: unknown;
+        columns?: any[];
+      }[],
+      at: string,
+    ): void => {
       for (const c of cols) {
-        if (c.control === 'select' && c.options === undefined && c.optionSource === undefined) missing.push(`${at}.${c.path}`);
+        if (c.control === 'select' && c.options === undefined && c.optionSource === undefined)
+          missing.push(`${at}.${c.path}`);
         if (c.columns) walk(c.columns, `${at}.${c.path}`);
       }
     };
-    for (const kind of ['template', 'item', 'item-prototype', 'trigger', 'trigger-prototype', 'discovery-rule', 'discovery-prototype', 'host-prototype'] as const) {
-      for (const row of layoutRows(layoutForKind(kind)!)) if (row.columns) walk(row.columns, `${kind}.${row.id}`);
+    for (const kind of [
+      'template',
+      'item',
+      'item-prototype',
+      'trigger',
+      'trigger-prototype',
+      'discovery-rule',
+      'discovery-prototype',
+      'host-prototype',
+    ] as const) {
+      for (const row of layoutRows(layoutForKind(kind)!))
+        if (row.columns) walk(row.columns, `${kind}.${row.id}`);
     }
     expect(missing).toEqual([]);
   });

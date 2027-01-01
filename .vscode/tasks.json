@@ -2,12 +2,19 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "npm: build",
-      "type": "shell",
-      "command": "npm run build",
-      "options": { "cwd": "${workspaceFolder}" },
+      "label": "build",
+      "type": "npm",
+      "script": "build",
+      "group": { "kind": "build", "isDefault": true },
       "problemMatcher": [],
-      "presentation": { "reveal": "never", "panel": "shared" }
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      "label": "test",
+      "type": "npm",
+      "script": "test:unit",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
     }
   ]
 }

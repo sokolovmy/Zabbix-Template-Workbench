@@ -283,7 +283,9 @@ export const languages = {
 
 /** Выполненные `commands.executeCommand` (id и аргументы). */
 /** Группы вкладок (`window.tabGroups.all`): `showTextDocument` кладёт документ в `viewColumn`. */
-export const tabGroups: { all: Array<{ viewColumn: number; tabs: Array<{ input: { uri: Uri } }> }> } = {
+export const tabGroups: {
+  all: Array<{ viewColumn: number; tabs: Array<{ input: { uri: Uri } }> }>;
+} = {
   all: [],
 };
 

@@ -1,10 +1,10 @@
-const esbuild = require('esbuild');
+import esbuild, { type BuildOptions } from 'esbuild';
 
 // `--production` – бандлы для .vsix: минификация, без карт кода.
 const production = process.argv.includes('--production');
 const output = { minify: production, sourcemap: !production };
 
-const shared = {
+const shared: BuildOptions = {
   bundle: true,
   platform: 'node',
   target: 'node18',
@@ -16,14 +16,14 @@ const shared = {
   logLevel: 'info',
 };
 
-const extensionConfig = {
+const extensionConfig: BuildOptions = {
   ...shared,
   entryPoints: ['src/extension/extension.ts'],
   outfile: 'dist/extension.js',
   external: ['vscode'],
 };
 
-const testsConfig = {
+const testsConfig: BuildOptions = {
   ...shared,
   entryPoints: [
     'test/integration/runTest.ts',
@@ -37,7 +37,7 @@ const testsConfig = {
 };
 
 // Бандл webview панели «Свойства» (рендерер формы + обмен сообщениями).
-const webviewConfig = {
+const webviewConfig: BuildOptions = {
   bundle: true,
   platform: 'browser',
   target: 'es2022',
@@ -49,7 +49,7 @@ const webviewConfig = {
 };
 
 // Карточки V2/V3: неизвестный $fn в схемах 5.0–8.2 роняет сборку.
-const hookCheckConfig = {
+const hookCheckConfig: BuildOptions = {
   ...shared,
   entryPoints: ['scripts/check-schema-hooks.ts'],
   outfile: 'dist/check-schema-hooks.js',

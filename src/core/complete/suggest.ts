@@ -64,18 +64,29 @@ export function suggest(
     const key = /(?:\(\s*\/([^/(){}]+)\/|\{([^{}:$#]+):)([^,(){}]*)$/.exec(before);
     if (key) {
       const typed = key[3]!;
-      const match = (hosts[key[1] ?? key[2]!] ?? []).filter((k) => k.startsWith(typed) && k !== typed);
+      const match = (hosts[key[1] ?? key[2]!] ?? []).filter(
+        (k) => k.startsWith(typed) && k !== typed,
+      );
       return match.length > 0 ? { typed, options: match } : null;
     }
     return (
-      found(/(?<=\(\s*)\/[^/(),]*$/, names.map((n) => `/${n}/`)) ??
-      found(/(?<=\{)[^{}:$#]*$/, names.map((n) => `${n}:`)) ??
+      found(
+        /(?<=\(\s*)\/[^/(),]*$/,
+        names.map((n) => `/${n}/`),
+      ) ??
+      found(
+        /(?<=\{)[^{}:$#]*$/,
+        names.map((n) => `${n}:`),
+      ) ??
       found(/\b[a-z_]+$/, [...FORMULA, ...LOGICAL])
     );
   }
   if (language === 'formula') {
     return (
-      found(/\/\/[^,()]*$/, data.keys.map((k) => `//${k}`)) ?? found(/\b[a-z_]+$/, [...FORMULA, ...LOGICAL])
+      found(
+        /\/\/[^,()]*$/,
+        data.keys.map((k) => `//${k}`),
+      ) ?? found(/\b[a-z_]+$/, [...FORMULA, ...LOGICAL])
     );
   }
   return language === 'javascript' ? found(/\b[A-Za-z_][\w.]+$/, JS) : null;

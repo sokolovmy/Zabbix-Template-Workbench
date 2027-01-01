@@ -1,15 +1,32 @@
-#!/usr/bin/env node
 /**
  * Эталонный шаблон «со всеми фичами» по схеме версии:
- * все поля и все значения перечислений. `node test/golden/generate.js 5.0`
- * Правильность проверяет не генератор, а Zabbix (validate.php, импорт).
+ * все поля и все значения перечислений. `npm run golden:generate -- 5.0`
+ * Правильность проверяет не генератор, а Zabbix (импорт и экспорт, roundtrip.ts).
  */
-'use strict';
-const fs = require('node:fs');
-const path = require('node:path');
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** Узел схемы; `rules` массивом – условные правила. */
+interface Rule {
+  type: number;
+  rules?: Record<string, Rule> | Rule[];
+  in?: Record<string, string> | unknown[];
+  prefix?: string;
+}
+/** Будущий XML: значение или список тегов в порядке записи. */
+type Entry = [string, Node];
+type Node = string | Entry[];
+
+const load = (name: string): Rule =>
+  JSON.parse(fs.readFileSync(path.join(__dirname, `../../schemas/${name}.json`), 'utf8'));
+const child = (rule: Rule, name: string): Rule => (rule.rules as Record<string, Rule>)[name]!;
+const list = (node: Node | undefined): Entry[] => (Array.isArray(node) ? node : []);
+const get = (node: Node | undefined, name: string): Node | undefined =>
+  list(node).find(([k]) => k === name)?.[1];
 
 const version = process.argv[2] ?? '5.0';
-const schema = require(`../../schemas/${version}.json`);
+const schema = load(version);
 const HOST = 'Golden template';
 const KEY = 'golden.key[0_0]';
 const LIST = 4;
@@ -21,12 +38,15 @@ const NEEDED = new Set(
   ),
 );
 /** `authtype` элемента зависит от типа, в схеме это условие. */
-const AUTHTYPE = { HTTP_AGENT: ['NONE', 'BASIC', 'NTLM'], SSH: ['PASSWORD', 'PUBLIC_KEY'] };
+const AUTHTYPE: Record<string, string[]> = {
+  HTTP_AGENT: ['NONE', 'BASIC', 'NTLM'],
+  SSH: ['PASSWORD', 'PUBLIC_KEY'],
+};
 
 /** Поля элемента, допустимые только у этих типов (`CItemGeneral` 5.0). */
 const HTTP = ['HTTP_AGENT'];
 const LOGIN = ['SSH', 'TELNET', 'ODBC', 'JMX', 'HTTP_AGENT'];
-const ONLY = {
+const ONLY: Record<string, string[]> = {
   snmp_oid: ['SNMP_AGENT'],
   jmx_endpoint: ['JMX'],
   ipmi_sensor: ['IPMI'],
@@ -48,7 +68,7 @@ const ONLY = {
   ),
 };
 /** Особый формат ключа. */
-const KEYS = {
+const KEYS: Record<string, (id: string) => string> = {
   SNMP_TRAP: (id) => `snmptrap[golden${id}]`,
   AGGREGATE: (id) => `grpsum["Templates/Golden","golden${id}",last]`,
   SSH: (id) => `ssh.run[golden${id}]`,
@@ -56,7 +76,7 @@ const KEYS = {
   ODBC: (id) => `db.odbc.select[golden${id}]`,
 };
 /** Запрос телеметрии (8.0): структура условная, задаётся готовым примером. */
-const QUERY = [
+const QUERY: Entry[] = [
   ['signal_type', 'METRICS'],
   ['metric_point_type', 'SUM'],
   ['columns', [['column', [['column', 'MetricName']]]]],
@@ -96,7 +116,7 @@ const QUERY = [
 const NO_DELAY = ['TRAP', 'SNMP_TRAP', 'DEPENDENT'];
 
 /** Параметры шагов препроцессинга 5.0 (строки через `\n`). */
-const PARAMS = {
+const PARAMS: Record<string, string> = {
   MULTIPLIER: '10',
   RTRIM: 'x',
   LTRIM: 'x',
@@ -128,20 +148,20 @@ const EXCLUSIVE = [
 const HANDLERS = ['DISCARD_VALUE', 'CUSTOM_VALUE', 'CUSTOM_ERROR'];
 
 /** Два набора шагов, вместе покрывающие все типы версии. */
-function preprocessing(types, second) {
+function preprocessing(types: string[], second: boolean): Entry[] {
   const later = new Set(EXCLUSIVE.map((pair) => pair[1]));
   const list = types.filter((t) => later.has(t) === second);
-  return list.map((type) => {
+  return list.map((type): Entry => {
     let text = PARAMS[type] ?? '';
     // С 6.0 у Prometheus pattern три параметра.
     if (type === 'PROMETHEUS_PATTERN' && Number(version) >= 6.0) text = 'up\nvalue\n';
     // С 7.0 у проверки «не поддерживается» есть режим: -1 – любая ошибка.
     if (type === 'CHECK_NOT_SUPPORTED' && Number(version) >= 7.0) text = '-1';
-    const step = [['type', type]];
+    const step: Entry[] = [['type', type]];
     // 5.0 хранит параметры строкой, дальше – списком.
     if (version === '5.0') step.push(['params', text]);
     else {
-      step.push(['parameters', text.split('\n').map((p) => ['parameter', p])]);
+      step.push(['parameters', text.split('\n').map((p): Entry => ['parameter', p])]);
     }
     // Обработчик ошибок есть не у всех шагов (у Trim и Discard его нет).
     const handled = HANDLERS[['MULTIPLIER', 'REGEX', 'JSONPATH'].indexOf(type)];
@@ -155,39 +175,40 @@ function preprocessing(types, second) {
 
 /** До 5.4 – `{host:key.last()}`, дальше – `last(/host/key)`. */
 const NEW_SYNTAX = Number(version) >= 5.4;
-const expr = (key, n) =>
+const expr = (key: string, n: number): string =>
   NEW_SYNTAX ? `last(/${HOST}/${key})=${n}` : `{${HOST}:${key}.last()}=${n}`;
 
 /** В схемах 7.0+ часть узлов описана кратко: структуру и значения берём из 6.0. */
-function enrich(rule, older) {
+function enrich(rule: Rule, older?: Rule): Rule {
   // Условные правила (`[{if…}, {else}]`): берём 6.0, для новых полей – первую ветку.
-  if (Array.isArray(rule.rules)) return older ?? { ...rule.rules[0] };
+  if (Array.isArray(rule.rules)) return older ?? { ...rule.rules[0]! };
   if (!older) {
     if (!rule.rules) return rule;
-    const rules = Object.entries(rule.rules).map(([k, v]) => [k, enrich(v)]);
+    const rules = Object.entries(rule.rules).map(([k, v]) => [k, enrich(v)] as const);
     return { ...rule, rules: Object.fromEntries(rules) };
   }
-  const out = { ...rule };
-  for (const key of ['in', 'prefix', 'type']) if (out[key] === undefined) out[key] = older[key];
+  const out: Rule = { ...rule };
+  out.in ??= older.in;
+  out.prefix ??= older.prefix;
+  out.type ??= older.type;
   if (out.rules === undefined && older.rules !== undefined) {
     out.rules = older.rules;
     out.type = older.type;
   } else if (out.rules !== undefined) {
+    const known = older.rules as Record<string, Rule> | undefined;
     out.rules = Object.fromEntries(
-      Object.entries(out.rules).map(([k, v]) => [k, enrich(v, older.rules?.[k])]),
+      Object.entries(out.rules as Record<string, Rule>).map(([k, v]) => [k, enrich(v, known?.[k])]),
     );
   }
   return out;
 }
-const values = (rule, name) => {
-  if (rule.in && !Array.isArray(rule.in)) return Object.values(rule.in);
-  return null;
-};
+const values = (rule: Rule): string[] | null =>
+  rule.in && !Array.isArray(rule.in) ? Object.values(rule.in) : null;
 
 /** Строковое значение поля по его имени; `id` делает имена и ключи уникальными. */
-function sample(name, at, id) {
+function sample(name: string, at: string, id: string): string {
   if (name === 'uuid') {
-    const hex = require('node:crypto').createHash('md5').update(`${at}${id}`).digest('hex');
+    const hex = crypto.createHash('md5').update(`${at}${id}`).digest('hex');
     return hex.replace(/^(.{12}).(.{3})./, '$14$28');
   }
   if (/(valuemap|value_map)\/name$/.test(at)) return 'Golden map';
@@ -228,42 +249,58 @@ function sample(name, at, id) {
   return `${name} ${id}`;
 }
 
-function build(rule, name, at, id, full, index) {
+/** `uuid` есть с 5.4. */
+const uuidOf = (at: string, id: string): Entry[] =>
+  Number(version) >= 5.4 ? [['uuid', sample('uuid', at, id)]] : [];
+
+function build(
+  rule: Rule,
+  name: string,
+  at: string,
+  id: string,
+  full: boolean,
+  index: number,
+): Node {
   if (/^y(min|max)_item_1$/.test(name))
     return [
       ['host', HOST],
       ['key', KEY],
     ];
   if (rule.type & LIST) {
-    const child = rule.prefix ?? Object.keys(rule.rules)[0];
-    const item = rule.rules[child];
+    const tag = rule.prefix ?? Object.keys(rule.rules!)[0]!;
+    const item = child(rule, tag);
     // Столько элементов, чтобы прошли все значения самого длинного перечисления.
     const count = full
-      ? Math.max(1, ...Object.entries(item.rules ?? {}).map(([n, r]) => values(r, n)?.length ?? 1))
+      ? Math.max(
+          1,
+          ...Object.values((item.rules ?? {}) as Record<string, Rule>).map(
+            (r) => values(r)?.length ?? 1,
+          ),
+        )
       : 1;
-    return Array.from({ length: count }, (_, i) => [
-      child,
-      build(item, child, `${at}/${child}`, `${id}_${i}`, full && i === 0, i),
+    return Array.from({ length: count }, (_, i): Entry => [
+      tag,
+      build(item, tag, `${at}/${tag}`, `${id}_${i}`, full && i === 0, i),
     ]);
   }
   if (rule.type & MAP && rule.rules) {
-    const out = [];
-    for (const [field, sub] of Object.entries(rule.rules)) {
+    const out: Entry[] = [];
+    for (const [field, sub] of Object.entries(rule.rules as Record<string, Rule>)) {
       if (SKIP.test(field)) continue;
       // Дополнительный элемент: только опознающие поля и очередные значения перечислений.
-      if (index > 0 && !NEEDED.has(field) && !(index < (values(sub, field)?.length ?? 0))) continue;
-      const node = build(sub, field, `${at}/${field}`, id, full, index);
-      if (node !== undefined) out.push([field, node]);
+      if (index > 0 && !NEEDED.has(field) && !(index < (values(sub)?.length ?? 0))) continue;
+      out.push([field, build(sub, field, `${at}/${field}`, id, full, index)]);
     }
     return out;
   }
-  const options = values(rule, name);
-  if (options) return options[index % options.length];
+  const options = values(rule);
+  if (options) return options[index % options.length]!;
   return sample(name, at, id);
 }
 
 /** Поля, которые Zabbix допускает только при своём значении `type`. */
-function prune(node, seen = {}, isPrototype = false) {
+function prune(input: Node, seen: Record<string, number> = {}, isPrototype = false): Node {
+  let node = input;
   if (!Array.isArray(node)) return node;
   // Binary бывает только у зависимого элемента.
   if (node.some(([k, v]) => k === 'value_type' && v === 'BINARY')) {
@@ -271,27 +308,28 @@ function prune(node, seen = {}, isPrototype = false) {
   }
   const type = node.find(([k]) => k === 'type')?.[1] ?? 'ZABBIX_PASSIVE';
   // Обязательные спутники типа: мастер у зависимого, авторизация у HTTP и SSH.
-  if (node.some(([k]) => k === 'key')) {
-    const has = (name) => node.some(([k]) => k === name);
+  if (list(node).some(([k]) => k === 'key')) {
+    const has = (name: string): boolean => list(node).some(([k]) => k === name);
     if (type === 'DEPENDENT' && !has('master_item'))
       node = [...node, ['master_item', [['key', KEY]]]];
-    if (AUTHTYPE[type] && !has('authtype')) node = [...node, ['authtype', '']];
+    if (AUTHTYPE[String(type)] && !has('authtype')) node = [...node, ['authtype', '']];
   }
   if (node.some(([k]) => k === 'key') && node.some(([k]) => k === 'name')) {
     const kind = typeof type === 'string' ? type : 'ZABBIX_PASSIVE';
-    node = node.filter(([k]) => !ONLY[k] || ONLY[k].includes(kind));
-    const set = (name, value) => {
+    node = node.filter(([k]) => !ONLY[k] || ONLY[k]!.includes(kind));
+    const set = (name: string, value: Node): void => {
+      if (!Array.isArray(node)) return;
       node = [...node.filter(([k]) => k !== name), [name, value]];
     };
-    const key = node.find(([k]) => k === 'key')[1];
+    const key = String(node.find(([k]) => k === 'key')![1]);
     const id = key.match(/\[(.*)\]/)?.[1] ?? '0';
     // У правила обнаружения и элемента ключи не должны совпасть.
-    if (KEYS[kind] && key !== KEY)
-      set('key', KEYS[kind](key.startsWith('golden.lld') ? `lld${id}` : id));
+    const format = KEYS[kind];
+    if (format && key !== KEY) set('key', format(key.startsWith('golden.lld') ? `lld${id}` : id));
     if (NO_DELAY.includes(kind)) set('delay', '0');
     if (kind === 'CALCULATED') set('params', NEW_SYNTAX ? `last(//${KEY})` : `last("${KEY}",0)`);
     else if (kind === 'SCRIPT' || kind === 'BROWSER') set('params', 'return 1;');
-    else if (ONLY.params.includes(kind)) set('params', 'echo golden');
+    else if (ONLY['params']!.includes(kind)) set('params', 'echo golden');
     if (['SSH', 'TELNET'].includes(kind)) set('username', 'golden');
     if (kind === 'SSH') {
       set('publickey', 'golden.pub');
@@ -311,11 +349,12 @@ function prune(node, seen = {}, isPrototype = false) {
   if (type === 'VAULT') node = node.map(([k, v]) => [k, k === 'value' ? 'secret/golden:key' : v]);
   // Сроки LLD задаются только при режиме «через время».
   if (node.some(([k]) => k === 'enabled_lifetime_type' || k === 'lifetime_type')) {
-    const mode = (name) => node.find(([k]) => k === name)?.[1];
+    const mode = (name: string): string | undefined =>
+      list(node).find(([k]) => k === name)?.[1] as string | undefined;
     if (mode('enabled_lifetime_type') !== 'DISABLE_AFTER') {
       node = node.filter(([k]) => k !== 'enabled_lifetime');
     }
-    if (['DELETE_NEVER', 'DELETE_IMMEDIATELY'].includes(mode('lifetime_type'))) {
+    if (['DELETE_NEVER', 'DELETE_IMMEDIATELY'].includes(mode('lifetime_type') ?? '')) {
       node = node.filter(([k]) => k !== 'lifetime');
     }
     if (mode('lifetime_type') === 'DELETE_IMMEDIATELY') {
@@ -327,7 +366,8 @@ function prune(node, seen = {}, isPrototype = false) {
     node = node.filter(([k]) => k !== 'value');
   }
   // Поля, которые API принимает только вместе со своим режимом.
-  const mode = (name) => node.find(([k]) => k === name)?.[1];
+  const mode = (name: string): string | undefined =>
+    list(node).find(([k]) => k === name)?.[1] as string | undefined;
   if (mode('recovery_mode') !== 'RECOVERY_EXPRESSION') {
     node = node.filter(([k]) => k !== 'recovery_expression');
   } else if (mode('recovery_expression') === undefined) {
@@ -346,37 +386,38 @@ function prune(node, seen = {}, isPrototype = false) {
       .filter(
         ([k]) =>
           !/^y(min|max)_item_1$/.test(k) ||
-          node.some(([n, v]) => n === k.replace('item', 'type') && v === 'ITEM'),
+          list(node).some(([n, v]) => n === k.replace('item', 'type') && v === 'ITEM'),
       )
-      .flatMap(([k, v]) => {
+      .flatMap(([k, v]): Entry[] => {
         if (k !== 'authtype' || typeof type !== 'string')
           return [[k, prune(v, seen, isPrototype || k === 'item_prototype')]];
-        const list = AUTHTYPE[type];
-        if (!list) return [];
+        const variants = AUTHTYPE[type];
+        if (!variants) return [];
         // Повторные элементы того же типа перебирают следующие варианты.
         seen[type] = (seen[type] ?? -1) + 1;
-        return [[k, list[seen[type] % list.length]]];
+        return [[k, variants[seen[type]! % variants.length]!]];
       })
   );
 }
 
 // Краткие узлы новых схем достраиваются по цепочке 6.0 → 7.0 → версия.
-const base = enrich(require('../../schemas/7.0.json'), require('../../schemas/6.0.json'));
-const root =
+const base = enrich(load('7.0'), load('6.0'));
+const root = (
   Number(version) > 6.0 && Number(version) < 7.0
-    ? enrich(schema, require('../../schemas/6.0.json')).rules
+    ? enrich(schema, load('6.0')).rules
     : Number(version) > 7.0
       ? enrich(schema, base).rules
       : Number(version) === 7.0
         ? base.rules
-        : schema.rules;
+        : schema.rules
+) as Record<string, Rule>;
 // Плагин работает с метриками и триггерами: графики, экраны, дашборды и веб-сценарии не нужны.
 const SKIP = /^(graphs|graph_prototypes|screens|dashboards|httptests)$/;
 const wanted = ['groups', 'host_groups', 'template_groups', 'templates', 'triggers', 'value_maps'];
-const doc = [['version', version]];
+const doc: Entry[] = [['version', version]];
 for (const field of wanted) {
   if (!root[field]) continue;
-  const node = build(root[field], field, field, '0', true, 0);
+  const node = list(build(root[field], field, field, '0', true, 0));
   if (/groups$/.test(field)) node.length = 1;
   if (field === 'templates') {
     node.length = 1;
@@ -384,7 +425,7 @@ for (const field of wanted) {
     node.push([
       'template',
       [
-        ...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'linked', '0')]] : []),
+        ...uuidOf('linked', '0'),
         ['template', 'Golden linked'],
         ['name', 'Golden linked'],
         ['groups', [['group', [['name', 'Templates/Golden']]]]],
@@ -393,7 +434,7 @@ for (const field of wanted) {
     node.push([
       'template',
       [
-        ...(Number(version) >= 5.4 ? [['uuid', sample('uuid', 'extra', '0')]] : []),
+        ...uuidOf('extra', '0'),
         ['template', 'Golden extra'],
         ['name', 'Golden extra'],
         ['groups', [['group', [['name', 'Templates/Golden']]]]],
@@ -405,26 +446,27 @@ for (const field of wanted) {
 }
 
 // Зависимости должны указывать на существующий триггер (name + expression).
-const BASE = [
+const BASE: Entry[] = [
   ['name', 'Golden base'],
   ['expression', expr(KEY, 2)],
 ];
-const link = (node) => {
+const link = (node: Node): Node => {
   if (!Array.isArray(node)) return node;
-  return node.map(([k, v]) => [k, k === 'dependencies' ? [['dependency', BASE]] : link(v)]);
+  return node.map(([k, v]): Entry => [k, k === 'dependencies' ? [['dependency', BASE]] : link(v)]);
 };
 for (const entry of doc) entry[1] = link(entry[1]);
-doc.find(([k]) => k === 'triggers')[1].push(['trigger', BASE]);
+list(get(doc, 'triggers')).push(['trigger', BASE]);
 
-const template = root.templates.rules.template.rules;
-const typesOf = (rule) => Object.values(rule.rules.preprocessing.rules.step.rules.type.in);
-const stepTypes = typesOf(template.items.rules.item);
+const template = child(root['templates']!, 'template');
+const typesOf = (rule: Rule): string[] =>
+  values(child(child(child(rule, 'preprocessing'), 'step'), 'type'))!;
+const stepTypes = typesOf(child(child(template, 'items'), 'item'));
 // У правила обнаружения набор шагов свой.
-const lldTypes = typesOf(template.discovery_rules.rules.discovery_rule);
+const lldTypes = typesOf(child(child(template, 'discovery_rules'), 'discovery_rule'));
 let filled = 0;
-const steps = (node, owner) => {
+const steps = (node: Node, owner: string): Node => {
   if (!Array.isArray(node)) return node;
-  return node.map(([k, v]) => {
+  return node.map(([k, v]): Entry => {
     if (k !== 'preprocessing') return [k, steps(v, k)];
     if (owner === 'discovery_rule') return [k, preprocessing(lldTypes, false)];
     // Первые два элемента получают полные наборы, остальные – по одному шагу.
@@ -435,7 +477,7 @@ const steps = (node, owner) => {
 for (const entry of doc) entry[1] = steps(entry[1], entry[0]);
 
 // Настройки операции override зависят от объекта (`popup.lldoperation`).
-const operation = (object, ...rest) => [
+const operation = (object: string, ...rest: Entry[]): Entry => [
   'operation',
   [['operationobject', object], ['operator', 'LIKE'], ['value', 'golden'], ...rest],
 ];
@@ -474,26 +516,25 @@ const OPERATIONS = [
     ['inventory_mode', 'MANUAL'],
   ),
 ];
-const operations = (node) =>
+const operations = (node: Node): Node =>
   Array.isArray(node)
-    ? node.map(([k, v]) => [k, k === 'operations' ? OPERATIONS : operations(v)])
+    ? node.map(([k, v]): Entry => [k, k === 'operations' ? OPERATIONS : operations(v)])
     : node;
 for (const entry of doc) entry[1] = operations(entry[1]);
 
 // Триггер-прототип обязан ссылаться на прототип элемента своего правила.
-const ref = (key) => (NEW_SYNTAX ? `/${HOST}/${key})` : `{${HOST}:${key}.`);
-const retarget = (node, key) => {
+const ref = (key: string): string => (NEW_SYNTAX ? `/${HOST}/${key})` : `{${HOST}:${key}.`);
+const retarget = (node: Node, key: string): Node => {
   if (typeof node === 'string') return node.split(ref(KEY)).join(ref(key));
   if (!Array.isArray(node)) return node;
-  return node.map(([k, v]) => [k, k === 'dependencies' ? v : retarget(v, key)]);
+  return node.map(([k, v]): Entry => [k, k === 'dependencies' ? v : retarget(v, key)]);
 };
-const get = (node, name) => (Array.isArray(node) ? node.find(([k]) => k === name)?.[1] : undefined);
-const prototypes = (node) => {
+const prototypes = (node: Node): Node => {
   if (!Array.isArray(node)) return node;
   const proto = get(get(get(node, 'item_prototypes'), 'item_prototype'), 'key');
-  return node.map(([k, v]) => [
+  return node.map(([k, v]): Entry => [
     k,
-    proto && (k === 'item_prototypes' || k === 'trigger_prototypes')
+    typeof proto === 'string' && (k === 'item_prototypes' || k === 'trigger_prototypes')
       ? retarget(v, proto)
       : prototypes(v),
   ]);
@@ -508,42 +549,47 @@ const MAPPINGS = [
   ['IN_RANGE', '2-5'],
   ['REGEXP', '^a'],
   ['DEFAULT', null],
-].map(([type, value], i) => [
+].map(([type, value], i): Entry => [
   'mapping',
-  [...(type ? [['type', type]] : []), ...(value ? [['value', value]] : []), ['newvalue', `v${i}`]],
+  [
+    ...(type ? [['type', type] as Entry] : []),
+    ...(value ? [['value', value] as Entry] : []),
+    ['newvalue', `v${i}`],
+  ],
 ]);
-const mappings = (node) =>
+const mappings = (node: Node): Node =>
   Array.isArray(node)
-    ? node.map(([k, v]) => [k, k === 'mappings' && Number(version) >= 5.4 ? MAPPINGS : mappings(v)])
+    ? node.map(([k, v]): Entry => [
+        k,
+        k === 'mappings' && Number(version) >= 5.4 ? MAPPINGS : mappings(v),
+      ])
     : node;
 for (const entry of doc) entry[1] = mappings(entry[1]);
 
 // 5.2: импорт отвергает `inventory_mode` у прототипа хоста, хотя в схеме он есть.
-const without52 = (node) =>
+const without52 = (node: Node): Node =>
   Array.isArray(node)
-    ? node.map(([k, v]) => [
+    ? node.map(([k, v]): Entry => [
         k,
-        k === 'host_prototype' ? v.filter(([n]) => n !== 'inventory_mode') : without52(v),
+        k === 'host_prototype' ? list(v).filter(([n]) => n !== 'inventory_mode') : without52(v),
       ])
     : node;
 if (version === '5.2') for (const entry of doc) entry[1] = without52(entry[1]);
 
 // Запасные триггер и группа: тест добавления ссылается на существующие объекты.
-doc
-  .find(([k]) => k === 'triggers')[1]
-  .push([
-    'trigger',
-    [
-      ['name', 'Golden extra'],
-      ['expression', expr(KEY, 3)],
-    ],
-  ]);
-for (const [section, list] of doc) {
+list(get(doc, 'triggers')).push([
+  'trigger',
+  [
+    ['name', 'Golden extra'],
+    ['expression', expr(KEY, 3)],
+  ],
+]);
+for (const [section, groups] of doc) {
   if (!/groups$/.test(section)) continue;
-  const [tag, group] = list[0];
-  list.push([
+  const [tag, group] = list(groups)[0]!;
+  list(groups).push([
     tag,
-    group.map(([k, v]) => [
+    list(group).map(([k, v]): Entry => [
       k,
       k === 'name' ? 'Templates/Extra' : k === 'uuid' ? sample('uuid', section, 'extra') : v,
     ]),
@@ -551,39 +597,36 @@ for (const [section, list] of doc) {
 }
 
 // Промежуточный зависимый элемент шаблона: через него от мастера зависит правило.
-const field = (node, name) => node.find(([k]) => k === name)?.[1];
-const middle = field(doc.find(([k]) => k === 'templates')[1][0][1], 'items')
+const middle = list(get(list(get(doc, 'templates'))[0]![1], 'items'))
   .map(([, item]) => item)
-  .find((item) => field(item, 'type') === 'DEPENDENT' && field(item, 'key') !== KEY);
-const via = [['key', field(middle, 'key')]];
+  .find((item) => get(item, 'type') === 'DEPENDENT' && get(item, 'key') !== KEY);
+const via: Entry[] = [['key', get(middle, 'key')!]];
 // Каскад удаления: зависимое правило с зависимым прототипом от того же мастера.
 // Удаление мастера снимает и правило, и (вложенно) его прототип.
-const chain = (node) => {
+const chain = (node: Node): Node => {
   if (!Array.isArray(node)) return node;
-  return node.map(([k, v]) => {
-    const dependent =
-      k === 'discovery_rule' && v.some(([n, t]) => n === 'type' && t === 'DEPENDENT');
+  return node.map(([k, v]): Entry => {
+    const dependent = k === 'discovery_rule' && get(v, 'type') === 'DEPENDENT';
     if (!dependent) return [k, chain(v)];
-    const uuid =
-      Number(version) >= 5.4 ? [['uuid', sample('uuid', 'chain', String(v.length))]] : [];
-    const prototype = [
-      ...uuid,
+    const prototype: Entry[] = [
+      ...uuidOf('chain', String(v.length)),
       ['name', 'Golden chain'],
       ['type', 'DEPENDENT'],
       ['key', 'golden.chain[{#GOLDEN}]'],
       ['delay', '0'],
       ['master_item', [['key', KEY]]],
     ];
-    const rest = v
+    const rest = list(v)
       .filter(([n]) => n !== 'item_prototypes')
-      .map(([n, t]) => [n, n === 'master_item' ? via : t]);
+      .map(([n, t]): Entry => [n, n === 'master_item' ? via : t]);
     return [k, [...rest, ['item_prototypes', [['item_prototype', prototype]]]]];
   });
 };
 for (const entry of doc) entry[1] = chain(entry[1]);
 
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const xml = (entries, pad) =>
+const esc = (s: string): string =>
+  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const xml = (entries: Entry[], pad: string): string =>
   entries
     .map(([tag, v]) =>
       Array.isArray(v)
@@ -591,7 +634,7 @@ const xml = (entries, pad) =>
         : `${pad}<${tag}>${esc(v)}</${tag}>\n`,
     )
     .join('');
-const dir = path.join(__dirname, version);
+const dir = process.env['GOLDEN_DIR'] ?? path.join(__dirname, version);
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(
   path.join(dir, 'template.xml'),

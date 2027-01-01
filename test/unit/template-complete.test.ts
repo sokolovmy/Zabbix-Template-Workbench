@@ -17,9 +17,18 @@ describe('подсказки значений в файле шаблона', () 
   });
 
   it.each([
-    ['yaml', `${head}        - name: a\n          key: main\n        - name: b\n          master_item:\n            key: |\n`],
-    ['xml', '<zabbix_export><version>7.0</version><templates><template><items><item><key>main</key></item><item><master_item>\n<key>|</key></master_item></item></items></template></templates></zabbix_export>'],
-    ['json', '{"zabbix_export":{"version":"7.0","templates":[{"items":[{"key":"main"},{"master_item":{\n"key":"|"}}]}]}}'],
+    [
+      'yaml',
+      `${head}        - name: a\n          key: main\n        - name: b\n          master_item:\n            key: |\n`,
+    ],
+    [
+      'xml',
+      '<zabbix_export><version>7.0</version><templates><template><items><item><key>main</key></item><item><master_item>\n<key>|</key></master_item></item></items></template></templates></zabbix_export>',
+    ],
+    [
+      'json',
+      '{"zabbix_export":{"version":"7.0","templates":[{"items":[{"key":"main"},{"master_item":{\n"key":"|"}}]}]}}',
+    ],
   ])('%s: master_item', (language, source) => {
     expect(at(source, language)?.values).toContain('main');
   });

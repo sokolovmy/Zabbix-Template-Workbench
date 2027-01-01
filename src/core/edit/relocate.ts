@@ -50,9 +50,7 @@ export function relocateTrigger(text: string, nodeId: string): string {
 
   const found = new Map(refs(self).map((r) => [r.join('\n'), r]));
   if (found.size === 0) return text;
-  const rule = proto
-    ? objects.filter((o) => o.kind === 'lld' && within(self, o)).pop()
-    : undefined;
+  const rule = proto ? objects.filter((o) => o.kind === 'lld' && within(self, o)).pop() : undefined;
   if (proto && !rule) return text;
   let target: LocatedObject | undefined;
   if (found.size === 1) {
@@ -89,7 +87,9 @@ export function relocateTrigger(text: string, nodeId: string): string {
   const step = xml || json ? 4 : 2;
   const shift = (indent: number): string[] => {
     const delta = indent - indentOf(block[0]!);
-    return block.map((l) => (l.trim() === '' ? l : ' '.repeat(Math.max(0, indentOf(l) + delta)) + l.trimStart()));
+    return block.map((l) =>
+      l.trim() === '' ? l : ' '.repeat(Math.max(0, indentOf(l) + delta)) + l.trimStart(),
+    );
   };
   let at: number;
   let added: string[];
@@ -103,14 +103,19 @@ export function relocateTrigger(text: string, nodeId: string): string {
     let indent: number;
     if (parent) {
       const [first, last] = span(text, parent);
-      indent = xml || json ? indentOf(lines[first]!) + step : /^\s*(- )?/.exec(lines[first]!)![0].length;
+      indent =
+        xml || json ? indentOf(lines[first]!) + step : /^\s*(- )?/.exec(lines[first]!)![0].length;
       at = xml || json ? last : last + 1;
     } else {
       // Конец `zabbix_export`.
       const closing = lines
         .map((l, i) => [l, i] as const)
         .filter(([l]) => (xml ? l.includes('</zabbix_export>') : l.trim() === '}'));
-      at = xml ? closing[0]![1] : json ? closing[closing.length - 2]![1] : text.trimEnd().split('\n').length;
+      at = xml
+        ? closing[0]![1]
+        : json
+          ? closing[closing.length - 2]![1]
+          : text.trimEnd().split('\n').length;
       indent = json ? 8 : xml ? 4 : 2;
     }
     if (xml) added = [`<${list}>`, ...shift(indent + step), `</${list}>`];
@@ -130,7 +135,8 @@ export function relocateTrigger(text: string, nodeId: string): string {
     ? prev === `<${list}>` && next.trim() === `</${list}>`
     : json
       ? prev === `"${list}": [` && /^\s*\],?\s*$/.test(next)
-      : prev === `${list}:` && !(indentOf(next) >= indentOf(lines[a]!) && next.trim().startsWith('- '));
+      : prev === `${list}:` &&
+        !(indentOf(next) >= indentOf(lines[a]!) && next.trim().startsWith('- '));
   if (empty) [a, b] = [a - 1, xml || json ? b + 1 : b];
 
   const out: string[] = [];

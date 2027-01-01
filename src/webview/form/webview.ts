@@ -22,7 +22,15 @@ import { ITEM_KEYS, UNITS } from '../../core/complete/values';
 import { initSuggest } from './suggest';
 import { composeDelay, parseDelay } from './intervals';
 import { setSelectOption } from './selectValue';
-import { BLANK_INTERVAL, renderIntervalRow, isChecked, isModeOff, renderFormHtml, scalarOf, visibleRowIds } from './render';
+import {
+  BLANK_INTERVAL,
+  renderIntervalRow,
+  isChecked,
+  isModeOff,
+  renderFormHtml,
+  scalarOf,
+  visibleRowIds,
+} from './render';
 import {
   addRow,
   getPath,
@@ -58,7 +66,10 @@ import {
   syncCodeEditors,
   syncOverlayEditors,
   type CodeEditorOptions,
-  setCompletionData, startFocusedCompletion, syncCellEditors } from './editors';
+  setCompletionData,
+  startFocusedCompletion,
+  syncCellEditors,
+} from './editors';
 import type { EditorView } from '@codemirror/view';
 
 type OptionSourceKind = OptionSource['kind'];
@@ -193,7 +204,6 @@ function requestOptions(kind: string, query: string): void {
   });
 }
 
-
 const TABLE_SELECTOR = 'table.table-forms[data-field-name], ul.preprocessing-list[data-field-name]';
 const ROW_SELECTOR = 'tr.form_row, li.preprocessing-list-item';
 
@@ -251,7 +261,9 @@ function rowsOf(table: HTMLElement): HTMLElement[] {
   const cached = passCache?.rows.get(table);
   if (cached !== undefined) return cached;
   // Порядок записей – как в файле (`data-row`), даже когда строки отсортированы на экране.
-  const rows = collectRows(table).sort((a, b) => Number(a.dataset.row ?? 0) - Number(b.dataset.row ?? 0));
+  const rows = collectRows(table).sort(
+    (a, b) => Number(a.dataset.row ?? 0) - Number(b.dataset.row ?? 0),
+  );
   passCache?.rows.set(table, rows);
   return rows;
 }
@@ -374,12 +386,7 @@ function editStepType(el: HTMLElement, table: HTMLElement, type: string): void {
 }
 
 /** Правка ячейки: пишем в запись по адресу в данных, а не по `name` ячейки. */
-function editTableCell(
-  el: HTMLElement,
-  table: HTMLElement,
-  leaf: string,
-  value: FormValue,
-): void {
+function editTableCell(el: HTMLElement, table: HTMLElement, leaf: string, value: FormValue): void {
   const row = rowOf(el);
   if (row === null || leaf === '') return;
   const index = rowsOf(table).indexOf(row);
@@ -388,7 +395,8 @@ function editTableCell(
   const keepEmpty = el.getAttribute('aria-required') === 'true';
   if (el instanceof HTMLSelectElement) forceFullRender = true; // меняет видимые колонки
   // Percentile в файле – список из одного параметра.
-  if (loc.top === 'query.aggregated_columns' && leaf === 'parameters' && value !== '') value = [String(value)];
+  if (loc.top === 'query.aggregated_columns' && leaf === 'parameters' && value !== '')
+    value = [String(value)];
   commitTable(loc.top, setCell(currentValues, loc, index, leaf, value, keepEmpty));
 }
 
@@ -407,7 +415,6 @@ function editOnFail(el: HTMLInputElement, table: HTMLElement): void {
   }
   commitTable(loc.top, next);
 }
-
 
 /** Перетаскивание: исходная строка и место вставки (индекс «перед»). */
 interface DragState {
@@ -518,9 +525,7 @@ const scriptTabName = (index: number): string => {
  */
 function initScriptEditor(container: HTMLElement): void {
   container.addEventListener('click', (e) => {
-    const trigger = (e.target as HTMLElement | null)?.closest<HTMLElement>(
-      '.js-script-edit',
-    );
+    const trigger = (e.target as HTMLElement | null)?.closest<HTMLElement>('.js-script-edit');
     if (!trigger || currentNode === null) return;
     const table = tableOf(trigger);
     if (table === null || !isStepList(table)) return;
@@ -602,7 +607,12 @@ function initFieldEditor(container: HTMLElement): void {
     const path = target.closest<HTMLElement>('.js-field-edit')?.dataset.path;
     if (path === undefined || currentNode === null) return;
     const requestId = nextScriptRequest++;
-    pendingScripts.set(requestId, { nodeId: currentNode, path, loc: { top: path, steps: [] }, index: 0 });
+    pendingScripts.set(requestId, {
+      nodeId: currentNode,
+      path,
+      loc: { top: path, steps: [] },
+      index: 0,
+    });
     const type = scalarOf(currentValues['type']);
     const ext =
       path === 'posts'
@@ -643,9 +653,11 @@ function initTableButtons(container: HTMLElement): void {
       forceFullRender = true;
       updateRecordOf(groupButton, stepTable, (rec) => {
         const type = scalarOf(rec['type']);
-        return (groupButton.classList.contains('step-group-add')
-          ? addStepGroup(rec, type)
-          : removeStepGroup(rec, type, group)) as Record<string, FormValue>;
+        return (
+          groupButton.classList.contains('step-group-add')
+            ? addStepGroup(rec, type)
+            : removeStepGroup(rec, type, group)
+        ) as Record<string, FormValue>;
       });
       return;
     }
@@ -662,7 +674,10 @@ function initTableButtons(container: HTMLElement): void {
       focusTable = loc.steps.length === 0 ? loc.top : null;
       if (table.querySelector('[data-blank]') !== null) {
         // Пустая строка уже показана: создаём её в данных и добавляем вторую.
-        currentValues = { ...currentValues, [loc.top]: addRow(currentValues, loc, seedOfTable(table)) };
+        currentValues = {
+          ...currentValues,
+          [loc.top]: addRow(currentValues, loc, seedOfTable(table)),
+        };
       }
       commitTable(loc.top, addRow(currentValues, loc, seedOfTable(table)));
       return;
@@ -750,7 +765,9 @@ function handleChange(e: Event): void {
   if (name.startsWith('zbxmode:')) {
     const path = name.slice('zbxmode:'.length);
     const value = target.getAttribute('data-set') ?? '';
-    const field = target.closest('.zbx-mode-field')?.querySelector<HTMLInputElement>('[data-modal]');
+    const field = target
+      .closest('.zbx-mode-field')
+      ?.querySelector<HTMLInputElement>('[data-modal]');
     if (field) {
       field.disabled = isModeOff(path, value);
       field.value = field.disabled ? '' : value;
@@ -761,7 +778,9 @@ function handleChange(e: Event): void {
   if (target.hasAttribute('data-modal') && e.type === 'input') return;
   if (QUERY_KINDS.includes(name)) forceFullRender = true; // меняет списки колонок
   // Поле формулы включается сразу, не дожидаясь ответа расширения.
-  const formula = target.parentElement?.querySelector<HTMLInputElement>(`[data-formula-of="${name}"]`);
+  const formula = target.parentElement?.querySelector<HTMLInputElement>(
+    `[data-formula-of="${name}"]`,
+  );
   if (formula) formula.disabled = target.value !== 'FORMULA';
   const table = tableOf(target);
   if (table !== null) {
@@ -792,7 +811,11 @@ function handleChange(e: Event): void {
       editStepParam(target, table, Number(param[1]), String(value));
     } else if (isStepList(table) && name === 'type' && target instanceof HTMLSelectElement) {
       editStepType(target, table, target.value);
-    } else if (isStepList(table) && name === 'error_handler' && target instanceof HTMLSelectElement) {
+    } else if (
+      isStepList(table) &&
+      name === 'error_handler' &&
+      target instanceof HTMLSelectElement
+    ) {
       forceFullRender = true;
       updateRecordOf(target, table, (rec) => {
         const next: Record<string, FormValue> = { ...rec, error_handler: target.value };
@@ -872,17 +895,27 @@ function activateTab(container: HTMLElement, tabId: string): void {
 /** Переключение вкладок по клику/клавиатуре (делегирование на корне, один раз). */
 function initTabs(container: HTMLElement): void {
   container.addEventListener('click', (e) => {
-    const anchor = (e.target as HTMLElement | null)?.closest<HTMLElement>('.ui-tabs-anchor[data-tab]');
+    const anchor = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+      '.ui-tabs-anchor[data-tab]',
+    );
     if (!anchor) return;
     e.preventDefault(); // href="#id" не должен навигировать webview
     activateTab(container, anchor.dataset.tab ?? '');
   });
   container.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const anchor = (e.target as HTMLElement | null)?.closest<HTMLElement>('.ui-tabs-anchor[data-tab]');
+    const anchor = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+      '.ui-tabs-anchor[data-tab]',
+    );
     if (!anchor) return;
-    const anchors = Array.from(container.querySelectorAll<HTMLElement>('.ui-tabs-anchor[data-tab]'));
-    const next = anchors[(anchors.indexOf(anchor) + (e.key === 'ArrowRight' ? 1 : anchors.length - 1)) % anchors.length];
+    const anchors = Array.from(
+      container.querySelectorAll<HTMLElement>('.ui-tabs-anchor[data-tab]'),
+    );
+    const next =
+      anchors[
+        (anchors.indexOf(anchor) + (e.key === 'ArrowRight' ? 1 : anchors.length - 1)) %
+          anchors.length
+      ];
     if (!next) return;
     e.preventDefault();
     activateTab(container, next.dataset.tab ?? '');
@@ -898,7 +931,11 @@ function tableShape(value: FormValue | undefined): string {
       .sort()
       .map((key) => [key, tableShape((value as Record<string, FormValue>)[key])] as const)
       // Появление простого значения в пустом поле разметку не меняет.
-      .filter(([key, shape]) => shape !== '.' || ['type', 'error_handler', 'operationobject', 'evaltype', ...QUERY_KINDS].includes(key))
+      .filter(
+        ([key, shape]) =>
+          shape !== '.' ||
+          ['type', 'error_handler', 'operationobject', 'evaltype', ...QUERY_KINDS].includes(key),
+      )
       // От этих значений зависит набор колонок override.
       .map(([key, shape]) =>
         key === 'operationobject' || key === 'evaltype' || QUERY_KINDS.includes(key)
@@ -927,7 +964,10 @@ const sameIds = (a: string[], b: string[]): boolean =>
 const inFlight = new Map<string, string[]>();
 
 /** Запоздавший ответ не должен затирать то, что набрано после него. */
-function skipStale(nodeId: string | null, values: Record<string, FormValue>): Record<string, FormValue> {
+function skipStale(
+  nodeId: string | null,
+  values: Record<string, FormValue>,
+): Record<string, FormValue> {
   const out = { ...values };
   for (const [key, sent] of inFlight) {
     const path = key.slice(key.lastIndexOf('|') + 1);
@@ -1029,7 +1069,8 @@ function renderState(msg: Extract<ExtensionMessage, { type: 'state' }>): void {
   if (focusTable !== null) {
     const wanted = focusTable;
     const added = Array.from(root.querySelectorAll<HTMLElement>(TABLE_SELECTOR)).find(
-      (table) => table.dataset.fieldName === wanted && table.closest('tr.form_row-details') === null,
+      (table) =>
+        table.dataset.fieldName === wanted && table.closest('tr.form_row-details') === null,
     );
     const last = added === undefined ? undefined : rowsOf(added).at(-1);
     last?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea')?.focus();
@@ -1054,11 +1095,9 @@ function restoreExpandedRows(container: HTMLElement): void {
       continue;
     }
     details.hidden = false;
-    container
-      .querySelectorAll<HTMLElement>('[data-expand-target]')
-      .forEach((button) => {
-        if (button.dataset.expandTarget === id) button.setAttribute('aria-expanded', 'true');
-      });
+    container.querySelectorAll<HTMLElement>('[data-expand-target]').forEach((button) => {
+      if (button.dataset.expandTarget === id) button.setAttribute('aria-expanded', 'true');
+    });
   }
 }
 
@@ -1138,7 +1177,10 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
     if (evaltype !== undefined) (el as HTMLInputElement).disabled = values[evaltype] !== 'FORMULA';
     if (name === 'delay') {
       const fallback = [...rowsById.values()].find((r) => r.path === name)?.defaultValue;
-      syncIntervals(el.closest<HTMLElement>('.zbx-form') ?? document.body, scalarOf(values[name] ?? fallback));
+      syncIntervals(
+        el.closest<HTMLElement>('.zbx-form') ?? document.body,
+        scalarOf(values[name] ?? fallback),
+      );
       return;
     }
     if (el.dataset.mode !== undefined) {
@@ -1149,7 +1191,8 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
       return;
     }
     const value =
-      values[name] ?? (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'radio'
+      values[name] ??
+      (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'radio'
         ? [...rowsById.values()].find((r) => r.path === name)?.defaultValue
         : undefined);
     if (el instanceof HTMLInputElement && el.dataset.modal !== undefined) {
@@ -1161,7 +1204,10 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
     if (el instanceof HTMLInputElement) {
       if (el.type === 'checkbox') {
         const row = rowsById.get(el.id);
-        el.checked = row !== undefined ? isChecked(row, value) : value !== undefined && scalarOf(value) === '1';
+        el.checked =
+          row !== undefined
+            ? isChecked(row, value)
+            : value !== undefined && scalarOf(value) === '1';
       } else if (el.type === 'radio') {
         el.checked =
           (value === undefined
@@ -1190,7 +1236,10 @@ function syncControls(root: HTMLElement, values: Record<string, FormValue>): voi
         if (el.value !== next) el.value = next;
       }
     } else if (el instanceof HTMLSelectElement) {
-      setSelectValue(el, value === undefined ? (rowsById.get(el.id)?.defaultValue ?? '') : scalarOf(value));
+      setSelectValue(
+        el,
+        value === undefined ? (rowsById.get(el.id)?.defaultValue ?? '') : scalarOf(value),
+      );
     } else if (el instanceof HTMLTextAreaElement) {
       const next = scalarOf(value);
       if (el.value !== next) el.value = next;
@@ -1288,14 +1337,16 @@ if (root) {
       if (select.value === '' || !found || !table) return;
       const loc = locOf(table);
       const record: Record<string, FormValue> = { name: found.name, expression: found.expression };
-      if (found.recovery_expression !== '') record['recovery_expression'] = found.recovery_expression;
+      if (found.recovery_expression !== '')
+        record['recovery_expression'] = found.recovery_expression;
       commitTable(loc.top, addRow(currentValues, loc, record));
     },
     true,
   );
   // Растущие поля остаются однострочными по смыслу: Enter не вставляет перенос.
   root.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.target as HTMLElement).classList.contains('zbx-grow')) e.preventDefault();
+    if (e.key === 'Enter' && (e.target as HTMLElement).classList.contains('zbx-grow'))
+      e.preventDefault();
   });
   root.addEventListener('change', handleChange);
   root.addEventListener('focusout', flushHeld);

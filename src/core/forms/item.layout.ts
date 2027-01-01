@@ -789,7 +789,6 @@ export const tagsTabRows: FormRow[] = [
   },
 ];
 
-
 /**
  * Тип шага препроцессинга: группы и порядок – как в списке Zabbix 8.2
  * (эталон `item-Preprocessing.html`); `since` – версия, с которой тип есть в схеме.
@@ -819,10 +818,23 @@ export const PREPROCESSING_TYPE_OPTIONS: FormOption[] = [
   { value: 'NOT_MATCHES_REGEX', label: 'Does not match regular expression', group: 'Validation' },
   { value: 'CHECK_JSON_ERROR', label: 'Check for error in JSON', group: 'Validation' },
   { value: 'CHECK_XML_ERROR', label: 'Check for error in XML', group: 'Validation' },
-  { value: 'CHECK_REGEX_ERROR', label: 'Check for error using regular expression', group: 'Validation' },
-  { value: 'CHECK_NOT_SUPPORTED', label: 'Check for not supported value', group: 'Validation', since: '6.0' },
+  {
+    value: 'CHECK_REGEX_ERROR',
+    label: 'Check for error using regular expression',
+    group: 'Validation',
+  },
+  {
+    value: 'CHECK_NOT_SUPPORTED',
+    label: 'Check for not supported value',
+    group: 'Validation',
+    since: '6.0',
+  },
   { value: 'DISCARD_UNCHANGED', label: 'Discard unchanged', group: 'Throttling' },
-  { value: 'DISCARD_UNCHANGED_HEARTBEAT', label: 'Discard unchanged with heartbeat', group: 'Throttling' },
+  {
+    value: 'DISCARD_UNCHANGED_HEARTBEAT',
+    label: 'Discard unchanged with heartbeat',
+    group: 'Throttling',
+  },
   { value: 'PROMETHEUS_PATTERN', label: 'Prometheus pattern', group: 'Prometheus' },
   { value: 'PROMETHEUS_TO_JSON', label: 'Prometheus to JSON', group: 'Prometheus' },
 ];
@@ -848,7 +860,12 @@ export const preprocessingTabRows: FormRow[] = [
     columns: [
       { label: 'Type', path: 'type', control: 'select', options: PREPROCESSING_TYPE_OPTIONS },
       { label: 'Parameters', path: 'parameters' },
-      { label: 'Custom on fail', path: 'error_handler', control: 'select', options: ERROR_HANDLER_OPTIONS },
+      {
+        label: 'Custom on fail',
+        path: 'error_handler',
+        control: 'select',
+        options: ERROR_HANDLER_OPTIONS,
+      },
       { label: 'Custom on fail parameters', path: 'error_handler_params', control: 'text' },
     ],
   },

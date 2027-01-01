@@ -14,15 +14,15 @@ medium → medium, standard → standard, big → full.
 
 ## Вкладка Template
 
-| #   | id               | label           | path        | control  | width    | required | since | visibility |
-| --- | ---------------- | --------------- | ----------- | -------- | -------- | -------- | ----- | ---------- |
-| 1 | template_name    | Template name   | template    | text     | standard | yes      | 5.0   | —          |
-| 2 | visible_name     | Visible name    | name        | text     | standard |          | 5.0   | —          |
-| 3 | linked_templates | Templates       | templates   | table    | standard |          | 5.0   | —          |
-| 4 | groups           | Template groups | groups      | table    | standard | yes      | 5.0   | —          |
-| 5 | description      | Description     | description | textarea | standard |          | 5.0   | —          |
-| 6 | vendor_name | Vendor | vendor.name | text | standard |  | 6.4 | — |
-| 7 | vendor_version | Vendor version | vendor.version | text | standard |  | 6.4 | — |
+| #   | id               | label           | path           | control  | width    | required | since | visibility |
+| --- | ---------------- | --------------- | -------------- | -------- | -------- | -------- | ----- | ---------- |
+| 1   | template_name    | Template name   | template       | text     | standard | yes      | 5.0   | —          |
+| 2   | visible_name     | Visible name    | name           | text     | standard |          | 5.0   | —          |
+| 3   | linked_templates | Templates       | templates      | table    | standard |          | 5.0   | —          |
+| 4   | groups           | Template groups | groups         | table    | standard | yes      | 5.0   | —          |
+| 5   | description      | Description     | description    | textarea | standard |          | 5.0   | —          |
+| 6   | vendor_name      | Vendor          | vendor.name    | text     | standard |          | 6.4   | —          |
+| 7   | vendor_version   | Vendor version  | vendor.version | text     | standard |          | 6.4   | —          |
 
 Колонки linked_templates: Name (`name`); источник опций — `templates`.
 Колонки groups: Name (`name`).

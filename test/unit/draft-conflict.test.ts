@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { resolveConflicts, syncDraft, type Draft } from '../../src/core/form/draft';
 
-const draft = { nodeId: 'n', version: '7.0', original: { units: 'B' }, current: { units: 's' } } as Draft;
+const draft = {
+  nodeId: 'n',
+  version: '7.0',
+  original: { units: 'B' },
+  current: { units: 's' },
+} as Draft;
 
 describe('конфликт черновика с документом', () => {
   it('после «Keep mine» о том же изменении не спрашивает', () => {

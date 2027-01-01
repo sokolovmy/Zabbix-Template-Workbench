@@ -4,8 +4,6 @@
 .github/
 .gitignore
 .DS_Store
-.kilo/
-.kilocodeignore
 .prettierignore
 .prettierrc
 .vscode/
@@ -40,3 +38,5 @@ vitest.host.config.mts
 .zabbix-*/**
 zabbix-versions.json
 README.md
+.docker-tmp/
+.shots/

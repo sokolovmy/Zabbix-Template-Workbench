@@ -11,7 +11,8 @@ const cellText = (row: Element, column: number): string => {
   const field = row.children[column]?.querySelector<HTMLInputElement | HTMLSelectElement>(
     'select, textarea, input:not([type="hidden"])',
   );
-  if (field?.tagName === 'SELECT') return (field as HTMLSelectElement).selectedOptions[0]?.text ?? '';
+  if (field?.tagName === 'SELECT')
+    return (field as HTMLSelectElement).selectedOptions[0]?.text ?? '';
   return field?.value ?? '';
 };
 

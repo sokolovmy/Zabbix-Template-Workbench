@@ -9,8 +9,4 @@ describe('Extension activation', () => {
     await extension.activate();
     assert.strictEqual(extension.isActive, true);
   });
-
-  it('hello command runs without error', async () => {
-    await vscode.commands.executeCommand('zabbix-template-workbench.hello');
-  });
 });

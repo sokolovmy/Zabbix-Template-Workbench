@@ -607,6 +607,11 @@ describe('зависимости триггера', () => {
   });
 });
 
+/** Раскрыть свёрнутые строки: скрытое поле нельзя сфокусировать, как и в браузере. */
+const unfold = (h: Harness): void => {
+  h.doc.querySelectorAll('[hidden]').forEach((el) => el.removeAttribute('hidden'));
+};
+
 describe('overrides', () => {
   const overrides: FormValue[] = [
     {
@@ -698,6 +703,7 @@ describe('overrides', () => {
     select.value = 'OR';
     h.change(select);
     expect(last(h)[0].filter.evaltype).toBe('OR');
+    unfold(h);
     select.focus();
     expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe(
       'overrides.0.filter.evaltype',
@@ -706,6 +712,7 @@ describe('overrides', () => {
 
   it('фокус на поле сообщает его путь', () => {
     const h = open('discovery-rule', { overrides });
+    unfold(h);
     tableOf(h, 'tags').querySelector<HTMLInputElement>('[name="tag"]')!.focus();
     expect(h.posted.filter((m) => m.type === 'reveal').at(-1)!.path).toBe(
       'overrides.0.operations.0.tags.0.tag',

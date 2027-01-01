@@ -142,7 +142,7 @@ export function buildCodeExtensions(
     Prec.highest(
       keymap.of(completionKeymap.filter((k) => /^(Arrow|Page|Enter|Escape)/.test(k.key ?? ''))),
     ),
-   autocompletion({
+    autocompletion({
       activateOnTypingDelay: 300,
       defaultKeymap: false,
       override: [
