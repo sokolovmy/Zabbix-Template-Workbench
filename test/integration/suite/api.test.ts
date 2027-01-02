@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import { describe, it } from './runner';
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as os from 'os';

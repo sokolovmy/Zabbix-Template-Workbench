@@ -1,7 +1,10 @@
 # Эталонные шаблоны «со всеми фичами»
 
-    npm run golden:generate -- 5.0     # test/golden/5.0/template.xml по схеме
-    npm run test:golden                # плагин на эталонах, Zabbix не нужен
+Первая команда пишет `test/golden/5.0/template.xml` по схеме, вторая проверяет плагин на
+всех эталонах (Zabbix не нужен):
+
+    npm run golden:generate -- 5.0
+    npm run test:golden
 
 ## Эталон из живого Zabbix
 

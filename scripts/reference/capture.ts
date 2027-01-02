@@ -15,7 +15,7 @@ import * as path from 'node:path';
 
 const BASE_URL = process.env.ZBX_URL ?? 'http://localhost:8080';
 const USER = process.env.ZBX_USER ?? 'Admin';
-const PASS = process.env.ZBX_PASS ?? 'zabbix';
+const PASS = process.env.ZBX_PASSWORD ?? 'zabbix';
 const OUT_DIR = path.resolve(process.cwd(), 'test', 'reference', 'ui');
 const VIS_DIR = path.join(OUT_DIR, 'visibility');
 

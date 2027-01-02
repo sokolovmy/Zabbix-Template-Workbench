@@ -26,15 +26,9 @@ const extensionConfig: BuildOptions = {
 
 const testsConfig: BuildOptions = {
   ...shared,
-  entryPoints: [
-    'test/integration/runTest.ts',
-    'test/integration/suite/index.ts',
-    'test/integration/suite/extension.test.ts',
-    'test/integration/suite/diagnostics.test.ts',
-    'test/integration/suite/api.test.ts',
-  ],
+  entryPoints: ['test/integration/runTest.ts', 'test/integration/suite/index.ts'],
   outdir: 'dist/test',
-  external: ['vscode', 'mocha', '@vscode/test-electron'],
+  external: ['vscode', '@vscode/test-electron'],
 };
 
 // Бандл webview панели «Свойства» (рендерер формы + обмен сообщениями).

@@ -246,7 +246,7 @@
     "oracle:json": "tsx scripts/with-zabbix.ts php scripts/php/json-dump.php --corpus test/fixtures/json",
     "oracle:jsonprobe": "tsx scripts/with-zabbix.ts php scripts/php/json-probe.php",
     "oracle:jsonvalidate": "tsx scripts/with-zabbix.ts php scripts/php/oracle.php --corpus test/fixtures/json",
-    "delete:oracle:build": "npx esbuild scripts/delete-oracle.ts --bundle --platform=node --format=cjs --outfile=dist/delete-oracle.js",
+    "delete:oracle:build": "npx esbuild scripts/delete-oracle.ts --bundle --platform=node --format=cjs --main-fields=module,main --outfile=dist/delete-oracle.js",
     "delete:oracle": "node dist/delete-oracle.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -273,7 +273,6 @@
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
-    "@types/mocha": "^10.0.6",
     "@types/node": "^22.20.8",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^2.3.9",
@@ -281,7 +280,6 @@
     "electron": "^45.7.0",
     "esbuild": "^0.28.2",
     "jsdom": "^31.3.0",
-    "mocha": "^12.0.3",
     "playwright": "^1.66.0",
     "prettier": "^3.3.3",
     "tsx": "^4.23.18",
@@ -298,10 +296,6 @@
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
     "jsonc-parser": "^3.3.1"
-  },
-  "overrides": {
-    "minimatch": "11.0.25",
-    "glob": "15.0.14"
   },
   "icon": "media/icon-marketplace-256.png",
   "allowScripts": {
