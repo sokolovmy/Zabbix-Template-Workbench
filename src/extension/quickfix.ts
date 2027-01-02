@@ -2,6 +2,7 @@
  * VS Code quick fixes provider для Zabbix-шаблонов.
  * Предлагает исправления для диагностик валидатора.
  */
+import { schemasDirOf } from '../core/schema/load';
 import * as path from 'node:path';
 import type { QuickFixResult } from '../contracts/complete';
 import { generateQuickFixes } from '../core/complete';
@@ -14,7 +15,7 @@ export function createQuickFixProvider(
   vscode: typeof import('vscode'),
   extensionPath: string,
 ): import('vscode').Disposable {
-  const schemasDir = path.join(extensionPath, 'schemas');
+  const schemasDir = schemasDirOf(extensionPath);
 
   const provider: import('vscode').CodeActionProvider = {
     provideCodeActions(

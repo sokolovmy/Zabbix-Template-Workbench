@@ -93,9 +93,12 @@ function main(): void {
       if (!ok) problems.push(`нет в пакете: ${rel}`);
     }
 
-    // Все закоммиченные схемы (5.0…8.2 + functions.json) – в пакете.
+    // Схемы всех версий – в пакете, минифицированные (functions.json не нужен).
     for (const f of fs.readdirSync(path.join(root, 'schemas'))) {
-      if (!present(path.join('schemas', f))) problems.push(`нет в пакете: schemas/${f}`);
+      if (f === 'functions.json') continue;
+      if (!present(path.join('dist', 'schemas', f))) {
+        problems.push(`нет в пакете: dist/schemas/${f}`);
+      }
     }
 
     for (const rel of FORBIDDEN) {

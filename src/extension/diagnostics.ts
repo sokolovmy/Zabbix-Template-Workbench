@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { readSchema, schemasDirOf } from '../core/schema/load';
 import { missingReferences } from '../core/semantic';
 import * as path from 'node:path';
 import type {
@@ -20,19 +21,8 @@ export { detectVersion, isZabbixExport };
 const DEBOUNCE_MS = 250;
 const SOURCE = 'zabbix';
 
-const schemaCache = new Map<string, Rule>();
-
-function loadSchema(version: string, schemasDir: string): Rule {
-  const cached = schemaCache.get(version);
-  if (cached) return cached;
-  const file = path.join(schemasDir, `${version}.json`);
-  const schema = JSON.parse(fs.readFileSync(file, 'utf8')) as Rule;
-  schemaCache.set(version, schema);
-  return schema;
-}
-
 function rootRule(version: string, schemasDir: string): Rule {
-  const schema = loadSchema(version, schemasDir);
+  const schema = readSchema(version, schemasDir);
   return {
     type: XML.ARRAY,
     rules: { zabbix_export: { ...schema, type: schema.type | XML.REQUIRED } },
@@ -154,7 +144,7 @@ export function createDiagnosticsProvider(
   handleClose: (doc: import('vscode').TextDocument) => void;
   dispose: () => void;
 } {
-  const schemasDir = path.join(extensionPath, 'schemas');
+  const schemasDir = schemasDirOf(extensionPath);
   const collection = vscode.languages.createDiagnosticCollection('zabbix');
   const timers = new Map<string, Timer>();
 

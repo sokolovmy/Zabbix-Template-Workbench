@@ -7,6 +7,7 @@
  * «Will be modified» (количество и имена) плюс формулы вычисляемых айтемов,
  * которые перестанут работать; без подтверждения ничего не меняется.
  */
+import { schemasDirOf } from '../core/schema/load';
 import * as path from 'node:path';
 import type * as vscodeNs from 'vscode';
 import type { DeletePlan } from '../contracts/delete';
@@ -79,7 +80,7 @@ export function createDeleteProvider(
   vscode: typeof import('vscode'),
   extensionPath: string,
 ): DeleteProvider {
-  const schemasDir = path.join(extensionPath, 'schemas');
+  const schemasDir = schemasDirOf(extensionPath);
 
   let activeDoc: vscodeNs.TextDocument | null = null;
 

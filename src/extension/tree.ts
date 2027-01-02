@@ -3,6 +3,7 @@
  * VS Code. Раскрытие и выделение сохраняются после правок (ID стабильны),
  * поиск по имени, значки ошибок, переход к тексту и обратно.
  */
+import { schemasDirOf } from '../core/schema/load';
 import * as path from 'node:path';
 import {
   EventEmitter,
@@ -66,7 +67,7 @@ export function createTreeProvider(
   vscode: typeof import('vscode'),
   extensionPath: string,
 ): TreeProvider {
-  const schemasDir = path.join(extensionPath, 'schemas');
+  const schemasDir = schemasDirOf(extensionPath);
 
   let activeDoc: vscodeNs.TextDocument | null = null;
   let model: TemplateModel | null = null;

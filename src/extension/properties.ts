@@ -9,6 +9,7 @@
  * но ещё не в файле (например, пустая добавленная строка таблицы). Если
  * документ изменён не формой, черновики сбрасываются: прав текст.
  */
+import { schemasDirOf } from '../core/schema/load';
 import { scopedMacros } from '../core/complete/scope';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
@@ -58,7 +59,7 @@ export function createPropertiesProvider(
   isFieldCursor: (doc: vscodeNs.TextDocument, offset: number) => boolean;
   scriptEditor: ScriptEditor;
 } {
-  const schemasDir = path.join(extensionPath, 'schemas');
+  const schemasDir = schemasDirOf(extensionPath);
 
   /** Запросы `edit-script`: узел формы, ждущий результат Apply из вкладки редактора. */
   const scriptRequests = new Map<number, string>();

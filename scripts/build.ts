@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import esbuild, { type BuildOptions } from 'esbuild';
 
 // `--production` – бандлы для .vsix: минификация, без карт кода.
@@ -55,7 +56,23 @@ const hookCheckConfig: BuildOptions = {
   outfile: 'dist/check-schema-hooks.js',
 };
 
+/**
+ * Схемы для пакета: без отступов (8 МБ → 1 МБ). В репозитории они остаются
+ * читаемыми; `functions.json` нужен только при сборке и в пакет не идёт.
+ */
+function minifySchemas(): void {
+  fs.rmSync('dist/schemas', { recursive: true, force: true });
+  if (!production) return;
+  fs.mkdirSync('dist/schemas', { recursive: true });
+  for (const name of fs.readdirSync('schemas')) {
+    if (!/^\d+\.\d+\.json$/.test(name)) continue;
+    const schema: unknown = JSON.parse(fs.readFileSync(`schemas/${name}`, 'utf8'));
+    fs.writeFileSync(`dist/schemas/${name}`, JSON.stringify(schema));
+  }
+}
+
 async function main() {
+  minifySchemas();
   if (process.argv.includes('--watch')) {
     const contexts = await Promise.all([
       esbuild.context(extensionConfig),

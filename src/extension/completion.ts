@@ -3,6 +3,7 @@
  * Использует ядро `src/core/complete/` и схемы из `schemas/`; контекст
  * находится по AST (форматы yaml/xml/json), вставки – по формату.
  */
+import { readSchema, schemasDirOf } from '../core/schema/load';
 import { suggest } from '../core/complete/suggest';
 import { completeScript, scriptMacros } from './scriptComplete';
 import * as fs from 'node:fs';
@@ -20,19 +21,8 @@ import type { DocumentInfo } from '../core/document';
 import { valueFromAst } from '../core/rules/ast';
 import { XML } from '../contracts/diagnostics';
 
-const schemaCache = new Map<string, Rule>();
-
-function loadSchema(version: string, schemasDir: string): Rule {
-  const cached = schemaCache.get(version);
-  if (cached) return cached;
-  const file = path.join(schemasDir, `${version}.json`);
-  const schema = JSON.parse(fs.readFileSync(file, 'utf8')) as Rule;
-  schemaCache.set(version, schema);
-  return schema;
-}
-
 function rootRule(version: string, schemasDir: string): Rule {
-  const schema = loadSchema(version, schemasDir);
+  const schema = readSchema(version, schemasDir);
   return {
     type: XML.ARRAY,
     rules: { zabbix_export: { ...schema, type: schema.type | XML.REQUIRED } },
@@ -288,7 +278,7 @@ export function createCompletionProvider(
   vscode: typeof import('vscode'),
   extensionPath: string,
 ): import('vscode').Disposable {
-  const schemasDir = path.join(extensionPath, 'schemas');
+  const schemasDir = schemasDirOf(extensionPath);
 
   const provider: import('vscode').CompletionItemProvider = {
     provideCompletionItems(

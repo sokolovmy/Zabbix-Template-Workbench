@@ -4,6 +4,7 @@
  * (сериализация значений, вставка/удаление) – в `yaml.ts`, `xml.ts`,
  * `json.ts`.
  */
+import { readSchema } from '../schema/load';
 import { xmlItemName } from '../form/locate';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -88,21 +89,21 @@ export function astToValue(node: AstNode): EditValue {
 
 /* ---------------------------------------------------------------- схема */
 
-const schemaCache = new Map<string, Rule>();
+const rootCache = new Map<Rule, Rule>();
 
 export function loadRootRule(version: string, schemasDir: string): Rule | null {
-  const key = `${schemasDir}\u0000${version}`;
-  const cached = schemaCache.get(key);
-  if (cached) return cached;
   if (!isSupportedVersion(version)) return null;
   let schema: Rule;
   try {
-    schema = JSON.parse(fs.readFileSync(path.join(schemasDir, `${version}.json`), 'utf8')) as Rule;
+    schema = readSchema(version, schemasDir);
   } catch {
     return null;
   }
-  const root: Rule = { type: XML.ARRAY, rules: { zabbix_export: schema } };
-  schemaCache.set(key, root);
+  let root = rootCache.get(schema);
+  if (!root) {
+    root = { type: XML.ARRAY, rules: { zabbix_export: schema } };
+    rootCache.set(schema, root);
+  }
   return root;
 }
 
