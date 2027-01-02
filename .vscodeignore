@@ -40,3 +40,5 @@ zabbix-versions.json
 README.md
 .docker-tmp/
 .shots/
+.kilo/
+.kilocodeignore

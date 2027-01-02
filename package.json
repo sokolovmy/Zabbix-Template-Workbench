@@ -277,7 +277,7 @@
     "@types/node": "^22.20.8",
     "@types/vscode": "~1.85.0",
     "@vscode/test-electron": "^2.3.9",
-    "@vscode/vsce": "^4.1.1",
+    "@vscode/vsce": "4.1.2-15",
     "electron": "^45.7.0",
     "esbuild": "^0.28.2",
     "jsdom": "^31.3.0",
@@ -303,5 +303,10 @@
     "minimatch": "11.0.25",
     "glob": "15.0.14"
   },
-  "icon": "media/icon-marketplace-256.png"
+  "icon": "media/icon-marketplace-256.png",
+  "allowScripts": {
+    "@vscode/vsce-sign@2.1.1": true,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true
+  }
 }
